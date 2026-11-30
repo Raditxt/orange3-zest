@@ -83,7 +83,16 @@ class OWZestPCA(OWWidget):
                 model = transformed = None
         self._show_warnings(caught)
         self._model, self._transformed = model, transformed
+        if model is not None:
+            self._limit_components(len(model.components_))
         self.commit()
+
+    def _limit_components(self, k):
+        """Batasi spin ke 1..k seperti OWPCA (on_done, components_spin.setRange);
+        setting ikut terpotong. Setting diturunkan dulu: kalau tidak, setMaximum
+        menggeser nilai spin dan memicu commit tambahan."""
+        self.ncomponents = min(self.ncomponents, k)
+        self.controls.ncomponents.setMaximum(k)
 
     def _show_warnings(self, caught):
         """ShapeWarning jadi Msg widget; warning lain dikeluarkan lagi apa adanya."""

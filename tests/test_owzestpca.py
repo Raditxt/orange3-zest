@@ -118,6 +118,47 @@ class TestOWZestPCA(WidgetTest):
                 ref = self.run_owpca(data, {"ncomponents": 2, "normalize": normalize})
                 self.assert_outputs_match(got, ref, data)
 
+    def assert_sequence_like_owpca(self, sequence):
+        """Kirim urutan data ke kedua widget; setting, jumlah kolom, dan batas atas
+        spin harus sama di tiap langkah (OWPCA on_done: components_spin.setRange).
+        Batas bawah sengaja beda: OWPCA 0 = "All", Zest 1."""
+        settings = {"ncomponents": 10, "normalize": True}
+        ref = self.create_widget(OWPCA, stored_settings=settings)
+        got = self.create_widget(OWZestPCA, stored_settings=settings)
+        for i, data in enumerate(sequence):
+            with self.subTest(step=i):
+                self.send_signal(ref.Inputs.data, data, widget=ref)
+                self.wait_until_finished(widget=ref)
+                self.send_signal(got.Inputs.data, data, widget=got)
+                states = []
+                for w in (ref, got):
+                    out = self.get_output(w.Outputs.transformed_data, widget=w)
+                    states.append((w.ncomponents, w.controls.ncomponents.value(),
+                                   w.controls.ncomponents.maximum(),
+                                   None if out is None else len(out.domain.attributes)))
+                self.assertEqual(states[1], states[0])
+                self.assertEqual(got.controls.ncomponents.minimum(), 1)
+
+    def test_ncomponents_melebihi_k_dipotong_seperti_owpca(self):
+        """Setting 10: iris (k=4), heart (k=25) -> iris, lalu heart lagi. Setelah
+        dipotong ke 4, angka 10 tidak kembali, sama dengan OWPCA."""
+        iris, heart = Table("iris"), Table("heart_disease")
+        self.assert_sequence_like_owpca([iris])
+        self.assert_sequence_like_owpca([heart, iris, heart])
+
+    def test_batas_spin_tidak_berubah_tanpa_fit_berhasil(self):
+        """None dan fit gagal (n = 1) membiarkan batas dan setting terakhir."""
+        iris, heart = Table("iris"), Table("heart_disease")
+        for bad in (None, iris[:1]):
+            self.assert_sequence_like_owpca([bad, iris, bad, heart])
+
+    def test_pemotongan_ncomponents_mengirim_output_sekali(self):
+        w = self.create_widget(OWZestPCA, stored_settings={"ncomponents": 10})
+        with patch.object(w.Outputs.transformed_data, "send",
+                          wraps=w.Outputs.transformed_data.send) as send:
+            self.send_signal(w.Inputs.data, Table("iris"), widget=w)
+        self.assertEqual(send.call_count, 1)
+
     def test_data_none_mengosongkan_output(self):
         w = self.widget
         self.send_signal(w.Inputs.data, Table("iris"))

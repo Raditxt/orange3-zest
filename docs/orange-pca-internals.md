@@ -375,6 +375,12 @@ Raditya's decisions (25 Nov 2026):
    `no_features`/`no_instances`.
 3. **No "All" value** in the components spin. `ncomponents` > k gives k components
    through ordinary slicing.
+   **Revised 30 Nov 2026:** slicing plus the spin limited to 1..k after a successful
+   fit, like OWPCA (`on_done`, `components_spin.setRange`). The `ncomponents` setting is
+   cut to k as well and does not come back with wider data. `None` input and a failed
+   fit leave the range and the setting unchanged, as in OWPCA. The lower bound stays 1
+   ("All" stays rejected). Reason: identical to OWPCA, and the spin does not show a
+   misleading number.
 
 The fit is **synchronous**, without `ConcurrentWidgetMixin` (approved). Reason:
 `catch_warnings` changes global state so it is not thread-safe, and the code is simpler;
