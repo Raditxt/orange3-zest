@@ -254,7 +254,7 @@ class TestOWZestPCA(WidgetTest):
                     Table("iris")[:n], "too_few_rows",
                     f"PCA butuh minimal 2 baris, data ini punya {n} baris.")
 
-    def test_fit_gagal_tampil_sebagai_error(self):
+    def test_error_mengosongkan_output_lama(self):
         """iris[:1] sesudah iris: error tampil dan output lama dikosongkan."""
         w = self.widget
         iris = Table("iris")

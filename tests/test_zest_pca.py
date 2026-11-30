@@ -111,3 +111,16 @@ def test_semua_nan_tanpa_kolom_terpakai():
     """0 kolom sesudah SklImpute (kolom NaN dibuang)."""
     with pytest.raises(NoUsableAttributesError):
         zest_projector()(Table.from_numpy(None, np.full((100, 3), np.nan)))
+
+
+def test_progress_preprocess_sama_dengan_projector():
+    """Override preprocess tetap melapor per langkah seperti Projector.preprocess."""
+    def calls(preprocess):
+        seen = []
+        preprocess(load_table("iris"), progress_callback=lambda i, *_: seen.append(i))
+        return seen
+
+    projector = zest_projector()
+    expected = calls(super(ZestPCA, projector).preprocess)
+    assert len(expected) == 4
+    assert calls(projector.preprocess) == expected

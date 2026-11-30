@@ -451,6 +451,12 @@ Raditya's decisions (25 Nov 2026):
 2. **`Error.fit_failed = Msg("{}")`** catches `ValueError` (for example zestcore
    rejecting n < 2) and clears the outputs. It does not mirror OWPCA's
    `no_features`/`no_instances`.
+   **Revised 30 Nov 2026 (T2a-polish item 4):** one `Error` Msg per case, never by
+   matching sklearn/NumPy text. Explicit checks before the fit: `no_attributes`,
+   `too_few_rows` (n < 2), `sparse_data`. The adapter raises `NoUsableAttributesError`
+   (0 columns after a preprocessor), shown as `no_usable_attributes`. Caught from the
+   computation: `LinAlgError` (`not_converged`), `OverflowError` (`value_too_large`), any
+   other `ValueError` (`fit_failed`, with the original text). No `except Exception`.
 3. **No "All" value** in the components spin. `ncomponents` > k gives k components
    through ordinary slicing.
    **Revised 30 Nov 2026:** slicing plus the spin limited to 1..k after a successful

@@ -4,6 +4,7 @@ Implementation notes). Semua kelas di level modul supaya domain hasil bisa di-pi
 from Orange.data.util import get_unique_names
 from Orange.preprocess import Continuize, SklImpute
 from Orange.projection import DomainProjection, Projector
+from Orange.util import dummy_callback
 
 from zestcore.pca import ShapeWarning, pca, transform
 
@@ -55,10 +56,14 @@ class ZestPCA(Projector):
         """Seperti Projector.preprocess, tetapi 0 kolom dicek sesudah tiap langkah:
         Continuize membuang diskrit < 2 nilai, SklImpute membuang kolom NaN dan
         menolak 0 kolom dengan ValueError sklearn."""
-        for pp in self.preprocessors:
+        if progress_callback is None:
+            progress_callback = dummy_callback
+        for i, pp in enumerate(self.preprocessors):
+            progress_callback(i / len(self.preprocessors))
             data = pp(data)
             if not data.domain.attributes:
                 raise NoUsableAttributesError("0 kolom sesudah preprocessing")
+        progress_callback(1)
         return data
 
     def fit(self, X, Y=None):
