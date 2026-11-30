@@ -213,7 +213,7 @@ Any other exception is not caught. The override of `preprocess` keeps the per-st
 progress of `Projector.preprocess` (test). OWPCA itself raises an unhandled `ValueError`
 on all-NaN data, so an OWPCA comparison cannot be run on that case.
 
-Known gaps, not changed (probe 30 Nov 2026):
+Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polish-2 list):
 
 - A table whose `X` is csr but whose variables are not flagged `sparse`
   (`Table.from_numpy(None, csr)`) worked before, because preprocessing makes it dense. It
@@ -241,7 +241,15 @@ Known gaps, not changed (probe 30 Nov 2026):
 - Review notes on readability (judgement calls; the widget is the template):
   `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
   `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
-- Decide on the known gaps of item 4 above.
+- Known gaps of item 4, decided by Raditya 30 Nov 2026 (not implemented yet):
+  1. **Sparse, must be done before the golden rule guide:** check `sp.issparse(X)` in the
+     adapter after preprocessing and raise a typed exception, which the widget maps to
+     the `sparse_data` Msg. This revises "check before the fit" for sparse only. The
+     principle (typed, no text matching) stays, only the location moves. It closes both
+     sparse gaps above. Scheduling note: the golden rule is dated 1 Dec and T2a-polish-2
+     4 Dec in Notion (PM's schedule).
+  2. **Extreme values, Normalize OFF:** known limitation, OWPCA behaves the same. No code.
+  3. **`ShapeWarning`:** clear it when the fit fails.
 
 Backlog, outside T2a-polish-2: sparse support.
 
