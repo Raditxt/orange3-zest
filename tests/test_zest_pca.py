@@ -10,11 +10,12 @@ import pickle
 
 import numpy as np
 import pytest
+from Orange.data import DiscreteVariable, Domain, Table
 from Orange.preprocess import Normalize
 
 from datasets import load_table
 from pca_compare import _widget_projector, compare, compare_variance, zero_variance_count
-from orangecontrib.zest.pca import ZestPCA
+from orangecontrib.zest.pca import NoUsableAttributesError, ZestPCA
 
 
 def zest_projector():
@@ -95,3 +96,18 @@ def test_pickle_bolak_balik():
     assert not np.isnan(before).any()
     assert np.array_equal(test.transform(template_back.domain).X, before)
     assert np.array_equal(model_back(test).X, before)
+
+
+@pytest.mark.parametrize("values", [(), ("a",)])
+def test_diskrit_kurang_dari_dua_nilai_tanpa_kolom_terpakai(values):
+    """0 kolom sesudah Continuize, sebelum SklImpute sempat menolaknya."""
+    domain = Domain([DiscreteVariable("d", values)])
+    X = np.full((100, 1), 0.0 if values else np.nan)
+    with pytest.raises(NoUsableAttributesError):
+        zest_projector()(Table.from_numpy(domain, X))
+
+
+def test_semua_nan_tanpa_kolom_terpakai():
+    """0 kolom sesudah SklImpute (kolom NaN dibuang)."""
+    with pytest.raises(NoUsableAttributesError):
+        zest_projector()(Table.from_numpy(None, np.full((100, 3), np.nan)))

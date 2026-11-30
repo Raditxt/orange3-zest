@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-from Orange.data import Domain, Table
+from Orange.data import DiscreteVariable, Domain, Table
 from Orange.widgets.unsupervised import owpca
 from Orange.widgets.unsupervised.owpca import OWPCA
 from orangecanvas.registry import WidgetRegistry
@@ -19,7 +19,7 @@ from orangewidget.tests.base import WidgetTest
 from orangewidget.workflow.discovery import WidgetDiscovery
 
 from pca_compare import compare, compare_variance, zero_variance_count
-from orangecontrib.zest.pca import ZestPCA
+from orangecontrib.zest.pca import ZestPCA, ZestPCAModel
 from orangecontrib.zest.widgets import owzestpca
 from orangecontrib.zest.widgets.owzestpca import OWZestPCA
 
@@ -123,6 +123,20 @@ class TestOWZestPCA(WidgetTest):
                        self.get_output(w.Outputs.components))
                 ref = self.run_owpca(data, {"ncomponents": 2, "normalize": normalize})
                 self.assert_outputs_match(got, ref, data)
+
+    def assert_only_error(self, data, name, text, settings=None):
+        """Hanya Error `name` yang aktif, teksnya persis, output kosong; lalu iris
+        menghapusnya. [:] : lihat test_teks_warning_data_konstan."""
+        w = self.create_widget(OWZestPCA, stored_settings=settings)
+        self.send_signal(w.Inputs.data, data, widget=w)
+        self.assertEqual([str(m)[:] for m in w.Error.active], [text])
+        self.assertTrue(getattr(w.Error, name).is_shown())
+        self.assertIsNone(self.get_output(w.Outputs.transformed_data, widget=w))
+        self.assertIsNone(self.get_output(w.Outputs.components, widget=w))
+
+        self.send_signal(w.Inputs.data, Table("iris"), widget=w)
+        self.assertEqual(list(w.Error.active), [])
+        self.assertIsNotNone(self.get_output(w.Outputs.transformed_data, widget=w))
 
     def assert_sequence_like_owpca(self, sequence):
         """Kirim urutan data ke kedua widget; setting, jumlah kolom, dan batas atas
@@ -233,30 +247,122 @@ class TestOWZestPCA(WidgetTest):
         self.send_signal(w.Inputs.data, Table("iris"))
         self.assertFalse(w.Warning.shape_outside_spec.is_shown())
 
+    def test_kurang_dari_dua_baris_tampil_sebagai_error(self):
+        for n in (0, 1):
+            with self.subTest(n=n):
+                self.assert_only_error(
+                    Table("iris")[:n], "too_few_rows",
+                    f"PCA butuh minimal 2 baris, data ini punya {n} baris.")
+
     def test_fit_gagal_tampil_sebagai_error(self):
-        """iris[:1]: zestcore.pca menolak n < 2 dengan ValueError."""
+        """iris[:1] sesudah iris: error tampil dan output lama dikosongkan."""
         w = self.widget
         iris = Table("iris")
         self.send_signal(w.Inputs.data, iris)
         self.send_signal(w.Inputs.data, iris[:1])
-        self.assertTrue(w.Error.fit_failed.is_shown())
-        self.assertIn("minimal 2 baris", str(w.Error.fit_failed))
+        self.assertTrue(w.Error.too_few_rows.is_shown())
+        self.assertIn("minimal 2 baris", str(w.Error.too_few_rows))
         self.assertIsNone(self.get_output(w.Outputs.transformed_data))
         self.assertIsNone(self.get_output(w.Outputs.components))
 
         self.send_signal(w.Inputs.data, iris)
-        self.assertFalse(w.Error.fit_failed.is_shown())
+        self.assertFalse(w.Error.too_few_rows.is_shown())
         self.assertIsNotNone(self.get_output(w.Outputs.transformed_data))
 
     def test_tanpa_atribut_tampil_sebagai_error(self):
-        """p = 0 (iris hanya kelas): SklImpute sklearn menolak X (150, 0) dengan
-        ValueError, jadi tertangkap Error.fit_failed, bukan crash."""
-        w = self.widget
+        """Hanya kelas atau hanya meta; n = 0 tanpa atribut tetap kasus ini."""
         iris = Table("iris")
-        self.send_signal(w.Inputs.data, iris.transform(Domain([], iris.domain.class_var)))
+        for domain in (Domain([], iris.domain.class_var),
+                       Domain([], metas=[iris.domain.class_var])):
+            for rows in (150, 0):
+                with self.subTest(domain=str(domain), rows=rows):
+                    self.assert_only_error(
+                        iris.transform(domain)[:rows], "no_attributes",
+                        "Data tidak punya atribut. PCA butuh minimal 1 atribut.")
+
+    def test_data_sparse_tampil_sebagai_error(self):
+        """OWPCA mendukung sparse, Zest belum (README, Known limitations)."""
+        for name in ("iris", "heart_disease"):
+            with self.subTest(name=name):
+                self.assert_only_error(
+                    Table(name).to_sparse(), "sparse_data",
+                    "Data sparse belum didukung Zest PCA. Ubah dulu ke data dense.")
+
+    def test_tanpa_kolom_terpakai_tampil_sebagai_error(self):
+        one = DiscreteVariable("d", ("a",))
+        none = DiscreteVariable("d", ())
+        big = np.random.default_rng(0).normal(size=(100, 3)) * 1e308
+        tables = {
+            "diskrit 1 nilai": Table.from_numpy(Domain([one]), np.zeros((100, 1))),
+            "diskrit 0 nilai": Table.from_numpy(Domain([none]), np.full((100, 1), np.nan)),
+            "semua NaN": Table.from_numpy(None, np.full((100, 3), np.nan)),
+            "1e308": Table.from_numpy(None, big),
+        }
+        for name, data in tables.items():
+            for normalize in (True, False):
+                with self.subTest(name=name, normalize=normalize):
+                    self.assert_only_error(
+                        data, "no_usable_attributes",
+                        "Tidak ada atribut yang bisa dipakai setelah preprocessing "
+                        "(semua kolom kosong, diskrit dengan kurang dari 2 nilai, atau "
+                        "nilainya terlalu besar).", {"normalize": normalize})
+
+    def test_eigen_tidak_konvergen_tampil_sebagai_error(self):
+        """LinAlgError disimulasikan: munculnya dari data asli bergantung pada LAPACK."""
+        w = self.widget
+        with patch("numpy.linalg.eigh", side_effect=np.linalg.LinAlgError("x")):
+            self.send_signal(w.Inputs.data, Table("iris"))
+        self.assertEqual(
+            [str(m)[:] for m in w.Error.active],
+            ["Perhitungan PCA gagal (eigenvalue tidak konvergen). "
+             "Periksa apakah ada nilai yang sangat besar."])
+        self.assertTrue(w.Error.not_converged.is_shown())
+        self.assertIsNone(self.get_output(w.Outputs.transformed_data))
+        self.assertIsNone(self.get_output(w.Outputs.components))
+
+    def test_nilai_terlalu_besar_tampil_sebagai_error(self):
+        """1e200 dengan Normalize ON: Normalize melempar OverflowError (OWPCA juga)."""
+        big = np.random.default_rng(0).normal(size=(100, 3)) * 1e200
+        self.assert_only_error(
+            Table.from_numpy(None, big), "value_too_large",
+            "Nilai data terlalu besar untuk dihitung. Perkecil skala data.",
+            {"normalize": True})
+
+    def test_value_error_lain_tampil_dengan_teks_asli(self):
+        """Teks mirip pesan sklearn tetap fit_failed: kasus tidak dikenali dari teks."""
+        w = self.widget
+        for text in ("Found array with 0 feature(s)", "nilai {aneh}"):
+            with self.subTest(text=text):
+                with patch.object(ZestPCA, "fit", side_effect=ValueError(text)):
+                    self.send_signal(w.Inputs.data, Table("iris"))
+                self.assertEqual([str(m)[:] for m in w.Error.active],
+                                 [f"PCA gagal dihitung. Detail: {text}"])
+                self.assertTrue(w.Error.fit_failed.is_shown())
+                self.assertIsNone(self.get_output(w.Outputs.transformed_data))
+                self.assertIsNone(self.get_output(w.Outputs.components))
+
+    def test_exception_lain_tidak_ditangkap(self):
+        """Bug program (bukan masalah data) tidak boleh tersamar sebagai Error."""
+        with patch.object(ZestPCA, "fit", side_effect=KeyError("bug")):
+            with self.assertRaises(KeyError):
+                self.send_signal(self.widget.Inputs.data, Table("iris"))
+
+    def test_proyeksi_gagal_mengosongkan_output(self):
+        """Fit berhasil tetapi model(data) gagal: tidak boleh ada hasil setengah jadi."""
+        w = self.widget
+        self.send_signal(w.Inputs.data, Table("iris"))
+        with patch.object(ZestPCAModel, "__call__", side_effect=ValueError("x")):
+            self.send_signal(w.Inputs.data, Table("heart_disease"))
         self.assertTrue(w.Error.fit_failed.is_shown())
         self.assertIsNone(self.get_output(w.Outputs.transformed_data))
         self.assertIsNone(self.get_output(w.Outputs.components))
+        self.assertEqual(w.controls.ncomponents.maximum(), 4)
+
+    def test_dua_baris_diterima(self):
+        """Batas too_few_rows: n = 2 tetap dihitung."""
+        self.send_signal(self.widget.Inputs.data, Table("iris")[:2])
+        self.assertEqual(list(self.widget.Error.active), [])
+        self.assertEqual(len(self.get_output(self.widget.Outputs.transformed_data)), 2)
 
     def test_spin_diubah_sebelum_ada_data(self):
         """Penjaga commit(): belum ada hasil fit, output tetap None tanpa crash.

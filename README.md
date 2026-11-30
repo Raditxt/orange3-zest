@@ -69,8 +69,8 @@ outputs.
 - No scree plot (explained variance chart) yet. Planned as a follow-up task.
 - No "explained variance" spin, no `Data` and `PCA` (projector) outputs, and no
   auto-apply button as in Orange's PCA widget.
-- A failed fit (for example fewer than 2 rows, or no attributes left after preprocessing)
-  shows as a red error with the raw message from NumPy/scikit-learn.
+- Sparse data is not supported yet (the widget shows an error); Orange's PCA widget
+  supports it.
 - The fit runs synchronously (no thread), which is fast enough for data the size of
   bank-full (45211 × 51).
 

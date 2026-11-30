@@ -8,7 +8,13 @@ from Orange.projection import DomainProjection, Projector
 from zestcore.pca import ShapeWarning, pca, transform
 
 # ShapeWarning diekspor ulang: widget tidak mengimpor zestcore langsung (ADR 0003)
-__all__ = ["ShapeWarning", "ZestPCA", "ZestPCAFit", "ZestPCAModel"]
+__all__ = ["NoUsableAttributesError", "ShapeWarning", "ZestPCA", "ZestPCAFit",
+           "ZestPCAModel"]
+
+
+class NoUsableAttributesError(ValueError):
+    """Tidak ada kolom tersisa sesudah preprocessing. Kelas tersendiri supaya widget
+    tidak perlu mencocokkan teks error sklearn/NumPy (pola ShapeWarning)."""
 
 
 class ZestPCAFit:
@@ -44,6 +50,16 @@ class ZestPCA(Projector):
     def __init__(self, n_components=None, preprocessors=None):
         super().__init__(preprocessors=preprocessors)
         self.n_components = n_components
+
+    def preprocess(self, data, progress_callback=None):
+        """Seperti Projector.preprocess, tetapi 0 kolom dicek sesudah tiap langkah:
+        Continuize membuang diskrit < 2 nilai, SklImpute membuang kolom NaN dan
+        menolak 0 kolom dengan ValueError sklearn."""
+        for pp in self.preprocessors:
+            data = pp(data)
+            if not data.domain.attributes:
+                raise NoUsableAttributesError("0 kolom sesudah preprocessing")
+        return data
 
     def fit(self, X, Y=None):
         fitted = ZestPCAFit(pca(X, n_components=self.n_components))

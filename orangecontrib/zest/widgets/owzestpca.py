@@ -11,8 +11,9 @@ from Orange.widgets import gui
 from Orange.widgets.settings import Setting
 from Orange.widgets.unsupervised.owpca import MAX_COMPONENTS
 from Orange.widgets.widget import Input, Msg, Output, OWWidget
+from scipy.sparse import issparse
 
-from orangecontrib.zest.pca import ShapeWarning, ZestPCA
+from orangecontrib.zest.pca import NoUsableAttributesError, ShapeWarning, ZestPCA
 
 
 class OWZestPCA(OWWidget):
@@ -43,7 +44,19 @@ class OWZestPCA(OWWidget):
             "Data input konstan atau hampir konstan.")
 
     class Error(OWWidget.Error):
-        fit_failed = Msg("{}")
+        no_attributes = Msg("Data tidak punya atribut. PCA butuh minimal 1 atribut.")
+        too_few_rows = Msg("PCA butuh minimal 2 baris, data ini punya {n} baris.")
+        sparse_data = Msg("Data sparse belum didukung Zest PCA. Ubah dulu ke data dense.")
+        no_usable_attributes = Msg(
+            "Tidak ada atribut yang bisa dipakai setelah preprocessing "
+            "(semua kolom kosong, diskrit dengan kurang dari 2 nilai, atau "
+            "nilainya terlalu besar).")
+        not_converged = Msg(
+            "Perhitungan PCA gagal (eigenvalue tidak konvergen). "
+            "Periksa apakah ada nilai yang sangat besar.")
+        value_too_large = Msg(
+            "Nilai data terlalu besar untuk dihitung. Perkecil skala data.")
+        fit_failed = Msg("PCA gagal dihitung. Detail: {}")
 
     def __init__(self):
         super().__init__()
@@ -67,24 +80,32 @@ class OWZestPCA(OWWidget):
         self._model = self._transformed = None
         self.Warning.shape_outside_spec.clear()
         self.Warning.trivial_components.clear()
-        self.Error.fit_failed.clear()
-        if self.data is None:
+        self.Error.clear()
+        if self.data is None or not self._check_data():
             self.clear_outputs()
             return
         preprocessors = list(ZestPCA.preprocessors)
         if self.normalize:
             preprocessors.append(Normalize(center=False))  # owpca.py:281-282
+        model = transformed = None
         # catch_warnings mengubah state global: alasan fit dibuat sinkron
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", ShapeWarning)
             try:
-                model = ZestPCA(n_components=MAX_COMPONENTS,
-                                preprocessors=preprocessors)(self.data)
+                fitted = ZestPCA(n_components=MAX_COMPONENTS,
+                                 preprocessors=preprocessors)(self.data)
                 # Skor lewat compute_value, jalur yang sama dengan OWPCA (owpca.py:321)
-                transformed = model(self.data)
-            except ValueError as err:  # misalnya zestcore menolak n < 2
+                transformed = fitted(self.data)
+                model = fitted  # terakhir: hanya terisi kalau proyeksi juga berhasil
+            # ValueError terakhir: NoUsableAttributesError dan LinAlgError turunannya
+            except NoUsableAttributesError:
+                self.Error.no_usable_attributes()
+            except np.linalg.LinAlgError:
+                self.Error.not_converged()
+            except OverflowError:
+                self.Error.value_too_large()
+            except ValueError as err:
                 self.Error.fit_failed(str(err))
-                model = transformed = None
         self._show_warnings(caught)
         # Sebelum _limit_components: data konstan tidak boleh memotong setting
         if model is not None and not self._has_finite_ratio(model):
@@ -94,6 +115,18 @@ class OWZestPCA(OWWidget):
         if model is not None:
             self._limit_components(len(model.components_))
         self.commit()
+
+    def _check_data(self):
+        """Syarat data yang bisa dicek sebelum fit; False bila Error ditampilkan."""
+        if not self.data.domain.attributes:
+            self.Error.no_attributes()
+        elif len(self.data) < 2:
+            self.Error.too_few_rows(n=len(self.data))
+        elif issparse(self.data.X):
+            self.Error.sparse_data()
+        else:
+            return True
+        return False
 
     @staticmethod
     def _has_finite_ratio(model):
