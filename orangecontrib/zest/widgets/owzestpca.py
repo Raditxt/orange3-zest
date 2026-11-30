@@ -9,12 +9,10 @@ from Orange.data.util import get_unique_names
 from Orange.preprocess import Normalize
 from Orange.widgets import gui
 from Orange.widgets.settings import Setting
+from Orange.widgets.unsupervised.owpca import MAX_COMPONENTS
 from Orange.widgets.widget import Input, Msg, Output, OWWidget
 
-from orangecontrib.zest.pca import ZestPCA
-from zestcore.pca import ShapeWarning
-
-MAX_COMPONENTS = 100  # sama dengan OWPCA (owpca.py:27)
+from orangecontrib.zest.pca import ShapeWarning, ZestPCA
 
 
 class OWZestPCA(OWWidget):

@@ -5,7 +5,10 @@ from Orange.data.util import get_unique_names
 from Orange.preprocess import Continuize, SklImpute
 from Orange.projection import DomainProjection, Projector
 
-from zestcore.pca import pca, transform
+from zestcore.pca import ShapeWarning, pca, transform
+
+# ShapeWarning diekspor ulang: widget tidak mengimpor zestcore langsung (ADR 0003)
+__all__ = ["ShapeWarning", "ZestPCA", "ZestPCAFit", "ZestPCAModel"]
 
 
 class ZestPCAFit:

@@ -4,6 +4,7 @@ Pembanding: widget PCA Orange 3.40.0 dengan setting yang sama. Komponen dan skor
 dibandingkan dengan compare() (aturan seri/tanda dan ruang nol, toleransi spec
 rtol=1e-5 atol=1e-8); rasio varians dengan compare_variance().
 """
+import ast
 from importlib.metadata import entry_points
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from orangewidget.tests.base import WidgetTest
 from orangewidget.workflow.discovery import WidgetDiscovery
 
 from pca_compare import compare, compare_variance, zero_variance_count
+from orangecontrib.zest.widgets import owzestpca
 from orangecontrib.zest.widgets.owzestpca import OWZestPCA
 
 
@@ -66,6 +68,10 @@ class TestOWZestPCA(WidgetTest):
                 rows += compare_variance(ref_c.metas[:, 1].astype(float),
                                          got_c.metas[:, 1].astype(float), n_null)
                 self.assertEqual([r for r in rows if not r["allclose"]], [])
+
+    def test_batas_komponen_sama_dengan_owpca(self):
+        """Batas atas spin (yang dilihat pengguna) = MAX_COMPONENTS milik OWPCA."""
+        self.assertEqual(self.widget.controls.ncomponents.maximum(), owpca.MAX_COMPONENTS)
 
     def test_data_none_mengosongkan_output(self):
         w = self.widget
@@ -140,6 +146,17 @@ class TestOWZestPCA(WidgetTest):
         self.assertEqual(got_new.shape, (len(test), 4))
         rows = compare(ref_c.X, ref_new, got_c.X, got_new, zero_variance_count(train))
         self.assertEqual([r for r in rows if not r["allclose"]], [])
+
+
+def test_widget_tidak_mengimpor_zestcore_langsung():
+    """Aturan tiga lapis (ADR 0003): widget -> adaptor -> zestcore."""
+    for path in Path(owzestpca.__file__).parent.glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        modules = [a.name for node in ast.walk(tree) if isinstance(node, ast.Import)
+                   for a in node.names]
+        modules += [node.module for node in ast.walk(tree)
+                    if isinstance(node, ast.ImportFrom) and node.module]
+        assert not [m for m in modules if m.split(".")[0] == "zestcore"], path.name
 
 
 def test_ikon_dan_kategori_dari_entry_point():
