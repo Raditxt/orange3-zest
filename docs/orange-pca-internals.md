@@ -379,8 +379,15 @@ Raditya's decisions (25 Nov 2026):
    fit, like OWPCA (`on_done`, `components_spin.setRange`). The `ncomponents` setting is
    cut to k as well and does not come back with wider data. `None` input and a failed
    fit leave the range and the setting unchanged, as in OWPCA. The lower bound stays 1
-   ("All" stays rejected). Reason: identical to OWPCA, and the spin does not show a
-   misleading number.
+   ("All" stays rejected). Reason: the scores, components, variance, and the spin
+   limited to 1..k match OWPCA, and the spin does not show a misleading number.
+   **Not copied:** OWPCA's `maxp` and `variance_covered` cuts, which belong to the scree
+   plot (a separate task). `maxp`: changing the spin live on heart_disease (Normalize
+   ON) from 2 to 22 gives 20 in OWPCA (`maxp` = 20) and 22 in Zest. `variance_covered`:
+   when the cumulative ratio reaches exactly 1.0, OWPCA can lower k
+   (`_nselected_components`). Known limitation from this: constant 100x3 data with value
+   0.1 (Normalize OFF) or 1e6/3 (OFF and ON), where rounding leaves a small variance,
+   gives 1 column in OWPCA and 2 in Zest with `ncomponents` = 2.
 
 The fit is **synchronous**, without `ConcurrentWidgetMixin` (approved). Reason:
 `catch_warnings` changes global state so it is not thread-safe, and the code is simpler;
