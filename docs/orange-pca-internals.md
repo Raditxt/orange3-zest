@@ -129,11 +129,10 @@ know what happens before X reaches zestcore.
 This section is for the next session after `/clear`: reading this + CLAUDE.md is
 enough.
 
-### T2a-polish, part 1: handoff 30 Nov 2026
+### T2a-polish, part 1: done 30 Nov 2026
 
-Task brief: Notion, T2a-polish (2.25 h). Not finished: items 1-3 are done, item 4 is
-not started. The full brief is not in the repo,
-so the remaining parts are repeated here. Rules: GUI text stays Indonesian, spec
+Task brief: Notion, T2a-polish (2.25 h). Items 1-4 are done. CI `3144040` green: 86
+passed, 9 skipped (bank-full); locally 95 passed, 0 skipped. Rules used: GUI text stays Indonesian, spec
 tolerances stay as they are, one commit per item, `/code-review` since `2233eb2` before
 pushing, explain and wait for Raditya after each step.
 
@@ -146,6 +145,7 @@ Done (local pytest with bank-full: 78 passed, 0 skipped after item 2; item 3 in 
 | 2b | iris, 2 PCs, Normalize OFF, then ON: 1 `fit` call per toggle. Components, scores, and ratio vs OWPCA: max difference 0.0 both ways (same tolerance) | `819b7a5` |
 | 2c | Spin limited to 1..k, upper bound as in OWPCA (option A). Sequences iris; heart→iris→heart; and `None`/n = 1 around iris: setting, spin value, maximum, and column count equal OWPCA's at every step. Output sent once. See the revised decision 3 below for what is not copied | `2ee20db` |
 | 3 | Constant data: outputs `None`, `Warning.trivial_components`, spin and setting untouched (option A below). iris → constant 3.0 → heart from setting 10: setting 4, 4, 4, as in OWPCA. 3.0 OFF/ON and 0.1 ON, then iris: warning, outputs, setting, spin value, and spin maximum equal OWPCA's; iris components, scores, and ratio: max difference 0.0 in all three cases (rtol=1e-5, atol=1e-8). Local pytest: 82 passed, 0 skipped | `817c329` |
+| 4 | One Indonesian `Error` Msg per failure case, table below. Cases come from explicit checks and typed exceptions, never from sklearn/NumPy text. Seen red before each implementation. Mutations in a copy: 16, one survived at first (n < 3) and got a test (n = 2), now all caught | `f64302e`, `3144040` |
 
 - 2a and 2b were green immediately (the code already existed). They were proven with
   mutations in a copy of the repo: 2a: refit in `commit`, spin callback detached, wrong
@@ -196,15 +196,54 @@ sklearn) and a tolerance threshold (differs from OWPCA). Tests (`/tdd`), against
 constant 3.0 OFF and ON; constant 0.1 ON; then iris clears the warning. Also check that
 the spin range and the setting do not change on constant data.
 
-**Item 4, friendly error messages: NOT started.** First list the cases that crash or
-show raw NumPy/sklearn/Orange text. Cases to try, from the brief: n < 2, no attributes,
-all-NaN columns, all discrete with 1 value, constant data, `LinAlgError`. Show Raditya a
-table: case | current message | proposed Indonesian message. Implement with `/tdd` only
-after Raditya's approval. If time runs out, the table goes into T2a-polish-2. Code review
-since `2233eb2` also left two test smells for T2a-polish-2 (test duplication): the
-`compare` block and the output pair repeat in `tests/test_owzestpca.py`. Found on
-the way: OWPCA itself raises an unhandled `ValueError` on all-NaN data ("Found array with
-0 feature(s)"), so an OWPCA comparison cannot be run on that case.
+**Item 4, error messages: done 30 Nov 2026.** Raditya's decisions: texts and design (see
+the revised decision 2 below).
+
+| case | Error Msg | how it is found |
+|---|---|---|
+| no attributes (only class or metas) | `no_attributes` | check before the fit |
+| n = 0, n = 1 | `too_few_rows` | check before the fit |
+| sparse `data.X` | `sparse_data` | check before the fit |
+| all discrete with < 2 values, all NaN, ±1e308 (100x3) | `no_usable_attributes` | `NoUsableAttributesError` from the adapter, checked after each preprocessor |
+| eigenvalues do not converge | `not_converged` | `LinAlgError` (mocked in the test, LAPACK-dependent) |
+| ±1e200, Normalize ON | `value_too_large` | `OverflowError` (uncaught before; OWPCA fails with it too) |
+| any other `ValueError` | `fit_failed` | original text after "PCA gagal dihitung. Detail:" |
+
+Any other exception is not caught. The override of `preprocess` keeps the per-step
+progress of `Projector.preprocess` (test). OWPCA itself raises an unhandled `ValueError`
+on all-NaN data, so an OWPCA comparison cannot be run on that case.
+
+Known gaps, not changed (probe 30 Nov 2026):
+
+- A table whose `X` is csr but whose variables are not flagged `sparse`
+  (`Table.from_numpy(None, csr)`) worked before, because preprocessing makes it dense. It
+  is now rejected by `sparse_data`.
+- The reverse: dense `X` whose attributes are all flagged `sparse` becomes sparse in
+  preprocessing and ends in `fit_failed` with raw NumPy text. OWPCA handles it.
+- Very large values, Normalize OFF: one 1e200 column next to a normal one sends non-finite
+  Transformed Data without a message (OWPCA too). Columns scaled 1e154 and 1e-200, or
+  1e308 with n = 2, show `trivial_components` although the data is not constant (OWPCA
+  too).
+- 1e308 with n = 2, Normalize ON: `value_too_large`, not `no_usable_attributes`.
+- `ShapeWarning` stays visible next to `not_converged`, although there is no result.
+- `ZestPCA(preprocessors=())` on 0 attributes still raises a plain `ValueError`. The
+  widget cannot reach this.
+
+### T2a-polish-2: open list
+
+- Install ruff officially and run `ruff check .` in CI. It was not run on the part 1
+  commits.
+- Test duplication in `tests/test_owzestpca.py`: the `compare` block, the output pair, the
+  send/wait/compare-state loop (`assert_sequence_like_owpca` and the constant data test),
+  the active-text + outputs-`None` block of `assert_only_error` repeated in the
+  `not_converged` and `fit_failed` tests, and the overlap of
+  `test_error_mengosongkan_output_lama` with the n < 2 test.
+- Review notes on readability (judgement calls; the widget is the template):
+  `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
+  `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
+- Decide on the known gaps of item 4 above.
+
+Backlog, outside T2a-polish-2: sparse support.
 
 ### T2a: Zest PCA widget (update 27 Nov 2026)
 
@@ -265,7 +304,7 @@ clean.
     text (for example "attempt to get argmax of an empty sequence" for a NaN column).
     Constant data does not error, but the variance ratio becomes `nan` (0/0 in
     `zestcore/pca.py`). Neither was handled on 27 Nov;
-    constant data was handled later (T2a-polish item 3).
+    both were handled later (T2a-polish items 3 and 4).
   - Lint: `[tool.ruff.lint]` in `pyproject.toml` (`E4, E7, E9, F`, E402 excluded for
     notebooks), so `ruff check .` is enough.
   - `self.widget` is set in `setUp`, so the built-in `WidgetTest` checks (minimum size,
@@ -561,10 +600,8 @@ Decisions approved by Raditya (do not change without discussion):
 
 ### Next tasks
 
-1. ~~**T2a: Zest PCA widget**~~ done 27 Nov 2026 (see the T2a section above). Recorded
-   follow-ups: scree plot, clearer error messages, and the `nan` ratio on constant data.
-   The last two are items 4 and 3 of T2a-polish (item 3 done, next step: item 4, see
-   its handoff above).
+1. ~~**T2a: Zest PCA widget**~~ done 27 Nov 2026, ~~T2a-polish part 1~~ done 30 Nov 2026
+   (sections above). Remaining: T2a-polish-2 (open list above) and the scree plot.
 2. **ExtDT widget** (extended decision tree), the first Stage 2 model, Prof. Irfan's
    direction of 23 Nov 2026. Uses the T2a template (three-layer pattern, ADR 0003).
 
