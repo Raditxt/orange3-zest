@@ -137,7 +137,7 @@ so the remaining parts are repeated here. Rules: GUI text stays Indonesian, spec
 tolerances stay as they are, one commit per item, `/code-review` since `2233eb2` before
 pushing, explain and wait for Raditya after each step.
 
-Done (local pytest: 78 passed, 0 skipped, with bank-full):
+Done (local pytest with bank-full: 78 passed, 0 skipped after item 2; item 3 in its row):
 
 | item | result | commit |
 |---|---|---|
@@ -145,12 +145,17 @@ Done (local pytest: 78 passed, 0 skipped, with bank-full):
 | 2a | iris, Normalize ON, spin 2→3→1: 0 `fit` calls, columns = k. Components, scores, and ratio vs OWPCA: max difference 0.0 (rtol=1e-5, atol=1e-8) | `819b7a5` |
 | 2b | iris, 2 PCs, Normalize OFF, then ON: 1 `fit` call per toggle. Components, scores, and ratio vs OWPCA: max difference 0.0 both ways (same tolerance) | `819b7a5` |
 | 2c | Spin limited to 1..k, upper bound as in OWPCA (option A). Sequences iris; heart→iris→heart; and `None`/n = 1 around iris: setting, spin value, maximum, and column count equal OWPCA's at every step. Output sent once. See the revised decision 3 below for what is not copied | `2ee20db` |
-| 3 | Constant data: outputs `None`, `Warning.trivial_components`, spin and setting untouched (option A below). iris → constant 3.0 → heart from setting 10: setting 4, 4, 4, as in OWPCA. 3.0 OFF/ON and 0.1 ON, then iris: warning, outputs, setting, spin value, and spin maximum equal OWPCA's; iris outputs pass the spec tolerance. Red first; 8 mutations in a copy, all caught. Local pytest: 82 passed, 0 skipped | `feat: warn on constant data` |
+| 3 | Constant data: outputs `None`, `Warning.trivial_components`, spin and setting untouched (option A below). iris → constant 3.0 → heart from setting 10: setting 4, 4, 4, as in OWPCA. 3.0 OFF/ON and 0.1 ON, then iris: warning, outputs, setting, spin value, and spin maximum equal OWPCA's; iris components, scores, and ratio: max difference 0.0 in all three cases (rtol=1e-5, atol=1e-8). Local pytest: 82 passed, 0 skipped | `817c329` |
 
 - 2a and 2b were green immediately (the code already existed). They were proven with
   mutations in a copy of the repo: 2a: refit in `commit`, spin callback detached, wrong
   slice; 2b: wrong callback, Normalize ignored. 2c was red first, then 4 mutations. All
   mutations were caught.
+- 3 was red first, in two slices (setting, then warning). Mutations in a copy of the repo:
+  check after `_limit_components`, check off, check only with Normalize ON, warning not
+  shown, never cleared, or not cleared by `None`, model kept, text changed. All 8 were
+  caught. Review since `7391f6c`: no code findings. Added to the test smells for
+  T2a-polish-2: the send/wait/compare-state loop repeats in two tests.
 - **Deviation from the brief:** `fit` calls are counted with
   `patch.object(ZestPCA, "fit", autospec=True, wraps=ZestPCA.fit)`. Without
   `autospec=True` the mock does not pass `self` (`AttributeError: 'numpy.ndarray' object
@@ -171,7 +176,7 @@ Orange 3.40.0):
   shows no message, and limits the spin to 3.
 - **Regression before item 3** (from `2ee20db`, found in review): constant data also
   cut the `ncomponents` setting, permanently. Stored 10, iris → constant 3.0 (100x3) →
-  heart: OWPCA setting 4, 4, 4; Zest 4, 3, 3. `_limit_components` runs without an
+  heart: OWPCA setting 4, 4, 4; Zest 4, 3, 3. `_limit_components` ran without an
   `isfinite` check. Option A fixes it; this sequence is its test.
 - Other constants (0.1 OFF, 1e6/3 OFF/ON) keep a rounding residue, so OWPCA shows no
   warning either (known limitation, see decision 3 below).
@@ -259,7 +264,8 @@ clean.
     `test_tanpa_atribut_tampil_sebagai_error`. The message is still raw sklearn/NumPy
     text (for example "attempt to get argmax of an empty sequence" for a NaN column).
     Constant data does not error, but the variance ratio becomes `nan` (0/0 in
-    `zestcore/pca.py`). Neither is handled yet.
+    `zestcore/pca.py`). Neither was handled on 27 Nov;
+    constant data was handled later (T2a-polish item 3).
   - Lint: `[tool.ruff.lint]` in `pyproject.toml` (`E4, E7, E9, F`, E402 excluded for
     notebooks), so `ruff check .` is enough.
   - `self.widget` is set in `setUp`, so the built-in `WidgetTest` checks (minimum size,
@@ -450,7 +456,8 @@ Raditya's decisions (25 Nov 2026):
    **Revised 30 Nov 2026:** slicing plus the spin limited to 1..k after a successful
    fit, like OWPCA (`on_done`, `components_spin.setRange`). The `ncomponents` setting is
    cut to k as well and does not come back with wider data. `None` input and a failed
-   fit leave the range and the setting unchanged, as in OWPCA. The lower bound stays 1
+   fit leave the range and the setting unchanged, as in OWPCA; since item 3, constant
+   data (ratio not finite) does too. The lower bound stays 1
    ("All" stays rejected). Reason: the scores, components, variance, and the spin
    limited to upper bound k match OWPCA (the lower bound differs on purpose), and the spin does not show a misleading number.
    **Not copied:** OWPCA's `maxp` and `variance_covered` cuts, which belong to the scree
