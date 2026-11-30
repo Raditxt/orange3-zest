@@ -7,6 +7,7 @@ rtol=1e-5 atol=1e-8); rasio varians dengan compare_variance().
 import ast
 from importlib.metadata import entry_points
 from pathlib import Path
+from unittest.mock import patch
 
 from Orange.data import Domain, Table
 from Orange.widgets.unsupervised import owpca
@@ -17,6 +18,7 @@ from orangewidget.tests.base import WidgetTest
 from orangewidget.workflow.discovery import WidgetDiscovery
 
 from pca_compare import compare, compare_variance, zero_variance_count
+from orangecontrib.zest.pca import ZestPCA
 from orangecontrib.zest.widgets import owzestpca
 from orangecontrib.zest.widgets.owzestpca import OWZestPCA
 
@@ -72,6 +74,49 @@ class TestOWZestPCA(WidgetTest):
     def test_batas_komponen_sama_dengan_owpca(self):
         """Batas atas spin (yang dilihat pengguna) = MAX_COMPONENTS milik OWPCA."""
         self.assertEqual(self.widget.controls.ncomponents.maximum(), owpca.MAX_COMPONENTS)
+
+    @staticmethod
+    def count_fits():
+        """Hitung panggilan ZestPCA.fit tanpa mengubah hasilnya. autospec=True supaya
+        self ikut diteruskan; patch.object(..., wraps=...) saja tidak mengikat self."""
+        return patch.object(ZestPCA, "fit", autospec=True, wraps=ZestPCA.fit)
+
+    def assert_outputs_match(self, got, ref, data):
+        (got_t, got_c), (ref_t, ref_c) = got, ref
+        self.assertEqual(names(got_t.domain), names(ref_t.domain))
+        n_null = zero_variance_count(data)
+        rows = compare(ref_c.X, ref_t.X, got_c.X, got_t.X, n_null)
+        rows += compare_variance(ref_c.metas[:, 1].astype(float),
+                                 got_c.metas[:, 1].astype(float), n_null)
+        self.assertEqual([r for r in rows if not r["allclose"]], [])
+
+    def test_ubah_jumlah_komponen_tidak_fit_ulang(self):
+        w, data = self.widget, Table("iris")
+        self.send_signal(w.Inputs.data, data)
+        for k in (3, 1):
+            with self.subTest(k=k):
+                with self.count_fits() as fit:
+                    w.controls.ncomponents.setValue(k)
+                self.assertEqual(fit.call_count, 0)
+                got = (self.get_output(w.Outputs.transformed_data),
+                       self.get_output(w.Outputs.components))
+                self.assertEqual(len(got[0].domain.attributes), k)
+                ref = self.run_owpca(data, {"ncomponents": k, "normalize": True})
+                self.assert_outputs_match(got, ref, data)
+
+    def test_toggle_normalize_fit_ulang(self):
+        w, data = self.widget, Table("iris")
+        self.send_signal(w.Inputs.data, data)
+        for normalize in (False, True):
+            with self.subTest(normalize=normalize):
+                with self.count_fits() as fit:
+                    w.controls.normalize.click()
+                self.assertEqual(w.normalize, normalize)
+                self.assertEqual(fit.call_count, 1)
+                got = (self.get_output(w.Outputs.transformed_data),
+                       self.get_output(w.Outputs.components))
+                ref = self.run_owpca(data, {"ncomponents": 2, "normalize": normalize})
+                self.assert_outputs_match(got, ref, data)
 
     def test_data_none_mengosongkan_output(self):
         w = self.widget
