@@ -142,9 +142,9 @@ Done (local pytest: 78 passed, 0 skipped, with bank-full):
 | item | result | commit |
 |---|---|---|
 | 1 | The widget imports `ShapeWarning` through `orangecontrib.zest.pca` (`__all__`) and `MAX_COMPONENTS` from OWPCA. Tests: AST check of the widgets' imports, spin maximum = OWPCA's. Limit: the spin test catches a different value, not a 100 typed again by hand | `3574775` |
-| 2a | Spin 2→3→1: 0 `fit` calls, columns = k, outputs match OWPCA | `819b7a5` |
-| 2b | Normalize OFF, then ON: 1 `fit` call per toggle, outputs match OWPCA | `819b7a5` |
-| 2c | Spin limited to 1..k like OWPCA (option A). Sequences iris; heart→iris→heart; and `None`/n = 1 around iris: setting, spin value, maximum, and column count equal OWPCA's at every step. Output sent once. See the revised decision 3 below for what is not copied | `2ee20db` |
+| 2a | iris, Normalize ON, spin 2→3→1: 0 `fit` calls, columns = k. Components, scores, and ratio vs OWPCA: max difference 0.0 (rtol=1e-5, atol=1e-8) | `819b7a5` |
+| 2b | iris, 2 PCs, Normalize OFF, then ON: 1 `fit` call per toggle. Components, scores, and ratio vs OWPCA: max difference 0.0 both ways (same tolerance) | `819b7a5` |
+| 2c | Spin limited to 1..k, upper bound as in OWPCA (option A). Sequences iris; heart→iris→heart; and `None`/n = 1 around iris: setting, spin value, maximum, and column count equal OWPCA's at every step. Output sent once. See the revised decision 3 below for what is not copied | `2ee20db` |
 
 - 2a and 2b were green immediately (the code already existed). They were proven with
   mutations in a copy of the repo: 2a: refit in `commit`, spin callback detached, wrong
@@ -168,6 +168,10 @@ Orange 3.40.0):
 - The widgets differ. OWPCA checks `isfinite(cumulative[-1])` in `on_done`, sends `None`
   and shows `Warning.trivial_components`. OWZestPCA sends 2 columns with variance `nan`,
   shows no message, and limits the spin to 3.
+- **Regression until item 3 lands** (from `2ee20db`, found in review): constant data also
+  cuts the `ncomponents` setting, permanently. Stored 10, iris → constant 3.0 (100x3) →
+  heart: OWPCA setting 4, 4, 4; Zest 4, 3, 3. `_limit_components` runs without an
+  `isfinite` check. Option A fixes it; use this sequence as its test.
 - Other constants (0.1 OFF, 1e6/3 OFF/ON) keep a rounding residue, so OWPCA shows no
   warning either (known limitation, see decision 3 below).
 - Outside n >= 10p: constant 0.1, 20x3, Normalize ON gives PC1 variance 3.158 in Orange
@@ -190,7 +194,9 @@ the spin range and the setting do not change on constant data.
 show raw NumPy/sklearn/Orange text. Cases to try, from the brief: n < 2, no attributes,
 all-NaN columns, all discrete with 1 value, constant data, `LinAlgError`. Show Raditya a
 table: case | current message | proposed Indonesian message. Implement with `/tdd` only
-after Raditya's approval. If time runs out, the table goes into T2a-polish-2. Found on
+after Raditya's approval. If time runs out, the table goes into T2a-polish-2. Code review
+since `2233eb2` also left two test smells for T2a-polish-2 (test duplication): the
+`compare` block and the output pair repeat in `tests/test_owzestpca.py`. Found on
 the way: OWPCA itself raises an unhandled `ValueError` on all-NaN data ("Found array with
 0 feature(s)"), so an OWPCA comparison cannot be run on that case.
 
@@ -445,12 +451,14 @@ Raditya's decisions (25 Nov 2026):
    cut to k as well and does not come back with wider data. `None` input and a failed
    fit leave the range and the setting unchanged, as in OWPCA. The lower bound stays 1
    ("All" stays rejected). Reason: the scores, components, variance, and the spin
-   limited to 1..k match OWPCA, and the spin does not show a misleading number.
+   limited to upper bound k match OWPCA (the lower bound differs on purpose), and the spin does not show a misleading number.
    **Not copied:** OWPCA's `maxp` and `variance_covered` cuts, which belong to the scree
    plot (a separate task). `maxp`: changing the spin live on heart_disease (Normalize
    ON) from 2 to 22 gives 20 in OWPCA (`maxp` = 20) and 22 in Zest. `variance_covered`:
-   when the cumulative ratio reaches exactly 1.0, OWPCA can lower k
-   (`_nselected_components`). Known limitation from this: constant 100x3 data with value
+   when the cumulative ratio at the selected k is exactly 1.0 and `variance_covered` is
+   100 (the default), OWPCA can lower k (`_nselected_components`). This also happens on
+   non-constant data: 3 identical random columns (200x3) with `ncomponents` = 3 give 1
+   column in OWPCA and 3 in Zest. Known limitation from this: constant 100x3 data with value
    0.1 (Normalize OFF) or 1e6/3 (OFF and ON), where rounding leaves a small variance,
    gives 1 column in OWPCA and 2 in Zest with `ncomponents` = 2.
 
