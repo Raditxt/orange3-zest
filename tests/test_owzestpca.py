@@ -9,6 +9,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
 from Orange.data import Domain, Table
 from Orange.widgets.unsupervised import owpca
 from Orange.widgets.unsupervised.owpca import OWPCA
@@ -27,6 +28,11 @@ def names(domain):
     """(atribut, kelas, meta) sebagai nama."""
     return tuple([v.name for v in part]
                  for part in (domain.attributes, domain.class_vars, domain.metas))
+
+
+def constant_table(value):
+    """100x3 konstan: n >= 10p, jadi tetap di bentuk yang diklaim (ADR 0001)."""
+    return Table.from_numpy(None, np.full((100, 3), value))
 
 
 class TestOWZestPCA(WidgetTest):
@@ -151,6 +157,54 @@ class TestOWZestPCA(WidgetTest):
         iris, heart = Table("iris"), Table("heart_disease")
         for bad in (None, iris[:1]):
             self.assert_sequence_like_owpca([bad, iris, bad, heart])
+
+    def test_data_konstan_tidak_memotong_setting(self):
+        """Regresi 2ee20db: rasio nan (konstan 3.0) tidak boleh menurunkan setting.
+        OWPCA: 4, 4, 4."""
+        self.assert_sequence_like_owpca(
+            [Table("iris"), constant_table(3.0), Table("heart_disease")])
+
+    def test_data_konstan_tampil_sebagai_warning_seperti_owpca(self):
+        """Rasio nan (0/0): OWPCA mengirim None dan menampilkan trivial_components.
+        Lalu iris menghapus warning dan output kembali sama dengan OWPCA."""
+        iris = Table("iris")
+        for value, normalize in ((3.0, False), (3.0, True), (0.1, True)):
+            with self.subTest(value=value, normalize=normalize):
+                settings = {"ncomponents": 2, "normalize": normalize}
+                ref = self.create_widget(OWPCA, stored_settings=settings)
+                got = self.create_widget(OWZestPCA, stored_settings=settings)
+                for data, trivial in ((constant_table(value), True), (iris, False)):
+                    self.send_signal(ref.Inputs.data, data, widget=ref)
+                    self.wait_until_finished(widget=ref)
+                    self.send_signal(got.Inputs.data, data, widget=got)
+                    outputs = []
+                    for w in (got, ref):
+                        self.assertEqual(w.Warning.trivial_components.is_shown(), trivial)
+                        out = (self.get_output(w.Outputs.transformed_data, widget=w),
+                               self.get_output(w.Outputs.components, widget=w))
+                        self.assertEqual([o is None for o in out], [trivial, trivial])
+                        outputs.append(out)
+                    self.assertEqual((got.ncomponents, got.controls.ncomponents.value()),
+                                     (ref.ncomponents, ref.controls.ncomponents.value()))
+                    self.assertEqual(got.controls.ncomponents.maximum(),
+                                     ref.controls.ncomponents.maximum())
+                self.assert_outputs_match(*outputs, iris)
+
+    def test_teks_warning_data_konstan(self):
+        self.send_signal(self.widget.Inputs.data, constant_table(3.0))
+        # str() atas Msg tanpa placeholder tetap Msg, dan Msg.__eq__ = identitas objek;
+        # irisan [:] memberi str biasa supaya yang dibandingkan teksnya
+        self.assertEqual(
+            str(self.widget.Warning.trivial_components)[:],
+            "Semua komponen PCA trivial (menjelaskan 0 varians). "
+            "Data input konstan atau hampir konstan.")
+
+    def test_data_none_menghapus_warning_data_konstan(self):
+        w = self.widget
+        self.send_signal(w.Inputs.data, constant_table(3.0))
+        self.assertTrue(w.Warning.trivial_components.is_shown())
+        self.send_signal(w.Inputs.data, None)
+        self.assertFalse(w.Warning.trivial_components.is_shown())
 
     def test_pemotongan_ncomponents_mengirim_output_sekali(self):
         w = self.create_widget(OWZestPCA, stored_settings={"ncomponents": 10})

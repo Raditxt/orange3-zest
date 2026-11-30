@@ -131,8 +131,8 @@ enough.
 
 ### T2a-polish, part 1: handoff 30 Nov 2026
 
-Task brief: Notion, T2a-polish (2.25 h). Not finished: items 1-2 are done, item 3 is
-decided but not implemented, item 4 is not started. The full brief is not in the repo,
+Task brief: Notion, T2a-polish (2.25 h). Not finished: items 1-3 are done, item 4 is
+not started. The full brief is not in the repo,
 so the remaining parts are repeated here. Rules: GUI text stays Indonesian, spec
 tolerances stay as they are, one commit per item, `/code-review` since `2233eb2` before
 pushing, explain and wait for Raditya after each step.
@@ -145,6 +145,7 @@ Done (local pytest: 78 passed, 0 skipped, with bank-full):
 | 2a | iris, Normalize ON, spin 2→3→1: 0 `fit` calls, columns = k. Components, scores, and ratio vs OWPCA: max difference 0.0 (rtol=1e-5, atol=1e-8) | `819b7a5` |
 | 2b | iris, 2 PCs, Normalize OFF, then ON: 1 `fit` call per toggle. Components, scores, and ratio vs OWPCA: max difference 0.0 both ways (same tolerance) | `819b7a5` |
 | 2c | Spin limited to 1..k, upper bound as in OWPCA (option A). Sequences iris; heart→iris→heart; and `None`/n = 1 around iris: setting, spin value, maximum, and column count equal OWPCA's at every step. Output sent once. See the revised decision 3 below for what is not copied | `2ee20db` |
+| 3 | Constant data: outputs `None`, `Warning.trivial_components`, spin and setting untouched (option A below). iris → constant 3.0 → heart from setting 10: setting 4, 4, 4, as in OWPCA. 3.0 OFF/ON and 0.1 ON, then iris: warning, outputs, setting, spin value, and spin maximum equal OWPCA's; iris outputs pass the spec tolerance. Red first; 8 mutations in a copy, all caught. Local pytest: 82 passed, 0 skipped | `feat: warn on constant data` |
 
 - 2a and 2b were green immediately (the code already existed). They were proven with
   mutations in a copy of the repo: 2a: refit in `commit`, spin callback detached, wrong
@@ -160,7 +161,7 @@ Done (local pytest: 78 passed, 0 skipped, with bank-full):
 - ruff is not installed in `D:\Orange` and was not run on these commits. Installing it
   belongs to T2a-polish-2.
 
-**Item 3, constant data: decided 30 Nov 2026, NOT implemented.** Findings (100x3,
+**Item 3, constant data: decided and implemented 30 Nov 2026.** Findings before the fix (100x3,
 Orange 3.40.0):
 
 - The algorithm does not differ: Orange PCA and ZestPCA both give variance 0, ratio
@@ -168,10 +169,10 @@ Orange 3.40.0):
 - The widgets differ. OWPCA checks `isfinite(cumulative[-1])` in `on_done`, sends `None`
   and shows `Warning.trivial_components`. OWZestPCA sends 2 columns with variance `nan`,
   shows no message, and limits the spin to 3.
-- **Regression until item 3 lands** (from `2ee20db`, found in review): constant data also
-  cuts the `ncomponents` setting, permanently. Stored 10, iris → constant 3.0 (100x3) →
+- **Regression before item 3** (from `2ee20db`, found in review): constant data also
+  cut the `ncomponents` setting, permanently. Stored 10, iris → constant 3.0 (100x3) →
   heart: OWPCA setting 4, 4, 4; Zest 4, 3, 3. `_limit_components` runs without an
-  `isfinite` check. Option A fixes it; use this sequence as its test.
+  `isfinite` check. Option A fixes it; this sequence is its test.
 - Other constants (0.1 OFF, 1e6/3 OFF/ON) keep a rounding residue, so OWPCA shows no
   warning either (known limitation, see decision 3 below).
 - Outside n >= 10p: constant 0.1, 20x3, Normalize ON gives PC1 variance 3.158 in Orange
@@ -549,8 +550,8 @@ Decisions approved by Raditya (do not change without discussion):
 
 1. ~~**T2a: Zest PCA widget**~~ done 27 Nov 2026 (see the T2a section above). Recorded
    follow-ups: scree plot, clearer error messages, and the `nan` ratio on constant data.
-   The last two are items 4 and 3 of T2a-polish (next step: item 3, see its handoff
-   above).
+   The last two are items 4 and 3 of T2a-polish (item 3 done, next step: item 4, see
+   its handoff above).
 2. **ExtDT widget** (extended decision tree), the first Stage 2 model, Prof. Irfan's
    direction of 23 Nov 2026. Uses the T2a template (three-layer pattern, ADR 0003).
 

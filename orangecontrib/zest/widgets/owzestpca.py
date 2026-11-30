@@ -38,6 +38,9 @@ class OWZestPCA(OWWidget):
 
     class Warning(OWWidget.Warning):
         shape_outside_spec = Msg("{}")  # teks ShapeWarning dari zestcore
+        trivial_components = Msg(
+            "Semua komponen PCA trivial (menjelaskan 0 varians). "
+            "Data input konstan atau hampir konstan.")
 
     class Error(OWWidget.Error):
         fit_failed = Msg("{}")
@@ -63,6 +66,7 @@ class OWZestPCA(OWWidget):
         """Fit ulang (data atau normalize berubah), lalu kirim output."""
         self._model = self._transformed = None
         self.Warning.shape_outside_spec.clear()
+        self.Warning.trivial_components.clear()
         self.Error.fit_failed.clear()
         if self.data is None:
             self.clear_outputs()
@@ -82,10 +86,20 @@ class OWZestPCA(OWWidget):
                 self.Error.fit_failed(str(err))
                 model = transformed = None
         self._show_warnings(caught)
+        # Sebelum _limit_components: data konstan tidak boleh memotong setting
+        if model is not None and not self._has_finite_ratio(model):
+            self.Warning.trivial_components()
+            model = transformed = None
         self._model, self._transformed = model, transformed
         if model is not None:
             self._limit_components(len(model.components_))
         self.commit()
+
+    @staticmethod
+    def _has_finite_ratio(model):
+        """Syarat yang sama dengan OWPCA (on_done): rasio kumulatif terakhir finite.
+        Data konstan memberi 0/0 = nan."""
+        return np.isfinite(np.cumsum(model.explained_variance_ratio_)[-1])
 
     def _limit_components(self, k):
         """Batasi spin ke 1..k seperti OWPCA (on_done, components_spin.setRange);
