@@ -124,10 +124,75 @@ know what happens before X reaches zestcore.
 | 6 | Widget `PCA(n_components=100, random_state=0)`, truncated to `min(X.shape)` | `Orange/widgets/unsupervised/owpca.py:27` (`MAX_COMPONENTS = 100`), `278-279` (projector; `ncomponents` only stored in `projector.component`), `176-186` (fit once, ratio from the model), `326-354` (output only sliced `[:self.ncomponents]`); `Orange/projection/pca.py:38-41` (truncation, X after preprocessing); `sklearn/decomposition/_pca.py:738, 754, 771` (`random_state` only used by arpack/randomized), `698-705` (sklearn truncation) | `check_klaim6()`: projector parameters; iris, heart_disease, iris 3 rows; sklearn without truncation; `ncomponents` 2 vs 5; `random_state` 0 vs 12345 | **True.** iris 150×4 → 4 components; heart_disease 303×25 → 25 (from the 25 columns after Continuize, not 13); iris 3 rows 3×4 → 3 (truncated by n). Without truncation sklearn raises `ValueError`. `sum(ratio)` = 1.000000000000000 in all three. `ncomponents` 2 vs 5: `components_` exactly equal (`array_equal`). `random_state` 0 vs 12345: exactly equal on `covariance_eigh` and `full`. **Limit:** the actual truncation is `min(n, p, 100)`; synthetic data 1000×125 → `full`, 100 components; 1000×126, 1000×200, 600×130 → **`randomized`**, 100 components (`_pca.py:539`) |
 | 7 | heart_disease: 6 NaNs, 7 discrete variables; 13 → 25 columns; 7 directions with ~0 variance = 1 per discrete variable | `Orange/preprocess/preprocess.py:150-173` (SklImpute mean, columns entirely NaN dropped); `Orange/preprocess/continuize.py:21, 45-60`; `Orange/preprocess/transformation.py:131-152`; `Orange/preprocess/normalize.py:49-54` (SD 0/NaN → 1) | `check_klaim7()`: type & NaN per attribute; columns per stage; imputed indicators; direction w per indicator group; 50-row synthetic data | **True.** NaN: `major vessels colored` 4, `thal` 2 (6 rows). 7 discrete + 6 continuous; 13 → 25 columns = 6 + (2+4+2+3+2+3+3). `thal` indicators in rows 88, 267 = `[0.5515, 0.3887, 0.0598]` (column means), sum per group = 1 (max difference 0). Direction w (w_j = sd_j on the group's columns): onto components 1-18 max 4.4e-15, remainder in 19-25 max 4.3e-15, rank 7, variance 0. Synthetic (constant continuous, value that does not occur, discrete entirely NaN, discrete with 1 value): 6 zero directions, corrected formula 6, original formula 4 |
 
-## Implementation status (handoff 23 Nov 2026, afternoon)
+## Implementation status (handoff 30 Nov 2026)
 
 This section is for the next session after `/clear`: reading this + CLAUDE.md is
 enough.
+
+### T2a-polish, part 1: handoff 30 Nov 2026
+
+Task brief: Notion, T2a-polish (2.25 h). Not finished: items 1-2 are done, item 3 is
+decided but not implemented, item 4 is not started. The full brief is not in the repo,
+so the remaining parts are repeated here. Rules: GUI text stays Indonesian, spec
+tolerances stay as they are, one commit per item, `/code-review` since `2233eb2` before
+pushing, explain and wait for Raditya after each step.
+
+Done (local pytest: 78 passed, 0 skipped, with bank-full):
+
+| item | result | commit |
+|---|---|---|
+| 1 | The widget imports `ShapeWarning` through `orangecontrib.zest.pca` (`__all__`) and `MAX_COMPONENTS` from OWPCA. Tests: AST check of the widgets' imports, spin maximum = OWPCA's. Limit: the spin test catches a different value, not a 100 typed again by hand | `3574775` |
+| 2a | Spin 2→3→1: 0 `fit` calls, columns = k, outputs match OWPCA | `819b7a5` |
+| 2b | Normalize OFF, then ON: 1 `fit` call per toggle, outputs match OWPCA | `819b7a5` |
+| 2c | Spin limited to 1..k like OWPCA (option A). Sequences iris; heart→iris→heart; and `None`/n = 1 around iris: setting, spin value, maximum, and column count equal OWPCA's at every step. Output sent once. See the revised decision 3 below for what is not copied | `2ee20db` |
+
+- 2a and 2b were green immediately (the code already existed). They were proven with
+  mutations in a copy of the repo: 2a: refit in `commit`, spin callback detached, wrong
+  slice; 2b: wrong callback, Normalize ignored. 2c was red first, then 4 mutations. All
+  mutations were caught.
+- **Deviation from the brief:** `fit` calls are counted with
+  `patch.object(ZestPCA, "fit", autospec=True, wraps=ZestPCA.fit)`. Without
+  `autospec=True` the mock does not pass `self` (`AttributeError: 'numpy.ndarray' object
+  has no attribute 'n_components'`).
+- OWPCA probe, range of the components spin: `None`, n = 1, n = 0, no attributes, and
+  constant data leave the range and the setting unchanged. Only a fit with a finite
+  ratio sets it.
+- ruff is not installed in `D:\Orange` and was not run on these commits. Installing it
+  belongs to T2a-polish-2.
+
+**Item 3, constant data: decided 30 Nov 2026, NOT implemented.** Findings (100x3,
+Orange 3.40.0):
+
+- The algorithm does not differ: Orange PCA and ZestPCA both give variance 0, ratio
+  `nan`, and a `RuntimeWarning` (0/0) for 3.0 (Normalize OFF/ON) and 0.1 (ON).
+- The widgets differ. OWPCA checks `isfinite(cumulative[-1])` in `on_done`, sends `None`
+  and shows `Warning.trivial_components`. OWZestPCA sends 2 columns with variance `nan`,
+  shows no message, and limits the spin to 3.
+- Other constants (0.1 OFF, 1e6/3 OFF/ON) keep a rounding residue, so OWPCA shows no
+  warning either (known limitation, see decision 3 below).
+- Outside n >= 10p: constant 0.1, 20x3, Normalize ON gives PC1 variance 3.158 in Orange
+  (`full`) and 0.577 in Zest. Not identical, outside the claim (ADR 0001), and
+  `ShapeWarning` is shown.
+
+Decision, option A: copy OWPCA's check in the widget, `zestcore` unchanged (the `nan`
+ratio stays the same as sklearn's). If `cumsum(ratio)[-1]` is not finite: outputs `None`,
+spin and setting untouched, and `Warning.trivial_components` with the approved text:
+
+> Semua komponen PCA trivial (menjelaskan 0 varians). Data input konstan atau hampir
+> konstan.
+
+The `RuntimeWarning` stays, as in Orange. Rejected: ratio 0 in `zestcore` (differs from
+sklearn) and a tolerance threshold (differs from OWPCA). Tests (`/tdd`), against OWPCA:
+constant 3.0 OFF and ON; constant 0.1 ON; then iris clears the warning. Also check that
+the spin range and the setting do not change on constant data.
+
+**Item 4, friendly error messages: NOT started.** First list the cases that crash or
+show raw NumPy/sklearn/Orange text. Cases to try, from the brief: n < 2, no attributes,
+all-NaN columns, all discrete with 1 value, constant data, `LinAlgError`. Show Raditya a
+table: case | current message | proposed Indonesian message. Implement with `/tdd` only
+after Raditya's approval. If time runs out, the table goes into T2a-polish-2. Found on
+the way: OWPCA itself raises an unhandled `ValueError` on all-NaN data ("Found array with
+0 feature(s)"), so an OWPCA comparison cannot be run on that case.
 
 ### T2a: Zest PCA widget (update 27 Nov 2026)
 
@@ -476,6 +541,8 @@ Decisions approved by Raditya (do not change without discussion):
 
 1. ~~**T2a: Zest PCA widget**~~ done 27 Nov 2026 (see the T2a section above). Recorded
    follow-ups: scree plot, clearer error messages, and the `nan` ratio on constant data.
+   The last two are items 4 and 3 of T2a-polish (next step: item 3, see its handoff
+   above).
 2. **ExtDT widget** (extended decision tree), the first Stage 2 model, Prof. Irfan's
    direction of 23 Nov 2026. Uses the T2a template (three-layer pattern, ADR 0003).
 
