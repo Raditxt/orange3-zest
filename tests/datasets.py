@@ -22,3 +22,13 @@ def load_table(name):
     raw = Table(str(BANK_FULL))
     y = raw.domain["y"]
     return raw.transform(Domain([a for a in raw.domain.attributes if a is not y], y))
+
+
+def sparse_flagged(table):
+    """Salinan dengan X tetap dense, tetapi semua atribut berflag sparse=True
+    (Continuize membuat X-nya sparse)."""
+    attrs = [var.copy() for var in table.domain.attributes]
+    for var in attrs:
+        var.sparse = True
+    domain = Domain(attrs, table.domain.class_vars)
+    return Table.from_numpy(domain, table.X, table.Y)

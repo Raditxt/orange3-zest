@@ -5,17 +5,22 @@ from Orange.data.util import get_unique_names
 from Orange.preprocess import Continuize, SklImpute
 from Orange.projection import DomainProjection, Projector
 from Orange.util import dummy_callback
+from scipy.sparse import issparse
 
 from zestcore.pca import ShapeWarning, pca, transform
 
 # ShapeWarning diekspor ulang: widget tidak mengimpor zestcore langsung (ADR 0003)
-__all__ = ["NoUsableAttributesError", "ShapeWarning", "ZestPCA", "ZestPCAFit",
-           "ZestPCAModel"]
+__all__ = ["NoUsableAttributesError", "ShapeWarning", "SparseDataError", "ZestPCA",
+           "ZestPCAFit", "ZestPCAModel"]
 
 
 class NoUsableAttributesError(ValueError):
     """Tidak ada kolom tersisa sesudah preprocessing. Kelas tersendiri supaya widget
     tidak perlu mencocokkan teks error sklearn/NumPy (pola ShapeWarning)."""
+
+
+class SparseDataError(ValueError):
+    """X masih sparse sesudah preprocessing; zestcore butuh X dense."""
 
 
 class ZestPCAFit:
@@ -67,5 +72,7 @@ class ZestPCA(Projector):
         return data
 
     def fit(self, X, Y=None):
+        if issparse(X):
+            raise SparseDataError("X masih sparse sesudah preprocessing")
         fitted = ZestPCAFit(pca(X, n_components=self.n_components))
         return ZestPCAModel(fitted, self.domain, len(fitted.components_))

@@ -12,17 +12,18 @@ import numpy as np
 import pytest
 from Orange.data import DiscreteVariable, Domain, Table
 from Orange.preprocess import Normalize
+from scipy.sparse import csr_matrix
 
-from datasets import load_table
+from datasets import load_table, sparse_flagged
 from pca_compare import _widget_projector, compare, compare_variance, zero_variance_count
-from orangecontrib.zest.pca import NoUsableAttributesError, ZestPCA
+from orangecontrib.zest.pca import NoUsableAttributesError, SparseDataError, ZestPCA
 
 
-def zest_projector():
-    """ZestPCA dengan setting default projector widget PCA, Normalize ON
+def zest_projector(normalize=True):
+    """ZestPCA dengan setting projector widget PCA; default Normalize ON
     (owpca.py:278-282)."""
-    return ZestPCA(n_components=100,
-                   preprocessors=ZestPCA.preprocessors + [Normalize(center=False)])
+    extra = [Normalize(center=False)] if normalize else []
+    return ZestPCA(n_components=100, preprocessors=ZestPCA.preprocessors + extra)
 
 
 def failed_rows(ref, got, ref_scores, got_scores, n_null):
@@ -111,6 +112,24 @@ def test_semua_nan_tanpa_kolom_terpakai():
     """0 kolom sesudah SklImpute (kolom NaN dibuang)."""
     with pytest.raises(NoUsableAttributesError):
         zest_projector()(Table.from_numpy(None, np.full((100, 3), np.nan)))
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+@pytest.mark.parametrize("name", ["iris", "heart_disease"])
+@pytest.mark.parametrize("make_sparse", [Table.to_sparse, sparse_flagged])
+def test_masih_sparse_sesudah_preprocessing_ditolak(make_sparse, name, normalize):
+    with pytest.raises(SparseDataError):
+        zest_projector(normalize)(make_sparse(load_table(name)))
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+def test_csr_tanpa_flag_sparse_sama_dengan_owpca(normalize):
+    """Continuize membuat X dense karena atributnya tidak berflag sparse."""
+    table = Table.from_numpy(None, csr_matrix(load_table("iris").X))
+    ref = _widget_projector(normalize)(table)
+    got = zest_projector(normalize)(table)
+    assert not failed_rows(ref, got, ref(table).X, got(table).X,
+                           zero_variance_count(table))
 
 
 def test_progress_preprocess_sama_dengan_projector():

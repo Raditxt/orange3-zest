@@ -253,6 +253,76 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
 
 Backlog, outside T2a-polish-2: sparse support.
 
+#### T2a-polish-2a handoff (1 Dec 2026): step 1 of 4 done
+
+Scope: open-list item 1 only (sparse check in the adapter). Until step 2 is done, the
+error table, "Known gaps", open-list item 1, and decision 2 in this file, and Known
+limitations in the README, still describe the behaviour before this change.
+
+**Design as implemented**
+
+- `orangecontrib/zest/pca.py`: `SparseDataError(ValueError)`, exported in `__all__`,
+  raised at the start of `ZestPCA.fit(X)` when `scipy.sparse.issparse(X)`. All
+  preprocessors have run by then, so the check sees the X that `zestcore` would get.
+- `owzestpca.py`: the `issparse` branch of `_check_data` is removed. `fit` catches
+  `SparseDataError` before `ValueError` (its base class) and shows `sparse_data`. The
+  Msg text is unchanged.
+- Tests: helper `sparse_flagged(table)` in `tests/datasets.py` (dense X, all attributes
+  flagged sparse); `zest_projector` in `tests/test_zest_pca.py` takes `normalize`.
+
+**Accepted behaviours (Raditya, 1 Dec 2026; no extra code)**
+
+1. Sparse data with no usable attributes after preprocessing (probed: all NaN, ±1e308)
+   shows `no_usable_attributes`; it was `sparse_data` before.
+2. Sparse with n = 1: `Normalize` raises a raw `ValueError` before `fit` is reached. The
+   `too_few_rows` check before the fit guards the widget. A direct adapter call with
+   Normalize still raises it.
+3. `preprocessors=()`: only the type of X decides. csr without flags is rejected; dense X
+   flagged sparse is accepted.
+
+**Red/green**
+
+| test | before the code | after |
+|---|---|---|
+| adapter: `to_sparse()` and dense flagged sparse, iris and heart_disease, Normalize ON/OFF | 8 failed, raw NumPy `ValueError` | pass |
+| adapter: csr without flags = OWPCA, Normalize ON/OFF | passed (regression guard) | pass |
+| widget: dense flagged sparse shows `sparse_data` (iris and heart_disease, ON/OFF) | 4 subtests failed, showed `fit_failed` | pass |
+| widget: csr without flags = OWPCA, Normalize ON/OFF | 2 subtests failed, output `None` | pass |
+| widget: sparse n = 1, Normalize ON, shows `too_few_rows` | passed (pin) | pass |
+
+For the adapter red, `SparseDataError` existed but was not raised, so the failures are
+about behaviour rather than an `ImportError`. Sensitivity of the n = 1 pin: with
+`_check_data` patched at runtime to return True, it fails with `fit_failed` text.
+
+Full run, bundled Python: 108 passed, 0 failed, 0 skipped, 48 subtests passed (before:
+95 and 42).
+
+**csr without flags vs the OWPCA projector** (iris, 4 components, `n_null` = 0,
+`rtol=1e-5, atol=1e-8`; maximum absolute difference):
+
+| Normalize | components | scores | explained variance ratio |
+|---|---|---|---|
+| ON | 0 | 5.6e-17 | 0 |
+| OFF | 0 | 2.8e-17 | 0 |
+
+Component and score differences are the same as for dense iris. The comparison is not
+empty: max abs score 3.31 (ON) and 3.79 (OFF), and Orange used `covariance_eigh`. Against
+NumPy SVD on iris X, abs scores differ by at most 2.9e-14 (ON) and 7.9e-14 (OFF).
+
+**Remaining steps** (stop for Raditya after each)
+
+- Step 2, docs:
+  - Error table, sparse row: `SparseDataError` from the adapter, after preprocessing.
+  - "Known gaps": remove the two sparse bullets. Open list: mark item 1 done with date.
+  - Decision 2: `sparse_data` is no longer an explicit check before the fit.
+  - Addition B, README Known limitations: tables still sparse after Orange preprocessing
+    (for example `Table.to_sparse()`, or attributes flagged sparse) show an error; a csr
+    X without sparse flags is accepted because Continuize makes it dense.
+  - Addition B, spec: "preprocessors do not fail on sparse" holds only for n >= 2
+    (Normalize raises on 1 row), guarded by `too_few_rows`.
+- Step 3: `/code-review` since `14e336a`. Fix only real findings.
+- Step 4: commit, push, confirm CI is green.
+
 ### T2a: Zest PCA widget (update 27 Nov 2026)
 
 Scope and definition of done are in the T2a task brief (Notion). The design is in

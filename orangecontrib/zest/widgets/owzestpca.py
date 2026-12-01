@@ -11,9 +11,9 @@ from Orange.widgets import gui
 from Orange.widgets.settings import Setting
 from Orange.widgets.unsupervised.owpca import MAX_COMPONENTS
 from Orange.widgets.widget import Input, Msg, Output, OWWidget
-from scipy.sparse import issparse
 
-from orangecontrib.zest.pca import NoUsableAttributesError, ShapeWarning, ZestPCA
+from orangecontrib.zest.pca import (
+    NoUsableAttributesError, ShapeWarning, SparseDataError, ZestPCA)
 
 
 class OWZestPCA(OWWidget):
@@ -97,9 +97,12 @@ class OWZestPCA(OWWidget):
                 # Skor lewat compute_value, jalur yang sama dengan OWPCA (owpca.py:321)
                 transformed = fitted(self.data)
                 model = fitted  # terakhir: hanya terisi kalau proyeksi juga berhasil
-            # ValueError terakhir: NoUsableAttributesError dan LinAlgError turunannya
+            # ValueError terakhir: NoUsableAttributesError, SparseDataError,
+            # dan LinAlgError turunannya
             except NoUsableAttributesError:
                 self.Error.no_usable_attributes()
+            except SparseDataError:
+                self.Error.sparse_data()
             except np.linalg.LinAlgError:
                 self.Error.not_converged()
             except OverflowError:
@@ -122,8 +125,6 @@ class OWZestPCA(OWWidget):
             self.Error.no_attributes()
         elif len(self.data) < 2:
             self.Error.too_few_rows(n=len(self.data))
-        elif issparse(self.data.X):
-            self.Error.sparse_data()
         else:
             return True
         return False

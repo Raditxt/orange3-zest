@@ -17,7 +17,9 @@ from orangecanvas.registry import WidgetRegistry
 from orangecanvas.resources import icon_loader
 from orangewidget.tests.base import WidgetTest
 from orangewidget.workflow.discovery import WidgetDiscovery
+from scipy.sparse import csr_matrix
 
+from datasets import sparse_flagged
 from pca_compare import compare, compare_variance, zero_variance_count
 from orangecontrib.zest.pca import ZestPCA, ZestPCAModel
 from orangecontrib.zest.widgets import owzestpca
@@ -287,6 +289,32 @@ class TestOWZestPCA(WidgetTest):
                 self.assert_only_error(
                     Table(name).to_sparse(), "sparse_data",
                     "Data sparse belum didukung Zest PCA. Ubah dulu ke data dense.")
+
+    def test_dense_berflag_sparse_tampil_sebagai_error(self):
+        """X masuk dense, tetapi menjadi sparse di Continuize."""
+        for name in ("iris", "heart_disease"):
+            for normalize in (True, False):
+                with self.subTest(name=name, normalize=normalize):
+                    self.assert_only_error(
+                        sparse_flagged(Table(name)), "sparse_data",
+                        "Data sparse belum didukung Zest PCA. Ubah dulu ke data dense.",
+                        {"normalize": normalize})
+
+    def test_csr_tanpa_flag_sparse_sama_dengan_owpca(self):
+        """Continuize membuat X dense karena atributnya tidak berflag sparse."""
+        data = Table.from_numpy(None, csr_matrix(Table("iris").X))
+        for normalize in (True, False):
+            with self.subTest(normalize=normalize):
+                settings = {"ncomponents": 4, "normalize": normalize}
+                self.assert_outputs_match(self.run_zest(data, settings),
+                                          self.run_owpca(data, settings), data)
+
+    def test_sparse_satu_baris_tampil_sebagai_error_jumlah_baris(self):
+        """Normalize melempar ValueError mentah pada sparse 1 baris, sebelum cek sparse
+        di adaptor; cek jumlah baris sebelum fit menahannya."""
+        self.assert_only_error(
+            Table("iris").to_sparse()[:1], "too_few_rows",
+            "PCA butuh minimal 2 baris, data ini punya 1 baris.", {"normalize": True})
 
     def test_tanpa_kolom_terpakai_tampil_sebagai_error(self):
         one = DiscreteVariable("d", ("a",))
