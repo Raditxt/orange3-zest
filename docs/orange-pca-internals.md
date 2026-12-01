@@ -213,11 +213,22 @@ Any other exception is not caught. The override of `preprocess` keeps the per-st
 progress of `Projector.preprocess` (test). OWPCA itself raises an unhandled `ValueError`
 on all-NaN data, so an OWPCA comparison cannot be run on that case.
 
-The sparse check relies on the preprocessors not failing on sparse data. That holds only
-for n >= 2: on sparse data with 1 row, `Normalize` raises a raw `ValueError` before the
-check is reached. In the widget, `too_few_rows` (before the fit) guards this case. Probe
-1 Dec 2026: iris and heart_disease, `to_sparse()` and all attributes flagged sparse,
-n = 1, 2, 3, and all rows, Normalize ON and OFF; only n = 1 with Normalize ON fails.
+Accepted behaviours of the sparse check (Raditya, 1 Dec 2026; no extra code):
+
+1. Sparse data with no usable attributes after preprocessing (probed: all NaN, ±1e308
+   100x3) shows `no_usable_attributes`; it was `sparse_data` before.
+2. Sparse with n = 1: `Normalize` raises a raw `ValueError` before `fit` is reached. The
+   `too_few_rows` check before the fit guards the widget (test). A direct adapter call
+   with Normalize still raises it.
+3. `preprocessors=()`: only the type of X decides. csr without flags is rejected; dense X
+   flagged sparse is accepted.
+4. Sparse with extreme values, Normalize ON: `Normalize` can raise `OverflowError` before
+   `fit` is reached, shown as `value_too_large`; `to_sparse()` data showed `sparse_data`
+   before. Dense data with the same values overflows too, so the message names the real
+   problem. Probed with 3 columns, `to_sparse()` and all attributes flagged sparse:
+   ±1e154 (n = 100) and ±1e308 (n = 2, test) overflow; for ±1e200 (n = 100) it depends
+   on the data (`OverflowError` or `SparseDataError`). Normalize OFF gives
+   `SparseDataError` in all three.
 
 Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polish-2 list):
 
@@ -237,8 +248,10 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
 - Test duplication in `tests/test_owzestpca.py`: the `compare` block, the output pair, the
   send/wait/compare-state loop (`assert_sequence_like_owpca` and the constant data test),
   the active-text + outputs-`None` block of `assert_only_error` repeated in the
-  `not_converged` and `fit_failed` tests, and the overlap of
-  `test_error_mengosongkan_output_lama` with the n < 2 test.
+  `not_converged` and `fit_failed` tests, the overlap of
+  `test_error_mengosongkan_output_lama` with the n < 2 test, and the Msg text and loop of
+  `test_data_sparse_tampil_sebagai_error` repeated in
+  `test_dense_berflag_sparse_tampil_sebagai_error`.
 - Review notes on readability (judgement calls; the widget is the template):
   `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
   `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
@@ -254,66 +267,6 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
   3. **`ShapeWarning`:** clear it when the fit fails.
 
 Backlog, outside T2a-polish-2: sparse support.
-
-#### T2a-polish-2a handoff (1 Dec 2026): steps 1-2 of 4 done
-
-Scope: open-list item 1 only (sparse check in the adapter). Step 1 (code and tests) is
-`07927f6`, CI run 46589025841 green. Step 2 (docs) updated this file and the README.
-
-**Design as implemented**
-
-- `orangecontrib/zest/pca.py`: `SparseDataError(ValueError)`, exported in `__all__`,
-  raised at the start of `ZestPCA.fit(X)` when `scipy.sparse.issparse(X)`. All
-  preprocessors have run by then, so the check sees the X that `zestcore` would get.
-- `owzestpca.py`: the `issparse` branch of `_check_data` is removed. `fit` catches
-  `SparseDataError` before `ValueError` (its base class) and shows `sparse_data`. The
-  Msg text is unchanged.
-- Tests: helper `sparse_flagged(table)` in `tests/datasets.py` (dense X, all attributes
-  flagged sparse); `zest_projector` in `tests/test_zest_pca.py` takes `normalize`.
-
-**Accepted behaviours (Raditya, 1 Dec 2026; no extra code)**
-
-1. Sparse data with no usable attributes after preprocessing (probed: all NaN, ±1e308)
-   shows `no_usable_attributes`; it was `sparse_data` before.
-2. Sparse with n = 1: `Normalize` raises a raw `ValueError` before `fit` is reached. The
-   `too_few_rows` check before the fit guards the widget. A direct adapter call with
-   Normalize still raises it.
-3. `preprocessors=()`: only the type of X decides. csr without flags is rejected; dense X
-   flagged sparse is accepted.
-
-**Red/green**
-
-| test | before the code | after |
-|---|---|---|
-| adapter: `to_sparse()` and dense flagged sparse, iris and heart_disease, Normalize ON/OFF | 8 failed, raw NumPy `ValueError` | pass |
-| adapter: csr without flags = OWPCA, Normalize ON/OFF | passed (regression guard) | pass |
-| widget: dense flagged sparse shows `sparse_data` (iris and heart_disease, ON/OFF) | 4 subtests failed, showed `fit_failed` | pass |
-| widget: csr without flags = OWPCA, Normalize ON/OFF | 2 subtests failed, output `None` | pass |
-| widget: sparse n = 1, Normalize ON, shows `too_few_rows` | passed (pin) | pass |
-
-For the adapter red, `SparseDataError` existed but was not raised, so the failures are
-about behaviour rather than an `ImportError`. Sensitivity of the n = 1 pin: with
-`_check_data` patched at runtime to return True, it fails with `fit_failed` text.
-
-Full run, bundled Python: 108 passed, 0 failed, 0 skipped, 48 subtests passed (before:
-95 and 42).
-
-**csr without flags vs the OWPCA projector** (iris, 4 components, `n_null` = 0,
-`rtol=1e-5, atol=1e-8`; maximum absolute difference):
-
-| Normalize | components | scores | explained variance ratio |
-|---|---|---|---|
-| ON | 0 | 5.6e-17 | 0 |
-| OFF | 0 | 2.8e-17 | 0 |
-
-Component and score differences are the same as for dense iris. The comparison is not
-empty: max abs score 3.31 (ON) and 3.79 (OFF), and Orange used `covariance_eigh`. Against
-NumPy SVD on iris X, abs scores differ by at most 2.9e-14 (ON) and 7.9e-14 (OFF).
-
-**Remaining steps** (stop for Raditya after each)
-
-- Step 3: `/code-review` since `14e336a`. Fix only real findings.
-- Step 4: commit, push, confirm CI is green.
 
 ### T2a: Zest PCA widget (update 27 Nov 2026)
 

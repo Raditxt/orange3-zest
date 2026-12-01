@@ -356,6 +356,16 @@ class TestOWZestPCA(WidgetTest):
             "Nilai data terlalu besar untuk dihitung. Perkecil skala data.",
             {"normalize": True})
 
+    def test_sparse_nilai_ekstrem_tampil_sebagai_error_nilai_terlalu_besar(self):
+        """Overflow terjadi di preprocessing, sebelum cek sparse di adaptor."""
+        extreme = Table.from_numpy(None, np.array([[1e308] * 3, [-1e308] * 3]))
+        for make_sparse in (Table.to_sparse, sparse_flagged):
+            with self.subTest(make_sparse=make_sparse.__name__):
+                self.assert_only_error(
+                    make_sparse(extreme), "value_too_large",
+                    "Nilai data terlalu besar untuk dihitung. Perkecil skala data.",
+                    {"normalize": True})
+
     def test_value_error_lain_tampil_dengan_teks_asli(self):
         """Teks mirip pesan sklearn tetap fit_failed: kasus tidak dikenali dari teks."""
         w = self.widget
