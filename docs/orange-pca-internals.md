@@ -203,7 +203,7 @@ the revised decision 2 below).
 |---|---|---|
 | no attributes (only class or metas) | `no_attributes` | check before the fit |
 | n = 0, n = 1 | `too_few_rows` | check before the fit |
-| sparse `data.X` | `sparse_data` | check before the fit |
+| X still sparse after preprocessing | `sparse_data` | `SparseDataError` from the adapter, checked after all preprocessors |
 | all discrete with < 2 values, all NaN, ±1e308 (100x3) | `no_usable_attributes` | `NoUsableAttributesError` from the adapter, checked after each preprocessor |
 | eigenvalues do not converge | `not_converged` | `LinAlgError` (mocked in the test, LAPACK-dependent) |
 | ±1e200, Normalize ON | `value_too_large` | `OverflowError` (uncaught before; OWPCA fails with it too) |
@@ -213,13 +213,14 @@ Any other exception is not caught. The override of `preprocess` keeps the per-st
 progress of `Projector.preprocess` (test). OWPCA itself raises an unhandled `ValueError`
 on all-NaN data, so an OWPCA comparison cannot be run on that case.
 
+The sparse check relies on the preprocessors not failing on sparse data. That holds only
+for n >= 2: on sparse data with 1 row, `Normalize` raises a raw `ValueError` before the
+check is reached. In the widget, `too_few_rows` (before the fit) guards this case. Probe
+1 Dec 2026: iris and heart_disease, `to_sparse()` and all attributes flagged sparse,
+n = 1, 2, 3, and all rows, Normalize ON and OFF; only n = 1 with Normalize ON fails.
+
 Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polish-2 list):
 
-- A table whose `X` is csr but whose variables are not flagged `sparse`
-  (`Table.from_numpy(None, csr)`) worked before, because preprocessing makes it dense. It
-  is now rejected by `sparse_data`.
-- The reverse: dense `X` whose attributes are all flagged `sparse` becomes sparse in
-  preprocessing and ends in `fit_failed` with raw NumPy text. OWPCA handles it.
 - Very large values, Normalize OFF: one 1e200 column next to a normal one sends non-finite
   Transformed Data without a message (OWPCA too). Columns scaled 1e154 and 1e-200, or
   1e308 with n = 2, show `trivial_components` although the data is not constant (OWPCA
@@ -241,23 +242,23 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
 - Review notes on readability (judgement calls; the widget is the template):
   `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
   `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
-- Known gaps of item 4, decided by Raditya 30 Nov 2026 (not implemented yet):
-  1. **Sparse, must be done before the golden rule guide:** check `sp.issparse(X)` in the
-     adapter after preprocessing and raise a typed exception, which the widget maps to
-     the `sparse_data` Msg. This revises "check before the fit" for sparse only. The
-     principle (typed, no text matching) stays, only the location moves. It closes both
-     sparse gaps above. Scheduling note: the golden rule is dated 1 Dec and T2a-polish-2
-     4 Dec in Notion (PM's schedule).
+- Known gaps of item 4, decided by Raditya 30 Nov 2026 (2 and 3 not implemented yet):
+  1. **Sparse, must be done before the golden rule guide (done 1 Dec 2026, `07927f6`):**
+     check `sp.issparse(X)` in the adapter after preprocessing and raise a typed
+     exception, which the widget maps to the `sparse_data` Msg. This revises "check
+     before the fit" for sparse only. The principle (typed, no text matching) stays, only
+     the location moves. It closes both sparse gaps (csr without flags, dense flagged
+     sparse). Scheduling note: the golden rule is dated 1 Dec and T2a-polish-2 4 Dec in
+     Notion (PM's schedule).
   2. **Extreme values, Normalize OFF:** known limitation, OWPCA behaves the same. No code.
   3. **`ShapeWarning`:** clear it when the fit fails.
 
 Backlog, outside T2a-polish-2: sparse support.
 
-#### T2a-polish-2a handoff (1 Dec 2026): step 1 of 4 done
+#### T2a-polish-2a handoff (1 Dec 2026): steps 1-2 of 4 done
 
-Scope: open-list item 1 only (sparse check in the adapter). Until step 2 is done, the
-error table, "Known gaps", open-list item 1, and decision 2 in this file, and Known
-limitations in the README, still describe the behaviour before this change.
+Scope: open-list item 1 only (sparse check in the adapter). Step 1 (code and tests) is
+`07927f6`, CI run 46589025841 green. Step 2 (docs) updated this file and the README.
 
 **Design as implemented**
 
@@ -311,15 +312,6 @@ NumPy SVD on iris X, abs scores differ by at most 2.9e-14 (ON) and 7.9e-14 (OFF)
 
 **Remaining steps** (stop for Raditya after each)
 
-- Step 2, docs:
-  - Error table, sparse row: `SparseDataError` from the adapter, after preprocessing.
-  - "Known gaps": remove the two sparse bullets. Open list: mark item 1 done with date.
-  - Decision 2: `sparse_data` is no longer an explicit check before the fit.
-  - Addition B, README Known limitations: tables still sparse after Orange preprocessing
-    (for example `Table.to_sparse()`, or attributes flagged sparse) show an error; a csr
-    X without sparse flags is accepted because Continuize makes it dense.
-  - Addition B, spec: "preprocessors do not fail on sparse" holds only for n >= 2
-    (Normalize raises on 1 row), guarded by `too_few_rows`.
 - Step 3: `/code-review` since `14e336a`. Fix only real findings.
 - Step 4: commit, push, confirm CI is green.
 
@@ -574,6 +566,8 @@ Raditya's decisions (25 Nov 2026):
    (0 columns after a preprocessor), shown as `no_usable_attributes`. Caught from the
    computation: `LinAlgError` (`not_converged`), `OverflowError` (`value_too_large`), any
    other `ValueError` (`fit_failed`, with the original text). No `except Exception`.
+   **Revised 1 Dec 2026 (T2a-polish-2a):** `sparse_data` is no longer a check before the
+   fit. The adapter raises `SparseDataError` when X is still sparse after preprocessing.
 3. **No "All" value** in the components spin. `ncomponents` > k gives k components
    through ordinary slicing.
    **Revised 30 Nov 2026:** slicing plus the spin limited to 1..k after a successful

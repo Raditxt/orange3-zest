@@ -69,8 +69,10 @@ outputs.
 - No scree plot (explained variance chart) yet. Planned as a follow-up task.
 - No "explained variance" spin, no `Data` and `PCA` (projector) outputs, and no
   auto-apply button as in Orange's PCA widget.
-- Sparse data is not supported yet (the widget shows an error); Orange's PCA widget
-  supports it.
+- Sparse data is not supported yet; Orange's PCA widget supports it. Tables still sparse
+  after Orange preprocessing (for example `Table.to_sparse()`, or all attributes flagged
+  sparse) show an error. A csr X without sparse flags is accepted, because Continuize
+  makes it dense.
 - The fit runs synchronously (no thread), which is fast enough for data the size of
   bank-full (45211 × 51).
 
