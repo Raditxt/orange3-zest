@@ -109,7 +109,7 @@ rechecked against each paper (see Status).
 | Need | Extra Trees | Multi-label | C4.5 | UDT | Extension DT |
 |---|---|---|---|---|---|
 | Split criterion | 2I/(Hs+Hc) | multi-label entropy | gain ratio | weighted entropy | ? |
-| Threshold selector | random in node [min, max] | exhaustive | data value (≤ midpoint) | exhaustive over pdf points | ? |
+| Threshold selector | random in node [min, max] | exhaustive | midpoint (snap to data value unverified) | exhaustive over pdf points | ? |
 | Attribute selection | K random | all | all | all | ? |
 | Target y shape | 1 class column | **n × L matrix** | 1 column | 1 column | ? |
 | Row weights | no | no | **yes** (fractional missing) | **yes** (fractional tuples) | ? |
@@ -189,9 +189,10 @@ Stage 1. This claim is strong and cheap.
 - Known differences that must be recorded:
   - The RNG and the order of attribute sampling differ.
   - sklearn skips constant attributes when drawing K attributes.
-  - Aggregation differs. sklearn averages probabilities, while Geurts 2006 (as far as I
-    remember) uses majority voting for classification. This needs to be checked in the
-    paper.
+  - Aggregation differs. sklearn averages probabilities, while Geurts 2006 uses majority
+    voting for classification (§2.1, p. 6; checked 3 Dec 2026, claim 2).
+  - K rounding differs. The paper rounds √n to the nearest integer (§2.2.2.5, p. 8),
+    sklearn takes the floor.
 
 ### 3c. Performance vs Orange's Tree and Random Forest
 
@@ -334,6 +335,31 @@ consistent with the research file, not checked directly against the PDF.
 | 3 | C4.5 threshold = largest data value ≤ midpoint (Q2 table) | Section D only mentions gain ratio, fractional missing, pruning CF=0.25, subtree raising, and the MDL correction. The threshold rule is not mentioned | **unverified**. What **matches** the Q2 table: gain ratio, weights for fractional missing, and pruning |
 | 4 | UDT needs row weights (fractional tuples), weighted entropy, exhaustive threshold over pdf points (Q2 table) | Section C: UDT searches splits over pdf intervals (s=100 sample points). The `sample_weight` approach is called "only an approximation, not UDT-style split search over pdf intervals (inference)". Fractional tuples are not mentioned | **partly differs**: split search over the pdf matches, but the research file states that row weights alone are not enough for UDT. Fractional tuples **unverified** |
 | 5 | Multi-label: multi-label entropy (Clare & King 2001), target n × L, leaf = frequency per label (Q2 table, Q2 point "Target shape") | Section E: entropy −Σ[p log p + q log q] and the leaf holds a **set of labels**. Gain vs gain ratio and the leaf labeling rule **[unverified]** | Entropy **matches**. Leaf content **differs**: the paper says a set of labels, the ADR says frequency per label. Leaf labeling rule **unverified** |
+
+### Claims 2-5 checked against the papers (3 Dec 2026, T2b-2)
+
+How the check was done: the PDFs are not stored in the repo (copyright). Each paper was
+read as extracted text from the URL listed in the research file. Quotes are verbatim
+from that text; math symbols in the extraction are sometimes garbled, so formulas are
+paraphrased and marked as such. A model summary of a PDF was not accepted as evidence.
+
+| No | Source read | What the paper says | Verdict for the ADR text |
+|---|---|---|---|
+| 2 | Geurts, Ernst, Wehenkel 2006, *Machine Learning* 63:3-42 ([PDF](https://www.personal.soton.ac.uk/cz1y20/Reading_Group/mlts-2024s/week10/Extremely_randomized_trees.pdf)) | §2.1, p. 6: "The predictions of the trees are aggregated to yield the final prediction, by majority vote in classification problems and arithmetic average in regression problems." §2.2.2.7, p. 8 repeats it: "we used majority vote for classification problems". §2.2.2.5, p. 8: "K = √n in classification, rounded to the closest integer" | **Confirmed.** Geurts aggregates by majority vote; sklearn averages probabilities. Also settles the K rounding that the research file marked [unverified]: the paper rounds to the nearest integer, sklearn takes the floor. Both differences go into 3b |
+| 3 | Quinlan 1996, "Improved Use of Continuous Attributes in C4.5", JAIR 4:77-90 ([arXiv cs/9603103](https://arxiv.org/abs/cs/9603103)) | §2, p. 78: "Every pair of adjacent values suggests a potential threshold t = (vi + vi+1)/2". "The threshold that yields the best value of the splitting criterion is then selected." §3, p. 80: "the threshold t is chosen instead to maximize gain" (gain picks t; gain ratio, with the MDL correction, then compares attributes) | **Not confirmed.** The paper only describes midpoints as candidates. It says nothing about replacing the midpoint with the largest training value ≤ midpoint. That rule needs the C4.5 book (1993) or the R8 / J48 source. Until then, the Q2 table entry reads "midpoint (snapping to a data value: unverified)". New detail for C4.5: t is chosen by gain, not by gain ratio |
+| 4 | Tsang et al. 2011, *IEEE TKDE* 23(1) ([HKU PDF](https://repository.hku.hk/bitstream/10722/152447/1/Content.pdf)) | §3.2: "we split tx into two fractional tuples tL and tR." "Tuple tL is assigned a weight of wL" (paraphrase of the formula: wL = wx · pL, pL = pdf mass left of the split point). §5.1, Def. 6: class counts take "into account both the probability of occurrence of that class in the interval and the tuples' weights". §4.2: "there are at most ms − 1 possible split points" (s pdf sample points per tuple); §5.3: entropy is computed "for all pdf sample points" | **Confirmed.** UDT needs row weights (fractional tuples, weight = parent weight × pdf mass), weighted entropy, and a split search over pdf sample points. This is consistent with the research file: row weights are needed, and they are not enough on their own, because the pdf of each fractional tuple is also carried down the tree. The entropy formula (Eq. 1) is written without weights; the weighted counts come from Def. 6 |
+| 5 | Clare & King 2001, PKDD, LNCS 2168 ([Springer PDF](https://link.springer.com/content/pdf/10.1007/3-540-44794-6_4.pdf)) | §2.2: entropy "−Σ ((p(ci) log p(ci)) + (q(ci) log q(ci)))" with q(ci) = 1 − p(ci). Gain: "considering the information gain"; the term "gain ratio" does not appear. Items in several classes: "we count it twice". Leaves: "allow leaves of the tree to potentially be a set of class labels" | **Entropy confirmed. Leaf content differs.** The paper's leaf is a set of labels, and the rule for choosing that set is not given. The ADR's "frequency per label" is our design choice, not the paper's: the base tree stores per-label frequencies, and the multi-label member turns them into a label set with a rule that we must define and document. Criterion is plain information gain (not gain ratio) |
+
+Consequences for the text above (option text unchanged, as this check only corrects
+facts):
+
+- Q2 table, C4.5 threshold: midpoint per Quinlan 1996; snapping to a data value is still
+  unverified.
+- Q2 table, multi-label: the leaf stores frequency per label (our choice); the paper
+  outputs a set of labels with an unspecified selection rule.
+- 3b: the aggregation difference (majority vote vs probability average) and the K
+  rounding difference (nearest vs floor) are now confirmed and must be listed as known
+  differences.
 
 Other findings from the research file that touch the ADR text. They are only recorded
 here; the option text is not changed.
