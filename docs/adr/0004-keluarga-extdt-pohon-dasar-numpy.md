@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ExtDT model family on top of a NumPy base tree
@@ -52,12 +52,38 @@ Raditya decided (26 Nov 2026; translated from Indonesian):
 > → multi-label DT → C4.5 (compared against Weka J48) → UDT → Extension DT (preceded by
 > further research: find a public dataset + reference numbers).
 
-The five questions below are **not yet decided**. Each question lists options with
-their consequences, and the choice is left to Raditya.
+Prof. Irfan approved the ExtDT family plan on 27 Nov 2026. On 3 Dec 2026 Raditya
+accepted this ADR with the following options for the five questions below (the option
+text further down is kept as written, for the record):
 
-Terminology note: "ExtDT" is now used as the family name, while "Extension DT" is one of
-its members, and "Extra Trees" is another member. The three are easy to mix up in the
-report. Canonical names need to be fixed before the first code.
+| Question | Chosen | In one line |
+|---|---|---|
+| 1. From scratch or wrap sklearn | **1c** | NumPy base tree in zestcore with two score modes, `entropy` (compared with sklearn) and `paper` (2I/(Hs+Hc)) |
+| 2. Base tree boundary | **2a** | Strategy functions `build_tree(X, y, w, *, score, propose_splits, should_stop, rng)`; 2-D `y` and row weights `w` are in the contract from the pilot |
+| 3. Pilot correctness claim | **3a + 3b + 3c** | Deterministic parts identical; ensemble distributionally equivalent to sklearn, with the "equivalent" criterion written before the experiment; usefulness vs Orange's Tree and RF |
+| 4. Missing values and discrete attributes | **4c** | Pilot uses Orange preprocessing (Continuize + Impute); the contract already carries `is_discrete`/`n_values`; NaN is rejected with a clear message |
+| 5. Preprocessors on the regression path | **5a** | Classification-only pilot, no `Fitter`; Question 5 is reopened when regression is added |
+
+### Official names
+
+"ExtDT" (Extended Decision Tree) is the name of the **family**, after Prof. Irfan's
+term. It is never used for a single model. The members:
+
+| Official name | Algorithm | Primary source |
+|---|---|---|
+| Zest Extra Trees | Extremely randomized trees (pilot) | Geurts, Ernst, Wehenkel 2006, *Machine Learning* 63(1) |
+| Zest Multi-label Tree | ML-C4.5 | Clare & King 2001, PKDD, LNCS 2168 |
+| Zest C4.5 | C4.5 | Quinlan 1993 (book); continuous attributes: Quinlan 1996, *JAIR* 4 |
+| Zest UDT | Decision tree for uncertain data | Tsang et al. 2011, *IEEE TKDE* 23(1) |
+| Zest Extenics DT | Extenics-based extension decision tree | No canonical paper yet (research file, section B) |
+
+"Extension DT" is renamed **Zest Extenics DT** so that it cannot be confused with the
+family name ExtDT. Raditya's 26 Nov quote above keeps the old wording.
+
+Citation rule: the algorithm of each member is specified from its original (primary)
+paper, cited as the official journal or proceedings version, not the copy URL that was
+read. More recent papers can be added in the report's literature review as a
+complement, not as a replacement.
 
 ## Question 1. Write from scratch (NumPy) or wrap sklearn
 
@@ -313,8 +339,8 @@ be added under any option and is cheap.
   `docs/research/extdt-kandidat-rujukan.md` (commit e312660) is in the section "Paper
   claim cross-check against the research file" below. Options and recommendations were
   not changed.
-- Canonical names: ExtDT, Extension DT, Extra Trees (see the terminology note). There is
-  no `GLOSSARY.md` yet. It will be created once the names are fixed.
+- Canonical names: fixed on 3 Dec 2026, see "Official names" in the Decision section.
+  There is no `GLOSSARY.md`; the Decision section is the reference for now.
 
 ### Paper claim cross-check against the research file (26 Nov 2026)
 
@@ -384,10 +410,11 @@ here; the option text is not changed.
 
 **Next steps (proposed order, schedule set by the PM)**
 
-1. Raditya picks options for Questions 1-5, writes them in the Decision section, and
-   changes the status to `accepted`.
-2. Check the still-unverified claims against the PDFs: Geurts aggregation (no. 2), C4.5
-   threshold (no. 3), UDT fractional tuples (no. 4), and ML-C4.5 leaf content (no. 5).
+1. ~~Raditya picks options for Questions 1-5 and changes the status to `accepted`.~~
+   Done 3 Dec 2026.
+2. ~~Check the still-unverified claims against the PDFs.~~ Done 3 Dec 2026 (see above).
+   Still open: the C4.5 rule that snaps the threshold to a data value (C4.5 book or
+   J48 source).
 3. Write the "equivalent" criterion (3b) before the experiment.
 4. Break the pilot into implementation tasks: a small score-function example on iris
    (3a), then a single tree, the ensemble, the adapter, and the widget.
