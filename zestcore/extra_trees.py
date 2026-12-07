@@ -22,8 +22,10 @@ def _validate_yw(y, w):
         raise ValueError(f"y harus berbentuk (n, 1), bukan {y.shape}")
     if y.shape[1] > 1:
         raise ValueError(f"y dengan {y.shape[1]} kolom: multi-label belum didukung")
-    if w.shape != (len(y),) or np.any(w < 0):
-        raise ValueError(f"w harus berbentuk ({len(y)},) dan tidak negatif")
+    # w > 0 (ADR 0004): baris berbobot 0 tidak menyumbang apa pun, jadi pemanggil
+    # membuangnya dulu. Dengan begitu sisi yang punya baris pasti punya bobot.
+    if w.shape != (len(y),) or not np.all(w > 0):
+        raise ValueError(f"w harus berbentuk ({len(y)},) dan positif (> 0)")
     return y, w
 
 
@@ -33,10 +35,11 @@ def _validate(y, w, left):
     n = len(y)
     if left.dtype != bool or left.shape != (n,):
         raise ValueError(f"left harus mask boolean berbentuk ({n},)")
-    # Paper tidak membahas sisi kosong (Hs = 0). Sisi tanpa bobot ditolak; pemilih
-    # threshold yang menjamin kedua sisi terisi (ADR 0004).
-    if not (w[left].sum() > 0 and w[~left].sum() > 0):
-        raise ValueError("split dengan sisi kosong (total bobot 0) tidak bisa diberi skor")
+    # Paper tidak membahas sisi kosong (Hs = 0). Sisi tanpa baris ditolak; pemilih
+    # threshold yang menjamin kedua sisi terisi (ADR 0004). Karena w > 0, sisi yang
+    # punya baris juga punya bobot.
+    if left.all() or not left.any():
+        raise ValueError("split dengan sisi kosong tidak bisa diberi skor")
     return y[:, 0], w, left
 
 
@@ -68,7 +71,7 @@ def score_entropy(y, w, left):
 
 def score_paper(y, w, left):
     """Skor Geurts 2006: 2I / (Hs + Hc), selalu di [0, 1]. Hs > 0 karena kedua sisi
-    berbobot (dicek di _validate), jadi penyebut tidak pernah nol."""
+    berisi baris berbobot positif (dicek di _validate), jadi penyebut tidak pernah nol."""
     i, hs, hc = _gain_parts(y, w, left)
     return 2 * i / (hs + hc)
 

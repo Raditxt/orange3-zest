@@ -168,6 +168,17 @@ def test_nan_di_X_ditolak():
         _fit(0, X=X)
 
 
+def test_w_berisi_nol_ditolak():
+    # Dulu baris berbobot 0 lolos validasi lalu gagal di tengah pohon: threshold
+    # menjamin baris di kedua sisi, bukan bobot (review ADR 0004).
+    X = np.array([[0.0], [1.0], [2.0], [3.0]])
+    y = np.array([[0.0], [0.0], [1.0], [1.0]])
+    with pytest.raises(ValueError, match="positif"):
+        build_tree(X, y, np.array([1.0, 1.0, 0.0, 0.0]), score=score_paper,
+                   propose_splits=propose_extra_trees(1),
+                   should_stop=stop_extra_trees(2), rng=np.random.default_rng(0))
+
+
 def test_is_discrete_semua_false_diterima():
     tree = build_tree(X_IRIS, Y2, W1, score=score_entropy,
                       propose_splits=propose_extra_trees(2),

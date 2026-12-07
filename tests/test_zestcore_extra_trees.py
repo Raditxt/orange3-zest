@@ -130,11 +130,13 @@ def test_split_dengan_sisi_kosong_ditolak(score, left):
 
 
 @pytest.mark.parametrize("score", SCORES)
-def test_sisi_dengan_bobot_nol_ditolak(score):
-    left = SPLITS["sepal_length<5.8"]
-    w = np.where(left, 0.0, 1.0)
-    with pytest.raises(ValueError, match="kosong"):
-        score(Y2, w, left)
+def test_w_berisi_nol_ditolak(score):
+    # w > 0 (ADR 0004): baris berbobot 0 tidak menyumbang apa pun, jadi pemanggil
+    # membuangnya dulu. Dengan begitu sisi yang punya baris pasti punya bobot.
+    w = W1.copy()
+    w[7] = 0.0
+    with pytest.raises(ValueError, match="positif"):
+        score(Y2, w, SPLITS["sepal_length<5.8"])
 
 
 @pytest.mark.parametrize("score", SCORES)
