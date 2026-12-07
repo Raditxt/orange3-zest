@@ -435,3 +435,22 @@ Score functions (`zestcore/extra_trees.py`, 7 Dec 2026):
   must guarantee both sides are non-empty.
 - `y` must have shape (n, 1). More than one column is rejected until the multi-label
   member adds its own score, since multi-label entropy is a different formula.
+
+Single tree (`build_tree`, `propose_extra_trees`, `stop_extra_trees`, 7 Dec 2026):
+
+- Tree layout: flat arrays `feature`, `threshold`, `left`, `right`, `value` (weighted
+  class sums per node), node 0 is the root and a parent always has a smaller index
+  than its children. Leaves have `-1` in `feature`, `left`, `right`.
+- Candidate attributes follow the paper: K attributes drawn without replacement among
+  those that are not constant in the node, with constant meaning max == min exactly.
+  sklearn 1.5.2 instead counts drawn constant attributes towards K and uses a 1e-7
+  tolerance (`_splitter.pyx:735-777`). This is a known difference for 3b.
+- Thresholds follow sklearn 1.5.2: uniform in [min, max), replaced by min if it
+  equals max, and `x <= t` goes left (`_splitter.pyx:785-792`, `:1006`). Both sides
+  are then never empty. The paper writes [min, max] and does not cover empty sides.
+- Stopping rule from the paper's Table 6: fewer than n_min rows, one class only, or
+  all attributes constant. n_min counts rows, not weights.
+- `is_discrete` is accepted in the signature (option 4c) but any discrete attribute is
+  rejected in the pilot, as is NaN in X.
+- First timing, not a benchmark: one tree on synthetic data of bank-full's size
+  (45211 x 48, K = 7, n_min = 2) took about 9 s in this implementation.
