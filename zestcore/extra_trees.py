@@ -90,7 +90,7 @@ class Tree(NamedTuple):
 
 
 def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=None):
-    """Bangun satu pohon secara rekursif (ADR 0004 opsi 2a).
+    """Bangun satu pohon, node demi node dalam urutan pre-order (ADR 0004 opsi 2a).
 
     score(y, w, left) -> float; propose_splits(X, y, w, rng) -> [(atribut, t), ...];
     should_stop(X, y, w) -> bool. Ketiganya dipanggil dengan data satu node. Node
@@ -118,8 +118,16 @@ def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=
 
     feature, threshold, left, right, value = [], [], [], [], []
 
-    def grow(rows):
+    # Loop dengan stack eksplisit, bukan rekursi: pohon Extra Trees bisa lebih dalam
+    # dari batas rekursi Python (1000). Item stack = (baris node, indeks induk, list
+    # anak induk yang diisi: left atau right). Anak kanan didorong dulu, jadi kiri
+    # diproses dulu: urutan node pre-order, sama dengan versi rekursif.
+    stack = [(np.arange(len(X)), -1, None)]
+    while stack:
+        rows, parent, side = stack.pop()
         node = len(feature)
+        if side is not None:
+            side[parent] = node
         feature.append(-1)
         threshold.append(np.nan)
         left.append(-1)
@@ -127,19 +135,17 @@ def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=
         value.append(np.bincount(codes[rows], weights=w[rows], minlength=n_classes))
         Xn, yn, wn = X[rows], y[rows], w[rows]
         if should_stop(Xn, yn, wn):
-            return node
+            continue
         candidates = propose_splits(Xn, yn, wn, rng)
         if not candidates:
-            return node
+            continue
         scores = [score(yn, wn, Xn[:, f] <= t) for f, t in candidates]
         f, t = candidates[int(np.argmax(scores))]
         go_left = Xn[:, f] <= t
         feature[node], threshold[node] = f, t
-        left[node] = grow(rows[go_left])
-        right[node] = grow(rows[~go_left])
-        return node
+        stack.append((rows[~go_left], node, right))
+        stack.append((rows[go_left], node, left))
 
-    grow(np.arange(len(X)))
     return Tree(np.array(feature), np.array(threshold), np.array(left),
                 np.array(right), np.array(value))
 

@@ -159,6 +159,30 @@ def test_X_konstan_jadi_satu_daun():
     assert len(tree.feature) == 1 and tree.left[0] == -1
 
 
+def test_pohon_lebih_dalam_dari_batas_rekursi_python():
+    # Threshold = nilai terbesar kedua, jadi tiap split melepas tepat satu baris ke
+    # kanan dan kedalaman pasti n - 1, melewati batas rekursi Python (1000). Label
+    # selang-seling, jadi node dengan >= 2 baris tidak pernah murni.
+    n = 1500
+    X = np.arange(float(n)).reshape(-1, 1)
+    y = (np.arange(n) % 2).astype(float).reshape(-1, 1)
+
+    def lepas_terbesar(X, y, w, rng):
+        return [(0, float(np.sort(X[:, 0])[-2]))]
+
+    tree = build_tree(X, y, np.ones(n), score=score_entropy,
+                      propose_splits=lepas_terbesar, should_stop=stop_extra_trees(2),
+                      rng=np.random.default_rng(0))
+    m = len(tree.feature)
+    assert m == 2 * n - 1
+    depth = np.zeros(m, dtype=int)
+    for node in np.flatnonzero(tree.left >= 0):
+        kids = [tree.left[node], tree.right[node]]
+        assert min(kids) > node
+        depth[kids] = depth[node] + 1
+    assert depth.max() == n - 1
+
+
 # --- input ditolak -------------------------------------------------------------
 
 def test_nan_di_X_ditolak():
