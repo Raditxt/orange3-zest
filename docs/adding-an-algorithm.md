@@ -1,6 +1,46 @@
 # Adding an algorithm to Zest (golden rule)
 
-<!-- SECTIONS 1-2 -->
+Version 1, 7 Dec 2026, matched to commit `6d9e8c4`. Each rule names its source (an ADR,
+CLAUDE.md, or the Zest PCA code); when a source changes, update the rule here too.
+
+## 1. Purpose and scope
+
+This guide is the standard path for adding a new model to Orange3-Zest. It is written
+for three readers: Raditya, future contributors, and Claude Code sessions working in this
+repo. It collects rules that are otherwise spread over CLAUDE.md, ADRs 0002-0004 and the
+Zest PCA code, so a new model starts from them instead of rediscovering them.
+
+It covers four model families:
+
+| Family | Example models | Pattern status (section 4) |
+|---|---|---|
+| Projector / transform | Zest PCA | proven |
+| Classifier / learner | ExtDT family (pilot: Zest Extra Trees) | provisional |
+| Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, Firefly, PSO | open |
+| Image processing | CLAHE | open |
+
+Sections 3 and 5-9 apply to every family. Section 4 is family-specific.
+
+## 2. Before writing code
+
+1. **Ground the model in a paper.** Every Zest model is specified from its original
+   (primary) publication, cited as the official journal or proceedings version
+   (principle of 26 Nov 2026; citation rule in ADR 0004, "Official names").
+2. **Choose the reference to compare against**, in this order:
+   - Orange, if Orange has an equivalent (Zest PCA vs Orange PCA).
+   - scikit-learn or another reference implementation, used only in `tests/` (Zest
+     Extra Trees vs `ExtraTreesClassifier`).
+   - If neither exists, a use case notebook on a public dataset with the metrics the
+     paper reports.
+3. **Dissect the reference before designing.** Read the installed source
+   (`D:\Orange\Lib\site-packages\`, not GitHub master) and prove each claim with a
+   script: `docs/orange-<model>-internals.md` plus `docs/proofs/<model>_internals_check.py`
+   (section 7). Examples: `docs/orange-pca-internals.md`, `docs/orange-tree-internals.md`.
+4. **Record the design in an ADR** in `docs/adr/` (status `proposed`, then `accepted`
+   by Raditya): the adapter shape (section 4), any exception to ADR 0002, the
+   correctness claim with its criterion (section 7), and the official model name.
+5. **Small steps.** Explain the approach before code, one checkable step at a time
+   (CLAUDE.md, Working with Raditya).
 
 ## 3. The three layers (hard rule)
 
@@ -201,4 +241,37 @@ with numbers afterwards.
   `README.md` in the folder records the environment and the widget settings read from
   the `.ows` (`evidence/pca/README.md`).
 
-<!-- SECTIONS 8-9 -->
+## 8. Tests checklist
+
+Tests live in `tests/`, where Orange and scikit-learn may be imported as references.
+Names follow the existing files: `test_zestcore_<model>.py`, `test_zest_<model>.py`,
+`test_owzest<model>.py`, `test_evidence_<model>.py`.
+
+- [ ] **Core** (`zestcore`): results against the reference or a brute-force
+  computation, edge cases the core rejects (for example n < 2), and core warnings.
+- [ ] **Adapter**: results through the same path as the Orange reference; new data
+  (Apply Domain for projectors, Predictions for learners); a table over 5000 rows when
+  `transform` is involved (section 4.1); pickle round trip of the model and output
+  domain; each typed exception (section 5).
+- [ ] **Widget** (`orangewidget.tests.base.WidgetTest`, Qt offscreen as in CI): outputs
+  against the Orange widget with the same settings, each `Msg`, outputs cleared after an
+  error, settings changes that should or should not refit, the widget not importing
+  `zestcore`, and icon + category found through the entry point (section 6).
+- [ ] **Evidence**: GUI outputs in `evidence/<model>/` equal the script result
+  (`tests/test_evidence_pca.py`).
+- [ ] Data that is not in the repo (bank-full) is skipped with a reason, not failed.
+
+## 9. Done checklist
+
+A model is done when all of these hold:
+
+- [ ] `pytest tests` passes with `D:\Orange\python.exe`.
+- [ ] `ruff check .` is clean. CI does not run ruff yet (planned in T2a-polish-2b), so run
+  it locally.
+- [ ] CI (`.github/workflows/tests.yml`) is green on the pull request.
+- [ ] The model's ADR is `accepted`, with implementation notes for anything decided
+  while coding.
+- [ ] GUI evidence and its `README.md` are in `evidence/<model>/`.
+- [ ] CLAUDE.md "Current stage" mentions the new model.
+- [ ] This guide is updated if the model changed a pattern: promote a status (open →
+  provisional → proven) or correct a rule that turned out wrong.
