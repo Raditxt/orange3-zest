@@ -418,3 +418,20 @@ here; the option text is not changed.
 3. Write the "equivalent" criterion (3b) before the experiment.
 4. Break the pilot into implementation tasks: a small score-function example on iris
    (3a), then a single tree, the ensemble, the adapter, and the widget.
+
+### Decisions made during implementation
+
+Score functions (`zestcore/extra_trees.py`, 7 Dec 2026):
+
+- Source of the `paper` score: Geurts et al. 2006, Appendix A, p. 29, which credits the
+  normalization to Wehenkel & Pavella (1991), *Automatica* 27(1):115-134. Checked
+  against the PDF. The paper's bibliography lists "Quinlan (1986). C4.5"; the C4.5
+  book is from 1993, and Quinlan 1986 is "Induction of decision trees".
+- Entropy is in bits (log2). The paper writes "(log) entropy" without a base. The base
+  cancels in 2I/(Hs+Hc) and does not change the order of splits in `entropy` mode.
+  sklearn's root impurity on iris is log2(3), so sklearn also uses bits.
+- A split where one side is empty, or has total weight 0, is rejected with
+  `ValueError`. The paper does not cover this case (Hs = 0). The threshold selector
+  must guarantee both sides are non-empty.
+- `y` must have shape (n, 1). More than one column is rejected until the multi-label
+  member adds its own score, since multi-label entropy is a different formula.
