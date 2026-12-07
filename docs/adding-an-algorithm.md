@@ -29,6 +29,93 @@ widget layer"; the rule is the same.
   is an exception to ADR 0002 and must be written down in that model's ADR before
   coding. ADR 0004 Question 4 is the first such case.
 
+## 4. Adapter pattern per model family
+
+Each family has its own adapter shape. The status label says how much of the pattern
+has been tested in this repo:
+
+- **proven**: implemented, tested and backed by GUI evidence.
+- **provisional**: decided in an accepted ADR, not implemented yet. Expect corrections
+  when the first model is built; promote to *proven* in this file once it is.
+- **open**: no precedent. Only the questions are listed; there are no rules yet, so
+  that this guide does not decide what a future ADR should.
+
+### 4.1 Projector / transform: proven (Zest PCA)
+
+Source: ADR 0003, Decision and Implementation notes; code in
+`orangecontrib/zest/pca.py`.
+
+- A `Projector` subclass (`ZestPCA`) and a `DomainProjection` subclass
+  (`ZestPCAModel`), mirroring Orange's `PCA`/`PCAModel`. `Projector.__call__` runs the
+  preprocessors and stores `pre_domain`, so new data (Apply Domain) is preprocessed with
+  training statistics without extra code.
+- The fitted state lives in a **separate, immutable object created fresh in every
+  `fit()`** (`ZestPCAFit`), not on the projector. Using the projector itself made an old
+  model change after a refit and broke pickling (`docs/proofs/proj_forms_check.py`).
+- **`transform(X)` only uses statistics from the fit**, never statistics of the X it is
+  given. Orange calls compute_value in chunks of at most 5000 rows, so a statistic of X
+  is a statistic of the chunk (bank-full: 10 calls). Test on a table with more than
+  5000 rows.
+- Every class that ends up in an output domain is defined at module level and has a
+  pickle round-trip test (`test_pickle_bolak_balik`).
+
+### 4.2 Classifier / learner: provisional (ExtDT family, pilot Zest Extra Trees)
+
+Source: ADR 0004 (accepted 3 Dec 2026), Context, Questions 2, 4, 5; ADR 0003,
+Consequences. Not implemented yet.
+
+- A `Learner`/`Model` pair. `Learner.__call__` runs the preprocessors and stores
+  `original_domain` (`Orange/base.py:124-162`); new data reaches the model through
+  `Model.data_to_model_domain` (`Orange/base.py:343-386`) via the Predictions or Test
+  and Score widgets. The compute_value machinery of 4.1 is not used.
+- **Preprocessors from the widget replace the learner's defaults**, they are not added
+  (`Orange/base.py:53-58`). For a non-`Fitter` learner the widget only shows "Ignoring
+  default preprocessing". Data the defaults would have fixed (NaN, discrete values) can
+  therefore reach the adapter, so the adapter validates its input and raises typed
+  exceptions (section 5) under every option.
+- **No `Fitter` in the pilot** (ADR 0004, 5a). A `Fitter` drops the `preprocessors`
+  argument on the regression path when the regression learner's `__init__` does not name
+  it (finding T2b-1, `Orange/modelling/base.py:82-86`). Question 5 is reopened when
+  regression is added.
+- The core contract is fixed from the pilot so later family members add code instead
+  of changing it: `build_tree(X, y, w, *, score, propose_splits, should_stop, rng)` with
+  2-D `y`, row weights `w`, and `is_discrete`/`n_values` slots; the pilot rejects NaN
+  with a clear message (ADR 0004, 2a and 4c).
+- Correctness has three layers: deterministic parts identical, ensemble
+  distributionally equivalent to sklearn under a criterion written in advance, and
+  usefulness against Orange's Tree and Random Forest (ADR 0004, 3a + 3b + 3c).
+
+### 4.3 Metaheuristic / optimization: open (Komodo Mlipir, Al-Biruni Earth Radius, Firefly, PSO)
+
+No precedent in the repo. To be answered in an ADR after the Komodo Mlipir spike; this
+guide gets a v2 then.
+
+- **Adapter shape.** What does the widget deliver: a feature selection step (a
+  preprocessor or a reduced table), a learner that tunes another learner's settings,
+  or a general optimizer over a user-given objective? Each maps to a different Orange
+  base class and a different output signal.
+- **Randomness.** Where the seed lives (setting, `rng` argument to the core, as in
+  ADR 0004 2a), and whether results are reproducible across runs and machines.
+- **Correctness claim.** Orange has no equivalent. Is the reference the paper's
+  benchmark functions and reported numbers, a reference implementation, or a use case
+  notebook with the paper's metrics? A distributional claim needs its criterion fixed
+  in advance (as in ADR 0004 3b).
+- **Run time.** The PCA widget fits synchronously (`owzestpca.py:91`). Many iterations
+  over a population may need progress, cancel, and a background task.
+
+### 4.4 Image processing: open (CLAHE)
+
+No precedent in the repo. Image models were deferred in the 17 Nov 2026 discussion;
+their priority is still to be confirmed with Prof. Irfan.
+
+- **Ecosystem.** Does a CLAHE widget build on the Orange3-ImageAnalytics add-on and its
+  way of passing images, or stand alone?
+- **Input and output.** Orange tables hold rows of features, not pixel arrays. What
+  goes in (image paths, a folder, arrays) and what comes out (processed image files,
+  a table of paths, features)?
+- **Correctness reference.** Which existing implementation and which images serve as
+  the comparison, and what tolerance applies to integer pixel values?
+
 ## 5. Rejected input: typed exception in the adapter, `Msg` in the widget
 
 Pattern settled in T2a-polish item 4 (30 Nov 2026) and T2a-polish-2a (1 Dec 2026);
@@ -114,5 +201,4 @@ with numbers afterwards.
   `README.md` in the folder records the environment and the widget settings read from
   the `.ows` (`evidence/pca/README.md`).
 
-<!-- SECTION 4 -->
 <!-- SECTIONS 8-9 -->
