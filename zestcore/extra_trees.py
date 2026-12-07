@@ -8,8 +8,8 @@ Dua mode skor (ADR 0004 opsi 1c):
   randomized trees", Machine Learning 63(1), Appendix A hlm. 29. Normalisasi ini
   diusulkan Wehenkel & Pavella (1991).
 
-Kontrak input (ADR 0004 opsi 2a): y berbentuk (n, 1) berisi kode kelas, w bobot baris
-(n,) yang semuanya > 0, left mask boolean (n,) untuk sisi kiri. Entropi dalam bit (log2); paper tidak
+Kontrak input (ADR 0004 opsi 2a): y berbentuk (n, 1) berisi kode kelas bilangan bulat
+>= 0 (boleh bertipe float, NaN ditolak), w bobot baris (n,) yang semuanya > 0, left mask boolean (n,) untuk sisi kiri. Entropi dalam bit (log2); paper tidak
 menyebut basis, dan basis tidak mengubah skor paper maupun urutan split."""
 from typing import NamedTuple
 
@@ -22,6 +22,13 @@ def _validate_yw(y, w):
         raise ValueError(f"y harus berbentuk (n, 1), bukan {y.shape}")
     if y.shape[1] > 1:
         raise ValueError(f"y dengan {y.shape[1]} kolom: multi-label belum didukung")
+    # Kode kelas dicek dari nilainya, bukan dtype: Table.Y Orange bertipe float64,
+    # jadi kode datang sebagai 0., 1., 2. NaN (kelas hilang di Orange) dicek dulu
+    # supaya pesannya tepat.
+    if np.isnan(y).any():
+        raise ValueError("y berisi NaN: baris dengan kelas hilang harus dibuang dulu")
+    if np.any(y != np.floor(y)) or np.any(y < 0):
+        raise ValueError("kode kelas di y harus bilangan bulat >= 0")
     # w > 0 (ADR 0004): baris berbobot 0 tidak menyumbang apa pun, jadi pemanggil
     # membuangnya dulu. Dengan begitu sisi yang punya baris pasti punya bobot.
     if w.shape != (len(y),) or not np.all(w > 0):

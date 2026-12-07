@@ -152,6 +152,38 @@ def test_y_multi_label_ditolak(score):
 
 
 @pytest.mark.parametrize("score", SCORES)
+def test_y_pecahan_ditolak(score):
+    y = Y2.copy()
+    y[3, 0] = 0.7                      # kode kelas bukan bilangan bulat
+    with pytest.raises(ValueError, match="bilangan bulat"):
+        score(y, W1, SPLITS["sepal_length<5.8"])
+
+
+@pytest.mark.parametrize("score", SCORES)
+def test_y_negatif_ditolak(score):
+    y = Y2.copy()
+    y[3, 0] = -1.0
+    with pytest.raises(ValueError, match="bilangan bulat"):
+        score(y, W1, SPLITS["sepal_length<5.8"])
+
+
+@pytest.mark.parametrize("score", SCORES)
+def test_y_nan_ditolak(score):
+    # Orange memakai NaN untuk kelas yang hilang.
+    y = Y2.copy()
+    y[3, 0] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        score(y, W1, SPLITS["sepal_length<5.8"])
+
+
+@pytest.mark.parametrize("score", SCORES)
+def test_y_float_bulat_diterima(score):
+    # Table.Y dari Orange bertipe float64: kode kelas datang sebagai 0., 1., 2.
+    left = SPLITS["sepal_length<5.8"]
+    assert_close(score(Y2, W1, left), score(Y_IRIS.reshape(-1, 1), W1, left))
+
+
+@pytest.mark.parametrize("score", SCORES)
 @pytest.mark.parametrize("w", [np.ones(N - 1), -W1], ids=["panjang", "negatif"])
 def test_bobot_salah_ditolak(score, w):
     with pytest.raises(ValueError, match="w"):
