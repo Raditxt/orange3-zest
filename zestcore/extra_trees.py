@@ -9,7 +9,7 @@ Dua mode skor (ADR 0004 opsi 1c):
   diusulkan Wehenkel & Pavella (1991).
 
 Kontrak input (ADR 0004 opsi 2a): y berbentuk (n, 1) berisi kode kelas, w bobot baris
-(n,), left mask boolean (n,) untuk sisi kiri. Entropi dalam bit (log2); paper tidak
+(n,) yang semuanya > 0, left mask boolean (n,) untuk sisi kiri. Entropi dalam bit (log2); paper tidak
 menyebut basis, dan basis tidak mengubah skor paper maupun urutan split."""
 from typing import NamedTuple
 
@@ -97,9 +97,10 @@ def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=
     di-split dengan kandidat berskor tertinggi (kandidat pertama bila seri). Node
     jadi daun bila should_stop benar atau tidak ada kandidat.
 
-    y berisi kode kelas 0..C-1 berbentuk (n, 1); C = kode terbesar + 1.
-    is_discrete disiapkan untuk anggota ExtDT berikutnya (ADR 0004 opsi 4c); pilot
-    hanya menerima atribut kontinu."""
+    y berisi kode kelas 0..C-1 berbentuk (n, 1); C = kode terbesar + 1. w > 0, jadi
+    setiap node yang punya baris juga punya bobot.
+    is_discrete (p,) disiapkan untuk anggota ExtDT berikutnya (ADR 0004 opsi 4c);
+    pilot hanya menerima atribut kontinu."""
     y, w = _validate_yw(y, w)
     X = np.asarray(X, dtype=float)
     if X.ndim != 2 or len(X) != len(y):
