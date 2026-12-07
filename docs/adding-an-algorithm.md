@@ -1,277 +1,160 @@
-# Adding an algorithm to Zest (golden rule)
+# Adding an algorithm to Zest
 
-Version 1, 7 Dec 2026, matched to commit `6d9e8c4`. Each rule names its source (an ADR,
-CLAUDE.md, or the Zest PCA code); when a source changes, update the rule here too.
+This guide describes how a new model is added to Orange3-Zest: where the code goes, how
+errors reach the user, how the widget is registered, and what counts as proof that the
+model is correct. Design decisions behind these rules are in [`docs/adr/`](adr/).
 
-## 1. Purpose and scope
+Zest PCA is the reference implementation. When this guide is unclear, read its code:
+`zestcore/pca.py`, `orangecontrib/zest/pca.py`, `orangecontrib/zest/widgets/owzestpca.py`.
 
-This guide is the standard path for adding a new model to Orange3-Zest. It is written
-for three readers: Raditya, future contributors, and Claude Code sessions working in this
-repo. It collects rules that are otherwise spread over CLAUDE.md, ADRs 0002-0004 and the
-Zest PCA code, so a new model starts from them instead of rediscovering them.
+## 1. Scope
 
-It covers four model families:
-
-| Family | Example models | Pattern status (section 4) |
+| Family | Example | Status |
 |---|---|---|
-| Projector / transform | Zest PCA | proven |
-| Classifier / learner | ExtDT family (pilot: Zest Extra Trees) | provisional |
-| Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, Firefly, PSO | open |
-| Image processing | CLAHE | open |
+| Projector / transform | Zest PCA | Established |
+| Classifier / learner | Zest Extra Trees | Designed ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)), not built yet |
+| Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
+| Image processing | CLAHE | Open |
 
-Sections 3 and 5-9 apply to every family. Section 4 is family-specific.
+Sections 2, 3 and 5-9 apply to every family. Section 4 covers what differs per family.
+For the open families it only lists the questions that need answering, since there is
+no implementation yet to base rules on.
 
 ## 2. Before writing code
 
-1. **Ground the model in a paper.** Every Zest model is specified from its original
-   (primary) publication, cited as the official journal or proceedings version
-   (principle of 26 Nov 2026; citation rule in ADR 0004, "Official names").
-2. **Choose the reference to compare against**, in this order:
-   - Orange, if Orange has an equivalent (Zest PCA vs Orange PCA).
-   - scikit-learn or another reference implementation, used only in `tests/` (Zest
-     Extra Trees vs `ExtraTreesClassifier`).
-   - If neither exists, a use case notebook on a public dataset with the metrics the
-     paper reports.
-3. **Dissect the reference before designing.** Read the installed source
-   (`D:\Orange\Lib\site-packages\`, not GitHub master) and prove each claim with a
-   script: `docs/orange-<model>-internals.md` plus `docs/proofs/<model>_internals_check.py`
-   (section 7). Examples: `docs/orange-pca-internals.md`, `docs/orange-tree-internals.md`.
-4. **Record the design in an ADR** in `docs/adr/` (status `proposed`, then `accepted`
-   by Raditya): the adapter shape (section 4), any exception to ADR 0002, the
-   correctness claim with its criterion (section 7), and the official model name.
-5. **Small steps.** Explain the approach before code, one checkable step at a time
-   (CLAUDE.md, Working with Raditya).
+1. **Start from a paper.** Each model is implemented from its original publication, and
+   that publication is cited.
+2. **Pick a reference to compare against.** Use Orange's own implementation if there is
+   one. Otherwise use scikit-learn or another reference implementation (only in
+   `tests/`). If neither exists, reproduce the paper's reported metrics on a public
+   dataset in a notebook.
+3. **Read the reference's source.** Check how it actually behaves (preprocessing,
+   defaults, edge cases) in the installed version, and write the findings down with a
+   script that proves them. See `docs/orange-pca-internals.md` and
+   `docs/proofs/pca_internals_check.py`.
+4. **Write an ADR** in `docs/adr/` covering the adapter shape, any custom preprocessing,
+   and the correctness claim with its pass criterion.
 
-## 3. The three layers (hard rule)
+## 3. Three layers
 
-Every Zest model is split into three layers. Each layer only calls the one below it.
+| Layer | Location | Responsibility |
+|---|---|---|
+| Core | `zestcore/<model>.py` | The algorithm, in pure NumPy, on numeric arrays. No Orange or scikit-learn imports. |
+| Adapter | `orangecontrib/zest/<model>.py` | Orange classes around the core: preprocessing, domains, input validation. |
+| Widget | `orangecontrib/zest/widgets/owzest<model>.py` | Settings, messages, outputs. Calls only the adapter. |
 
-| Layer | Where | What it does | What it must not do |
-|---|---|---|---|
-| 1. Core | `zestcore/<model>.py` | The algorithm, in pure NumPy, on ready-to-use numeric arrays | `import Orange`, `import sklearn` |
-| 2. Adapter | `orangecontrib/zest/<model>.py` | Orange classes that wrap the core: preprocessing, domains, typed exceptions | Contain the algorithm's formulas |
-| 3. Widget | `orangecontrib/zest/widgets/owzest<model>.py` | Settings, calling the adapter, `Msg` messages, sending outputs | Import `zestcore` directly |
+- Every formula lives in the core, including small ones such as projecting new data
+  (`zestcore.transform`).
+- The widget never imports `zestcore`. If it needs something from the core, the adapter
+  re-exports it. `tests/test_owzestpca.py` checks this.
+- Preprocessing uses Orange's preprocessors in the adapter, so the core receives
+  ready-to-use numeric data ([ADR 0002](adr/0002-batas-preprocessing.md)). A model that
+  must handle missing values or discrete attributes itself records that exception in
+  its ADR.
 
-Sources: CLAUDE.md "Two-layer structure"; ADR 0003, Consequences ("Template for ExtDT:
-the three-layer pattern"). CLAUDE.md counts layers 2 and 3 together as the "Orange
-widget layer"; the rule is the same.
+## 4. Adapter pattern per family
 
-- A formula used by the widget's outputs lives in `zestcore`, even when it is short.
-  Example: `zestcore.transform` exists so that the projection formula is not written in
-  the adapter (ADR 0003, Consequences).
-- The widget imports names it needs from the adapter, never from `zestcore`. The
-  adapter re-exports them if needed (`ShapeWarning` in `orangecontrib/zest/pca.py:12-14`).
-  Enforced by `test_widget_tidak_mengimpor_zestcore_langsung`
-  (`tests/test_owzestpca.py`).
-- Preprocessing goes through Orange preprocessors in the adapter, and `zestcore` takes
-  ready-to-use numeric X (ADR 0002, Decision). A model that genuinely needs its own
-  preprocessing (for example NaN or discrete attributes handled inside the algorithm)
-  is an exception to ADR 0002 and must be written down in that model's ADR before
-  coding. ADR 0004 Question 4 is the first such case.
+### Projector / transform (established)
 
-## 4. Adapter pattern per model family
+Based on Zest PCA ([ADR 0003](adr/0003-output-widget-dan-transform.md)).
 
-Each family has its own adapter shape. The status label says how much of the pattern
-has been tested in this repo:
+- Subclass Orange's `Projector` and `DomainProjection`, the same pair Orange's PCA uses.
+  New data passed through Apply Domain is then preprocessed with the training
+  statistics automatically.
+- Store the fit result in a new, immutable object on every `fit()`, not on the
+  projector. Otherwise refitting changes models that were already produced.
+- `transform(X)` uses only statistics from the fit. Orange transforms tables in chunks
+  of up to 5000 rows, so any statistic computed from `X` is a statistic of one chunk.
+  Test with a table larger than 5000 rows.
+- Classes that end up in an output domain are defined at module level and have a pickle
+  round-trip test.
 
-- **proven**: implemented, tested and backed by GUI evidence.
-- **provisional**: decided in an accepted ADR, not implemented yet. Expect corrections
-  when the first model is built; promote to *proven* in this file once it is.
-- **open**: no precedent. Only the questions are listed; there are no rules yet, so
-  that this guide does not decide what a future ADR should.
+### Classifier / learner (designed, not built)
 
-### 4.1 Projector / transform: proven (Zest PCA)
+Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md); expect changes once
+the first learner is built.
 
-Source: ADR 0003, Decision and Implementation notes; code in
-`orangecontrib/zest/pca.py`.
+- Subclass Orange's `Learner` and `Model`. New data reaches the model through Predictions
+  or Test and Score.
+- Preprocessors connected in the widget *replace* the learner's defaults instead of
+  adding to them. Missing values or discrete columns can therefore reach the adapter, so
+  the adapter validates its input (section 5).
+- Avoid Orange's `Fitter` until regression is needed: on the regression path it drops
+  the `preprocessors` argument unless the regression learner declares it.
 
-- A `Projector` subclass (`ZestPCA`) and a `DomainProjection` subclass
-  (`ZestPCAModel`), mirroring Orange's `PCA`/`PCAModel`. `Projector.__call__` runs the
-  preprocessors and stores `pre_domain`, so new data (Apply Domain) is preprocessed with
-  training statistics without extra code.
-- The fitted state lives in a **separate, immutable object created fresh in every
-  `fit()`** (`ZestPCAFit`), not on the projector. Using the projector itself made an old
-  model change after a refit and broke pickling (`docs/proofs/proj_forms_check.py`).
-- **`transform(X)` only uses statistics from the fit**, never statistics of the X it is
-  given. Orange calls compute_value in chunks of at most 5000 rows, so a statistic of X
-  is a statistic of the chunk (bank-full: 10 calls). Test on a table with more than
-  5000 rows.
-- Every class that ends up in an output domain is defined at module level and has a
-  pickle round-trip test (`test_pickle_bolak_balik`).
+### Metaheuristic / optimization (open)
 
-### 4.2 Classifier / learner: provisional (ExtDT family, pilot Zest Extra Trees)
+- What does the widget produce: selected features, a tuned learner, or the optimum of a
+  user-defined objective? Each maps to a different Orange base class and output.
+- Where does the random seed live, and are results reproducible across machines?
+- With no Orange equivalent, what is the reference: the paper's benchmark results, a
+  reference implementation, or a use-case notebook?
+- Long runs may need progress reporting and cancellation in the widget.
 
-Source: ADR 0004 (accepted 3 Dec 2026), Context, Questions 2, 4, 5; ADR 0003,
-Consequences. Not implemented yet.
+### Image processing (open)
 
-- A `Learner`/`Model` pair. `Learner.__call__` runs the preprocessors and stores
-  `original_domain` (`Orange/base.py:124-162`); new data reaches the model through
-  `Model.data_to_model_domain` (`Orange/base.py:343-386`) via the Predictions or Test
-  and Score widgets. The compute_value machinery of 4.1 is not used.
-- **Preprocessors from the widget replace the learner's defaults**, they are not added
-  (`Orange/base.py:53-58`). For a non-`Fitter` learner the widget only shows "Ignoring
-  default preprocessing". Data the defaults would have fixed (NaN, discrete values) can
-  therefore reach the adapter, so the adapter validates its input and raises typed
-  exceptions (section 5) under every option.
-- **No `Fitter` in the pilot** (ADR 0004, 5a). A `Fitter` drops the `preprocessors`
-  argument on the regression path when the regression learner's `__init__` does not name
-  it (finding T2b-1, `Orange/modelling/base.py:82-86`). Question 5 is reopened when
-  regression is added.
-- The core contract is fixed from the pilot so later family members add code instead
-  of changing it: `build_tree(X, y, w, *, score, propose_splits, should_stop, rng)` with
-  2-D `y`, row weights `w`, and `is_discrete`/`n_values` slots; the pilot rejects NaN
-  with a clear message (ADR 0004, 2a and 4c).
-- Correctness has three layers: deterministic parts identical, ensemble
-  distributionally equivalent to sklearn under a criterion written in advance, and
-  usefulness against Orange's Tree and Random Forest (ADR 0004, 3a + 3b + 3c).
+- Does the widget build on the Orange3-ImageAnalytics add-on or stand alone?
+- What goes in and comes out: image files, paths in a table, extracted features?
+- Which implementation and images serve as the reference?
 
-### 4.3 Metaheuristic / optimization: open (Komodo Mlipir, Al-Biruni Earth Radius, Firefly, PSO)
+## 5. Rejecting bad input
 
-No precedent in the repo. To be answered in an ADR after the Komodo Mlipir spike; this
-guide gets a v2 then.
+1. The adapter raises a dedicated exception for each kind of input it rejects, as a
+   module-level subclass of `ValueError` (for example `NoUsableAttributesError`,
+   `SparseDataError` in `orangecontrib/zest/pca.py`).
+2. The widget catches each one and shows its own error message. Catch specific classes
+   first and plain `ValueError` last, since the dedicated exceptions (and NumPy's
+   `LinAlgError`) are `ValueError` subclasses. Do not catch `Exception`.
+3. Checks that only need the input table (no attributes, too few rows) run in the widget
+   before fitting. Checks that depend on the preprocessed data run in the adapter.
+4. Warnings raised by the core are shown as widget warnings.
+5. When fitting fails, the widget clears its outputs.
 
-- **Adapter shape.** What does the widget deliver: a feature selection step (a
-  preprocessor or a reduced table), a learner that tunes another learner's settings,
-  or a general optimizer over a user-given objective? Each maps to a different Orange
-  base class and a different output signal.
-- **Randomness.** Where the seed lives (setting, `rng` argument to the core, as in
-  ADR 0004 2a), and whether results are reproducible across runs and machines.
-- **Correctness claim.** Orange has no equivalent. Is the reference the paper's
-  benchmark functions and reported numbers, a reference implementation, or a use case
-  notebook with the paper's metrics? A distributional claim needs its criterion fixed
-  in advance (as in ADR 0004 3b).
-- **Run time.** The PCA widget fits synchronously (`owzestpca.py:91`). Many iterations
-  over a population may need progress, cancel, and a background task.
+The widget never parses error text from NumPy, scikit-learn or Orange.
 
-### 4.4 Image processing: open (CLAHE)
+## 6. Registering the widget
 
-No precedent in the repo. Image models were deferred in the 17 Nov 2026 discussion;
-their priority is still to be confirmed with Prof. Irfan.
-
-- **Ecosystem.** Does a CLAHE widget build on the Orange3-ImageAnalytics add-on and its
-  way of passing images, or stand alone?
-- **Input and output.** Orange tables hold rows of features, not pixel arrays. What
-  goes in (image paths, a folder, arrays) and what comes out (processed image files,
-  a table of paths, features)?
-- **Correctness reference.** Which existing implementation and which images serve as
-  the comparison, and what tolerance applies to integer pixel values?
-
-## 5. Rejected input: typed exception in the adapter, `Msg` in the widget
-
-Pattern settled in T2a-polish item 4 (30 Nov 2026) and T2a-polish-2a (1 Dec 2026);
-history in `docs/orange-pca-internals.md`, "Rancangan OWZestPCA" item 2. Reference
-implementation: `orangecontrib/zest/pca.py:17-23, 60-78` and
-`orangecontrib/zest/widgets/owzestpca.py:40-130`.
-
-1. **The adapter raises a typed exception** for each data condition it rejects. The
-   class is a subclass of `ValueError`, defined at module level and listed in
-   `__all__`. Examples: `NoUsableAttributesError`, `SparseDataError`. The widget never
-   matches on error text from NumPy, sklearn or Orange.
-2. **The widget maps each exception to its own `Msg`.** The `except` clauses go from
-   specific to general, with plain `ValueError` last, because the typed exceptions and
-   `np.linalg.LinAlgError` are all `ValueError` subclasses (`owzestpca.py:100-111`).
-   The last `ValueError` clause shows the original text (`fit_failed`). Other
-   exception types get their own clause only when there is a known case
-   (`OverflowError` → `value_too_large`). There is no `except Exception`; anything
-   else is not caught (`test_exception_lain_tidak_ditangkap`).
-3. **Conditions that can be checked on the input table are checked in the widget**
-   before calling the adapter: no attributes, too few rows (`_check_data`,
-   `owzestpca.py:122-130`). A condition that depends on what preprocessing produces
-   belongs in the adapter. Sparse data was first a widget check and moved to the
-   adapter (`SparseDataError`) because preprocessing can turn a dense table sparse
-   and the reverse (T2a-polish-2a).
-4. **Warnings from `zestcore` become a widget `Warning` `Msg`.** The widget records
-   them with `warnings.catch_warnings`, shows the model's own warning class (here
-   `ShapeWarning`) as a `Msg`, and re-emits any other warning unchanged
-   (`_show_warnings`, `owzestpca.py:145-151`).
-5. **A failed fit clears the outputs.** Nothing from an earlier successful fit stays on
-   the output (`test_error_mengosongkan_output_lama`).
-6. **GUI text stays Indonesian** (CLAUDE.md, Language). Docstrings and code comments
-   in the existing modules are Indonesian too; new `.md` files are English.
-
-## 6. Widget registration
-
-What makes a widget appear in Orange's canvas under the Zest category:
-
-- `pyproject.toml` already declares both entry points: `orange3.addon` →
-  `orangecontrib.zest`, and `orange.widgets` → `orangecontrib.zest.widgets` (category
-  "Zest"). A new widget module in `orangecontrib/zest/widgets/` is discovered without
-  changing `pyproject.toml`.
-- Category metadata (`NAME`, `DESCRIPTION`, `BACKGROUND`, `ICON`) is in
-  `orangecontrib/zest/widgets/__init__.py`. Do not change it per model.
-- Each widget has its own SVG icon in `orangecontrib/zest/widgets/icons/`, named after
-  the widget (`ZestPCA.svg`), set with `icon = "icons/<Name>.svg"`. The existing
-  `package-data` glob (`icons/*.svg`) ships it in a wheel; without it, only an editable
-  install would find the icon.
-- Widget `name` is "Zest <Model>", using the official name from the model's ADR (for
-  example "Zest Extra Trees", ADR 0004 "Official names").
-- `orangecontrib/` is a namespace package: never add an `__init__.py` directly in it.
-- After changing entry points or package data, reinstall (`pip install -e . --no-deps`
-  with `D:\Orange\python.exe`) and check with a test like
-  `test_ikon_dan_kategori_dari_entry_point`, which goes through the same discovery path
-  as the canvas.
+- Put the module in `orangecontrib/zest/widgets/`. The entry points in `pyproject.toml`
+  already make Orange discover it under the Zest category.
+- Add an SVG icon to `orangecontrib/zest/widgets/icons/` and set
+  `icon = "icons/<Name>.svg"`.
+- Name the widget "Zest <Model>".
+- Do not add an `__init__.py` directly in `orangecontrib/`; it is a namespace package.
 
 ## 7. Proving correctness
 
-The claim for each model is written in its ADR before the implementation, and proven
-with numbers afterwards.
+- Write the pass criterion before running the comparison: reference, settings and
+  tolerance.
+- "Identical" means `np.allclose` at the stated tolerance, with the maximum difference
+  reported.
+- Compare through the same code path the reference uses. Zest PCA scores, for example,
+  come from `model(data)`, as in Orange's PCA widget.
+- State conventions that make outputs differ legitimately (sign of PCA components,
+  random seeds). For randomized models, claim equivalence in distribution, with the
+  criterion fixed in advance.
+- If results differ, report the difference and its cause. Do not loosen the tolerance
+  to pass.
+- Store GUI evidence in `evidence/<model>/`: the `.ows` workflow, screenshots, and
+  outputs as `.pkl`. CSV exported by Orange is rounded to about six significant digits
+  and cannot prove identity.
 
-- **Write the pass criterion before looking at the numbers**: what is compared, against
-  which reference, with which tolerance and settings. A criterion chosen after seeing
-  the result is a loose tolerance in disguise (ADR 0004, 3b).
-- **"Identical"** means `np.allclose` with the tolerance stated, plus the maximum
-  difference reported. Stage 1 used `rtol=1e-5, atol=1e-8` (`tests/test_owzestpca.py`
-  docstring). Bit-identity is only recorded as an observation (ADR 0003, Decision).
-- **Compare through the same path as the reference.** Zest PCA scores are taken through
-  compute_value (`model(data)`), the same path OWPCA uses, not from the fit result
-  (ADR 0003, Decision).
-- **Nondeterminism and conventions are stated, not hidden.** PCA signs use a
-  deterministic convention and a documented tie rule (`docs/orange-pca-internals.md`).
-  Randomized models claim distributional equivalence with a criterion fixed in advance
-  (ADR 0004, Question 3).
-- **A result that is not identical is a finding.** Write down the cause; do not widen
-  the tolerance to make it pass (CLAUDE.md, Technical principles).
-- **Dissect the reference first.** Each claim about the reference's internals lives in
-  `docs/orange-<model>-internals.md` and is backed by a check script in
-  `docs/proofs/<model>_internals_check.py` that exits 0
-  (`docs/proofs/pca_internals_check.py`, `tree_internals_check.py`).
-- **GUI evidence** goes in `evidence/<model>/`: the `.ows` workflow, screenshots, and the
-  outputs as `.pkl` (and `.npy` for plain arrays). CSV from Save Data is written with
-  `%g` (about 6 significant digits), so it cannot prove identity on its own. A
-  `README.md` in the folder records the environment and the widget settings read from
-  the `.ows` (`evidence/pca/README.md`).
+## 8. Tests
 
-## 8. Tests checklist
+- [ ] Core: results against the reference or a brute-force computation; rejected edge
+  cases.
+- [ ] Adapter: results through the reference's code path; new data; pickle round trip;
+  each dedicated exception; tables over 5000 rows if there is a transform.
+- [ ] Widget (`WidgetTest`, Qt offscreen): outputs against the Orange widget with the
+  same settings; each message; outputs cleared after an error; icon and category found
+  through the entry point.
+- [ ] Evidence: saved GUI outputs equal the scripted result.
 
-Tests live in `tests/`, where Orange and scikit-learn may be imported as references.
-Names follow the existing files: `test_zestcore_<model>.py`, `test_zest_<model>.py`,
-`test_owzest<model>.py`, `test_evidence_<model>.py`.
+## 9. Definition of done
 
-- [ ] **Core** (`zestcore`): results against the reference or a brute-force
-  computation, edge cases the core rejects (for example n < 2), and core warnings.
-- [ ] **Adapter**: results through the same path as the Orange reference; new data
-  (Apply Domain for projectors, Predictions for learners); a table over 5000 rows when
-  `transform` is involved (section 4.1); pickle round trip of the model and output
-  domain; each typed exception (section 5).
-- [ ] **Widget** (`orangewidget.tests.base.WidgetTest`, Qt offscreen as in CI): outputs
-  against the Orange widget with the same settings, each `Msg`, outputs cleared after an
-  error, settings changes that should or should not refit, the widget not importing
-  `zestcore`, and icon + category found through the entry point (section 6).
-- [ ] **Evidence**: GUI outputs in `evidence/<model>/` equal the script result
-  (`tests/test_evidence_pca.py`).
-- [ ] Data that is not in the repo (bank-full) is skipped with a reason, not failed.
-
-## 9. Done checklist
-
-A model is done when all of these hold:
-
-- [ ] `pytest tests` passes with `D:\Orange\python.exe`.
-- [ ] `ruff check .` is clean. CI does not run ruff yet (planned in T2a-polish-2b), so run
-  it locally.
-- [ ] CI (`.github/workflows/tests.yml`) is green on the pull request.
-- [ ] The model's ADR is `accepted`, with implementation notes for anything decided
-  while coding.
-- [ ] GUI evidence and its `README.md` are in `evidence/<model>/`.
-- [ ] CLAUDE.md "Current stage" mentions the new model.
-- [ ] This guide is updated if the model changed a pattern: promote a status (open →
-  provisional → proven) or correct a rule that turned out wrong.
+- [ ] `pytest tests` passes on Orange's bundled Python.
+- [ ] `ruff check .` passes.
+- [ ] CI is green.
+- [ ] The ADR is accepted and notes any decisions made during implementation.
+- [ ] GUI evidence is in `evidence/<model>/`.
+- [ ] `CLAUDE.md` "Current stage" mentions the model.
+- [ ] This guide is updated if the model established or changed a pattern.
