@@ -194,3 +194,16 @@ def test_atribut_diskret_ditolak():
                    propose_splits=propose_extra_trees(2),
                    should_stop=stop_extra_trees(2), rng=np.random.default_rng(0),
                    is_discrete=np.array([False, True, False, False]))
+
+
+@pytest.mark.parametrize("is_discrete", [np.zeros(99, bool), np.zeros(3, bool),
+                                         np.zeros((4, 1), bool)],
+                         ids=["terlalu_panjang", "terlalu_pendek", "dua_dimensi"])
+def test_is_discrete_bentuk_salah_ditolak(is_discrete):
+    # is_discrete satu nilai per atribut, (p,). Bentuk lain menandakan pemanggil
+    # salah memetakan kolom, jadi ditolak walau isinya semua False.
+    with pytest.raises(ValueError, match="is_discrete"):
+        build_tree(X_IRIS, Y2, W1, score=score_entropy,
+                   propose_splits=propose_extra_trees(2),
+                   should_stop=stop_extra_trees(2), rng=np.random.default_rng(0),
+                   is_discrete=is_discrete)

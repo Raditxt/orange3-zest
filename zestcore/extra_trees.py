@@ -29,7 +29,7 @@ def _validate_yw(y, w):
     return y, w
 
 
-def _validate(y, w, left):
+def _validate_split(y, w, left):
     y, w = _validate_yw(y, w)
     left = np.asarray(left)
     n = len(y)
@@ -53,7 +53,7 @@ def _entropy(y, w):
 
 def _gain_parts(y, w, left):
     """(I, Hs, Hc) untuk split `left` di node (y, w)."""
-    y, w, left = _validate(y, w, left)
+    y, w, left = _validate_split(y, w, left)
     total, w_left = w.sum(), w[left].sum()
     p_left = w_left / total
     hc = _entropy(y, w)
@@ -71,7 +71,8 @@ def score_entropy(y, w, left):
 
 def score_paper(y, w, left):
     """Skor Geurts 2006: 2I / (Hs + Hc), selalu di [0, 1]. Hs > 0 karena kedua sisi
-    berisi baris berbobot positif (dicek di _validate), jadi penyebut tidak pernah nol."""
+    berisi baris berbobot positif (dicek di _validate_split), jadi penyebut tidak
+    pernah nol."""
     i, hs, hc = _gain_parts(y, w, left)
     return 2 * i / (hs + hc)
 
@@ -105,8 +106,13 @@ def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=
         raise ValueError(f"X harus berbentuk (n, p) dengan n = {len(y)}")
     if np.isnan(X).any():
         raise ValueError("X berisi NaN; pilot Extra Trees belum menangani nilai hilang")
-    if is_discrete is not None and np.any(is_discrete):
-        raise ValueError("atribut diskret belum didukung")
+    if is_discrete is not None:
+        is_discrete = np.asarray(is_discrete)
+        if is_discrete.shape != (X.shape[1],):
+            raise ValueError(f"is_discrete harus berbentuk ({X.shape[1]},), "
+                             f"bukan {is_discrete.shape}")
+        if np.any(is_discrete):
+            raise ValueError("atribut diskret belum didukung")
     codes = y[:, 0].astype(int)
     n_classes = int(codes.max()) + 1
 
@@ -138,6 +144,12 @@ def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=
                 np.array(right), np.array(value))
 
 
+def _constant_features(X):
+    """Mask (p,) atribut yang konstan di node: max == min persis. Satu definisi untuk
+    pemilih kandidat dan aturan berhenti."""
+    return X.max(axis=0) == X.min(axis=0)
+
+
 def propose_extra_trees(K):
     """Kandidat split Extra Trees: K atribut yang tidak konstan di node, diundi tanpa
     pengembalian (Geurts 2006, Table 6), konstan = max == min persis. Bila atribut
@@ -149,7 +161,7 @@ def propose_extra_trees(K):
     kosong (ADR 0004)."""
     def propose(X, y, w, rng):
         lo, hi = X.min(axis=0), X.max(axis=0)
-        non_constant = np.flatnonzero(hi > lo)
+        non_constant = np.flatnonzero(~_constant_features(X))
         chosen = rng.choice(non_constant, size=min(K, len(non_constant)), replace=False)
         candidates = []
         for f in chosen:
@@ -166,7 +178,7 @@ def stop_extra_trees(n_min):
     sama semua, atau semua atribut konstan. |S| = jumlah baris, bukan jumlah bobot."""
     def should_stop(X, y, w):
         return (len(y) < n_min or np.all(y == y[0])
-                or np.all(X.max(axis=0) == X.min(axis=0)))
+                or np.all(_constant_features(X)))
     return should_stop
 
 
@@ -178,8 +190,8 @@ def predict_proba(tree, X):
         rows = np.flatnonzero(tree.left[node] >= 0)
         if len(rows) == 0:
             break
-        n = node[rows]
-        go_left = X[rows, tree.feature[n]] <= tree.threshold[n]
-        node[rows] = np.where(go_left, tree.left[n], tree.right[n])
+        node_idx = node[rows]
+        go_left = X[rows, tree.feature[node_idx]] <= tree.threshold[node_idx]
+        node[rows] = np.where(go_left, tree.left[node_idx], tree.right[node_idx])
     value = tree.value[node]
     return value / value.sum(axis=1, keepdims=True)
