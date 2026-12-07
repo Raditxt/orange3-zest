@@ -13,6 +13,7 @@ Stage 1 is a proof of concept: a pure-NumPy PCA whose results match Orange's bui
 - `tests/`: pytest. scikit-learn and Orange may be used here as references.
 - `notebooks/`, `docs/`, `evidence/` (CSV + .ows from the Orange GUI).
 - PCA specification: docs/orange-pca-internals.md; design decisions: docs/adr/.
+- Adding or changing a model (core, adapter, widget, tests, evidence): read docs/adding-an-algorithm.md first.
 
 ## Environment
 
