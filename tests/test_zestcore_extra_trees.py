@@ -1,7 +1,7 @@
-"""zestcore.extra_trees, tiket 1: fungsi skor split (ADR 0004 opsi 1c, klaim 3a).
+"""zestcore.extra_trees: fungsi skor split (ADR 0004 opsi 1c, klaim 3a).
 
-Skor `paper` = 2I/(Hs+Hc) dari Geurts, Ernst, Wehenkel (2006), Appendix A hlm. 29
-(normalisasi Wehenkel & Pavella 1991). Skor `entropy` = information gain I saja,
+Skor `paper` = 2I/(Hs+Hc), Geurts, Ernst, Wehenkel (2006) Appendix A hlm. 29
+(normalisasi dari Wehenkel & Pavella 1991). Skor `entropy` = information gain I saja,
 yang dimaksimalkan sklearn criterion="entropy". Entropi dalam bit (log2).
 
 Kontrak (ADR 0004 opsi 2a): y berbentuk (n, 1), w = bobot baris (n,),
@@ -13,26 +13,42 @@ from sklearn.tree import DecisionTreeClassifier
 
 from zestcore.extra_trees import score_entropy, score_paper
 
+# Skor dihitung langsung dari jumlah bobot per kelas (tanpa aljabar matriks), jadi
+# selisih dengan brute force hanya pembulatan beberapa operasi. Lebih ketat dari
+# ATOL=1e-8 di tes PCA, yang membandingkan hasil dekomposisi.
+ATOL = 1e-12
+SCORES = [score_entropy, score_paper]
+
 X_IRIS, Y_IRIS = load_iris(return_X_y=True)
 Y2 = Y_IRIS.reshape(-1, 1).astype(float)
 W1 = np.ones(len(Y_IRIS))
+N = len(Y_IRIS)
 
 
-def _entropi_brute(y):
-    """Entropi kelas dalam bit, dihitung dengan loop Python biasa."""
-    n = len(y)
+def _assert_close(got, expected):
+    got, expected = np.asarray(got, float), np.asarray(expected, float)
+    maks = float(np.max(np.abs(got - expected)))
+    assert np.allclose(got, expected, rtol=0, atol=ATOL), f"maks {maks:.3g}"
+
+
+def _entropi_brute(y, w):
+    """Entropi kelas berbobot dalam bit, dengan loop Python biasa."""
+    total = sum(w)
     h = 0.0
     for c in set(y.tolist()):
-        p = sum(1 for v in y if v == c) / n
+        p = sum(wi for yi, wi in zip(y, w) if yi == c) / total
         h -= p * np.log2(p)
     return h
 
 
-def _skor_brute(y, left):
-    n, n_l = len(y), int(left.sum())
-    hc = _entropi_brute(y)
-    i = hc - n_l / n * _entropi_brute(y[left]) - (n - n_l) / n * _entropi_brute(y[~left])
-    hs = _entropi_brute(left.astype(int))
+def _skor_brute(y, w, left):
+    """(I, 2I/(Hs+Hc)) berbobot, rumus Appendix A Geurts 2006."""
+    w_l, w_r = w[left], w[~left]
+    total = w.sum()
+    hc = _entropi_brute(y, w)
+    i = (hc - w_l.sum() / total * _entropi_brute(y[left], w_l)
+         - w_r.sum() / total * _entropi_brute(y[~left], w_r))
+    hs = _entropi_brute(left.astype(int), w)
     return i, 2 * i / (hs + hc)
 
 
@@ -46,36 +62,41 @@ SPLITS = {
 @pytest.mark.parametrize("name", SPLITS)
 def test_skor_sama_dengan_brute_force(name):
     left = SPLITS[name]
-    i, paper = _skor_brute(Y_IRIS, left)
-    got = np.array([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)])
-    maks = float(np.max(np.abs(got - [i, paper])))
-    assert np.allclose(got, [i, paper], rtol=0, atol=1e-12), f"maks {maks:.3g}"
+    _assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
+                  _skor_brute(Y_IRIS, W1, left))
 
 
-def test_angka_iris_contoh():
-    # Angka dari contoh di thread: Hc = log2(3), I = Hs = H(1/3, 2/3).
+@pytest.mark.parametrize("name", SPLITS)
+def test_skor_berbobot_sama_dengan_brute_force(name):
+    left = SPLITS[name]
+    w = np.random.default_rng(0).uniform(0.1, 3.0, N)
+    _assert_close([score_entropy(Y2, w, left), score_paper(Y2, w, left)],
+                  _skor_brute(Y_IRIS, w, left))
+
+
+def test_split_sempurna_iris():
+    # Split ini memisahkan setosa (50 dari 150): Hc = log2(3), dan semua
+    # informasi split adalah informasi kelas, jadi I = Hs = H(1/3, 2/3).
     left = SPLITS["petal_length<2.45"]
     hs = -(1 / 3 * np.log2(1 / 3) + 2 / 3 * np.log2(2 / 3))
-    assert np.isclose(score_entropy(Y2, W1, left), hs, rtol=0, atol=1e-12)
-    assert np.isclose(score_paper(Y2, W1, left), 2 * hs / (hs + np.log2(3)),
-                      rtol=0, atol=1e-12)
+    _assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
+                  [hs, 2 * hs / (hs + np.log2(3))])
 
 
 def test_entropy_sama_dengan_gain_sklearn():
     """Mode entropy vs sklearn DecisionTreeClassifier(criterion="entropy"):
     gain = impurity induk - rata-rata berbobot impurity anak, dibaca dari tree_.
-    Sekaligus memastikan sklearn juga memakai log2."""
+    Impurity akar sklearn = log2(3), jadi sklearn juga memakai log2."""
     x = X_IRIS[:, [0]]
     t = DecisionTreeClassifier(criterion="entropy", max_depth=1, random_state=0)
     tree = t.fit(x, Y_IRIS).tree_
     imp, n_node = tree.impurity, tree.weighted_n_node_samples
     gain_skl = imp[0] - (n_node[1] * imp[1] + n_node[2] * imp[2]) / n_node[0]
     left = x[:, 0] <= tree.threshold[0]
-    got = score_entropy(Y2, W1, left)
-    assert np.isclose(got, gain_skl, rtol=0, atol=1e-12), f"selisih {abs(got - gain_skl):.3g}"
+    _assert_close(score_entropy(Y2, W1, left), gain_skl)
 
 
-@pytest.mark.parametrize("score", [score_entropy, score_paper])
+@pytest.mark.parametrize("score", SCORES)
 def test_bobot_dua_sama_dengan_baris_digandakan(score):
     left = SPLITS["sepal_length<5.8"]
     idx = np.array([0, 60, 61, 120])
@@ -83,40 +104,71 @@ def test_bobot_dua_sama_dengan_baris_digandakan(score):
     w[idx] = 2.0
     y_dup = np.vstack([Y2, Y2[idx]])
     left_dup = np.concatenate([left, left[idx]])
-    expected = score(y_dup, np.ones(len(y_dup)), left_dup)
-    assert np.isclose(score(Y2, w, left), expected, rtol=0, atol=1e-12)
+    _assert_close(score(Y2, w, left), score(y_dup, np.ones(len(y_dup)), left_dup))
 
 
-@pytest.mark.parametrize("score", [score_entropy, score_paper])
+@pytest.mark.parametrize("score", SCORES)
 def test_skala_bobot_tidak_mengubah_skor(score):
     left = SPLITS["sepal_length<5.8"]
-    assert np.isclose(score(Y2, 3.5 * W1, left), score(Y2, W1, left), rtol=0, atol=1e-12)
+    _assert_close(score(Y2, 3.5 * W1, left), score(Y2, W1, left))
 
 
-def test_skor_paper_di_antara_0_dan_1():
-    rng = np.random.default_rng(0)
-    for _ in range(200):
-        left = X_IRIS[:, rng.integers(4)] < rng.uniform(4.4, 7.8)
-        if 0 < left.sum() < len(left):
-            assert 0.0 <= score_paper(Y2, W1, left) <= 1.0
+@pytest.mark.parametrize("col", range(4))
+@pytest.mark.parametrize("q", [0.1, 0.3, 0.5, 0.7, 0.9])
+def test_skor_paper_di_antara_0_dan_1(col, q):
+    x = X_IRIS[:, col]
+    left = x < np.quantile(x, q)
+    assert 0 < left.sum() < N
+    assert 0.0 <= score_paper(Y2, W1, left) <= 1.0
 
 
-@pytest.mark.parametrize("score", [score_entropy, score_paper])
+@pytest.mark.parametrize("score", SCORES)
 def test_node_murni_skor_nol(score):
     y = np.zeros((10, 1))
-    left = np.arange(10) < 4
-    assert score(y, np.ones(10), left) == 0.0
+    _assert_close(score(y, np.ones(10), np.arange(10) < 4), 0.0)
 
 
-@pytest.mark.parametrize("score", [score_entropy, score_paper])
-@pytest.mark.parametrize("left", [np.zeros(150, bool), np.ones(150, bool)])
+# --- input ditolak -------------------------------------------------------------
+
+@pytest.mark.parametrize("score", SCORES)
+@pytest.mark.parametrize("left", [np.zeros(N, bool), np.ones(N, bool)])
 def test_split_dengan_sisi_kosong_ditolak(score, left):
-    # Paper tidak membahas sisi kosong (Hs = 0); keputusan kita: tolak.
+    # Paper tidak membahas sisi kosong (Hs = 0). Keputusan: tolak (ADR 0004).
     with pytest.raises(ValueError, match="kosong"):
         score(Y2, W1, left)
 
 
-@pytest.mark.parametrize("score", [score_entropy, score_paper])
+@pytest.mark.parametrize("score", SCORES)
+def test_sisi_dengan_bobot_nol_ditolak(score):
+    left = SPLITS["sepal_length<5.8"]
+    w = np.where(left, 0.0, 1.0)
+    with pytest.raises(ValueError, match="kosong"):
+        score(Y2, w, left)
+
+
+@pytest.mark.parametrize("score", SCORES)
 def test_y_satu_dimensi_ditolak(score):
     with pytest.raises(ValueError, match=r"\(n, 1\)"):
         score(Y_IRIS.astype(float), W1, SPLITS["sepal_length<5.8"])
+
+
+@pytest.mark.parametrize("score", SCORES)
+def test_y_multi_label_ditolak(score):
+    with pytest.raises(ValueError, match="multi-label"):
+        score(np.hstack([Y2, Y2]), W1, SPLITS["sepal_length<5.8"])
+
+
+@pytest.mark.parametrize("score", SCORES)
+@pytest.mark.parametrize("w", [np.ones(N - 1), -W1], ids=["panjang", "negatif"])
+def test_bobot_salah_ditolak(score, w):
+    with pytest.raises(ValueError, match="w"):
+        score(Y2, w, SPLITS["sepal_length<5.8"])
+
+
+@pytest.mark.parametrize("score", SCORES)
+@pytest.mark.parametrize("left", [SPLITS["sepal_length<5.8"][:-1],
+                                  SPLITS["sepal_length<5.8"].astype(int)],
+                         ids=["panjang", "bukan_boolean"])
+def test_left_salah_ditolak(score, left):
+    with pytest.raises(ValueError, match="left"):
+        score(Y2, W1, left)
