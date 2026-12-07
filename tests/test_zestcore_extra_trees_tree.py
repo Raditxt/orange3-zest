@@ -15,6 +15,9 @@ from sklearn.datasets import load_iris
 from zestcore.extra_trees import (Tree, build_tree, predict_proba, propose_extra_trees,
                                   score_entropy, score_paper, stop_extra_trees)
 
+# value dan predict_proba hanya penjumlahan bobot dan satu pembagian per baris, jadi
+# selisih dengan hitungan langsung hanya pembulatan beberapa operasi (sama dengan
+# tes skor di test_zestcore_extra_trees.py).
 ATOL = 1e-12
 X_IRIS, Y_IRIS = load_iris(return_X_y=True)
 Y2 = Y_IRIS.reshape(-1, 1).astype(float)
@@ -23,14 +26,21 @@ N = len(Y_IRIS)
 SEEDS = range(10)
 
 
-def _fit(seed, K=2, n_min=2, score=score_entropy, X=X_IRIS, y=Y2, w=W1):
-    return build_tree(X, y, w, score=score, propose_splits=propose_extra_trees(K),
+def _assert_close(got, expected):
+    got, expected = np.asarray(got, float), np.asarray(expected, float)
+    maks = float(np.max(np.abs(got - expected)))
+    assert np.allclose(got, expected, rtol=0, atol=ATOL), f"maks {maks:.3g}"
+
+
+def _fit(seed, n_min=2, score=score_entropy, X=X_IRIS, w=W1):
+    return build_tree(X, Y2, w, score=score, propose_splits=propose_extra_trees(2),
                       should_stop=stop_extra_trees(n_min),
                       rng=np.random.default_rng(seed))
 
 
 def _rows_per_node(tree, X):
-    """Indeks baris X yang sampai di tiap node, dengan menelusuri pohon dari akar."""
+    """Indeks baris X yang sampai di tiap node, dengan menelusuri pohon dari akar.
+    Mengandalkan kontrak Tree: induk selalu berindeks lebih kecil dari anaknya."""
     rows = {0: np.arange(len(X))}
     for node in range(len(tree.feature)):
         if tree.left[node] < 0:
@@ -59,8 +69,7 @@ def test_value_node_sama_dengan_jumlah_bobot_kelas(seed):
     rows = _rows_per_node(tree, X_IRIS)
     expected = np.array([np.bincount(Y_IRIS[rows[i]], weights=w[rows[i]], minlength=3)
                          for i in range(len(tree.feature))])
-    maks = float(np.max(np.abs(tree.value - expected)))
-    assert np.allclose(tree.value, expected, rtol=0, atol=ATOL), f"maks {maks:.3g}"
+    _assert_close(tree.value, expected)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -77,33 +86,42 @@ def test_setiap_daun_memenuhi_aturan_berhenti(seed, n_min):
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_node_internal_tidak_memenuhi_aturan_berhenti(seed):
-    tree = _fit(seed, n_min=5)
+    n_min = 5
+    tree = _fit(seed, n_min=n_min)
     rows = _rows_per_node(tree, X_IRIS)
     for node in np.flatnonzero(tree.left >= 0):
         r = rows[node]
-        assert len(r) >= 5 and len(np.unique(Y_IRIS[r])) > 1
+        assert len(r) >= n_min and len(np.unique(Y_IRIS[r])) > 1
+        assert np.any(X_IRIS[r].max(axis=0) > X_IRIS[r].min(axis=0))
 
 
-@pytest.mark.parametrize("score", [score_entropy, score_paper])
-def test_split_terpilih_adalah_skor_tertinggi(score):
-    kandidat = [(0, 5.8), (2, 2.45), (3, 1.75), (1, 3.0)]
+# Di akar iris, entropy memilih (0, 5.8) dan paper memilih (2, 5.1), jadi tes ini
+# juga memastikan argumen score benar-benar dipakai.
+@pytest.mark.parametrize("score, pemenang", [(score_entropy, (0, 5.8)),
+                                             (score_paper, (2, 5.1))])
+def test_split_terpilih_adalah_skor_tertinggi(score, pemenang):
+    kandidat = [(0, 5.8), (2, 5.1), (1, 3.0)]
     tree = build_tree(X_IRIS, Y2, W1, score=score,
                       propose_splits=lambda X, y, w, rng: kandidat,
                       should_stop=stop_extra_trees(N),   # hanya akar yang di-split
                       rng=np.random.default_rng(0))
     skor = [score(Y2, W1, X_IRIS[:, f] <= t) for f, t in kandidat]
-    f, t = kandidat[int(np.argmax(skor))]
-    assert (tree.feature[0], tree.threshold[0]) == (f, t)
+    assert kandidat[int(np.argmax(skor))] == pemenang
+    assert (tree.feature[0], tree.threshold[0]) == pemenang
     assert len(tree.feature) == 3
 
 
 def test_propose_hanya_atribut_tidak_konstan_tanpa_pengembalian():
     X = np.column_stack([X_IRIS[:, 0], np.full(N, 7.0), X_IRIS[:, 2], X_IRIS[:, 3]])
-    propose = propose_extra_trees(3)
+    # K = 2 < 3 atribut tidak konstan: dua atribut berbeda, kolom 1 tidak pernah ikut,
+    # dan dalam 10 seed ketiga atribut tidak konstan pernah terpilih.
+    propose = propose_extra_trees(2)
+    pernah = set()
     for seed in SEEDS:
-        kandidat = propose(X, Y2, W1, np.random.default_rng(seed))
-        fitur = [f for f, _ in kandidat]
-        assert sorted(fitur) == [0, 2, 3]
+        fitur = [f for f, _ in propose(X, Y2, W1, np.random.default_rng(seed))]
+        assert len(fitur) == 2 and len(set(fitur)) == 2 and 1 not in fitur
+        pernah.update(fitur)
+    assert pernah == {0, 2, 3}
     # K lebih besar dari jumlah atribut tidak konstan: pakai semua yang ada.
     kandidat = propose_extra_trees(4)(X, Y2, W1, np.random.default_rng(0))
     assert sorted(f for f, _ in kandidat) == [0, 2, 3]
@@ -117,9 +135,7 @@ def test_predict_proba_pohon_buatan_tangan():
                 value=np.array([[3.0, 1.0], [3.0, 0.0], [0.0, 1.0]]))
     X = np.array([[0.5], [1.0], [2.0]])
     expected = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
-    got = predict_proba(tree, X)
-    assert np.allclose(got, expected, rtol=0, atol=ATOL), \
-        f"maks {float(np.max(np.abs(got - expected))):.3g}"
+    _assert_close(predict_proba(tree, X), expected)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -129,7 +145,7 @@ def test_prediksi_data_latih_pohon_penuh(seed):
     tree = _fit(seed)
     proba = predict_proba(tree, X_IRIS)
     assert proba.shape == (N, 3)
-    assert np.allclose(proba.sum(axis=1), 1.0, rtol=0, atol=ATOL)
+    _assert_close(proba.sum(axis=1), np.ones(N))
     _, idx, counts = np.unique(X_IRIS, axis=0, return_inverse=True, return_counts=True)
     unik = counts[idx.ravel()] == 1
     assert np.all(proba[unik].argmax(axis=1) == Y_IRIS[unik])
@@ -141,10 +157,10 @@ def test_seed_sama_pohon_sama():
         assert np.array_equal(getattr(a, name), getattr(b, name), equal_nan=True)
 
 
-def test_n_min_sama_dengan_n_jadi_satu_daun():
+def test_n_min_lebih_dari_n_jadi_satu_daun():
     tree = _fit(0, n_min=N + 1)
     assert len(tree.feature) == 1 and tree.left[0] == -1
-    assert np.allclose(tree.value[0], [50, 50, 50], rtol=0, atol=ATOL)
+    _assert_close(tree.value[0], [50, 50, 50])
 
 
 def test_X_konstan_jadi_satu_daun():
@@ -159,6 +175,15 @@ def test_nan_di_X_ditolak():
     X[5, 1] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         _fit(0, X=X)
+
+
+def test_is_discrete_semua_false_diterima():
+    tree = build_tree(X_IRIS, Y2, W1, score=score_entropy,
+                      propose_splits=propose_extra_trees(2),
+                      should_stop=stop_extra_trees(2), rng=np.random.default_rng(0),
+                      is_discrete=np.zeros(4, bool))
+    for name in Tree._fields:
+        assert np.array_equal(getattr(tree, name), getattr(_fit(0), name), equal_nan=True)
 
 
 def test_atribut_diskret_ditolak():
