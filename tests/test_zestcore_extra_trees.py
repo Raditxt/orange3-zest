@@ -11,24 +11,15 @@ import pytest
 from sklearn.datasets import load_iris
 from sklearn.tree import DecisionTreeClassifier
 
+from tree_compare import assert_close
 from zestcore.extra_trees import score_entropy, score_paper
 
-# Skor dihitung langsung dari jumlah bobot per kelas (tanpa aljabar matriks), jadi
-# selisih dengan brute force hanya pembulatan beberapa operasi. Lebih ketat dari
-# ATOL=1e-8 di tes PCA, yang membandingkan hasil dekomposisi.
-ATOL = 1e-12
 SCORES = [score_entropy, score_paper]
 
 X_IRIS, Y_IRIS = load_iris(return_X_y=True)
 Y2 = Y_IRIS.reshape(-1, 1).astype(float)
 W1 = np.ones(len(Y_IRIS))
 N = len(Y_IRIS)
-
-
-def _assert_close(got, expected):
-    got, expected = np.asarray(got, float), np.asarray(expected, float)
-    maks = float(np.max(np.abs(got - expected)))
-    assert np.allclose(got, expected, rtol=0, atol=ATOL), f"maks {maks:.3g}"
 
 
 def _entropi_brute(y, w):
@@ -62,16 +53,16 @@ SPLITS = {
 @pytest.mark.parametrize("name", SPLITS)
 def test_skor_sama_dengan_brute_force(name):
     left = SPLITS[name]
-    _assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
-                  _skor_brute(Y_IRIS, W1, left))
+    assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
+                 _skor_brute(Y_IRIS, W1, left))
 
 
 @pytest.mark.parametrize("name", SPLITS)
 def test_skor_berbobot_sama_dengan_brute_force(name):
     left = SPLITS[name]
     w = np.random.default_rng(0).uniform(0.1, 3.0, N)
-    _assert_close([score_entropy(Y2, w, left), score_paper(Y2, w, left)],
-                  _skor_brute(Y_IRIS, w, left))
+    assert_close([score_entropy(Y2, w, left), score_paper(Y2, w, left)],
+                 _skor_brute(Y_IRIS, w, left))
 
 
 def test_split_sempurna_iris():
@@ -79,8 +70,8 @@ def test_split_sempurna_iris():
     # informasi split adalah informasi kelas, jadi I = Hs = H(1/3, 2/3).
     left = SPLITS["petal_length<2.45"]
     hs = -(1 / 3 * np.log2(1 / 3) + 2 / 3 * np.log2(2 / 3))
-    _assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
-                  [hs, 2 * hs / (hs + np.log2(3))])
+    assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
+                 [hs, 2 * hs / (hs + np.log2(3))])
 
 
 def test_entropy_sama_dengan_gain_sklearn():
@@ -93,7 +84,7 @@ def test_entropy_sama_dengan_gain_sklearn():
     imp, n_node = tree.impurity, tree.weighted_n_node_samples
     gain_skl = imp[0] - (n_node[1] * imp[1] + n_node[2] * imp[2]) / n_node[0]
     left = x[:, 0] <= tree.threshold[0]
-    _assert_close(score_entropy(Y2, W1, left), gain_skl)
+    assert_close(score_entropy(Y2, W1, left), gain_skl)
 
 
 @pytest.mark.parametrize("score", SCORES)
@@ -104,13 +95,13 @@ def test_bobot_dua_sama_dengan_baris_digandakan(score):
     w[idx] = 2.0
     y_dup = np.vstack([Y2, Y2[idx]])
     left_dup = np.concatenate([left, left[idx]])
-    _assert_close(score(Y2, w, left), score(y_dup, np.ones(len(y_dup)), left_dup))
+    assert_close(score(Y2, w, left), score(y_dup, np.ones(len(y_dup)), left_dup))
 
 
 @pytest.mark.parametrize("score", SCORES)
 def test_skala_bobot_tidak_mengubah_skor(score):
     left = SPLITS["sepal_length<5.8"]
-    _assert_close(score(Y2, 3.5 * W1, left), score(Y2, W1, left))
+    assert_close(score(Y2, 3.5 * W1, left), score(Y2, W1, left))
 
 
 @pytest.mark.parametrize("col", range(4))
@@ -125,7 +116,7 @@ def test_skor_paper_di_antara_0_dan_1(col, q):
 @pytest.mark.parametrize("score", SCORES)
 def test_node_murni_skor_nol(score):
     y = np.zeros((10, 1))
-    _assert_close(score(y, np.ones(10), np.arange(10) < 4), 0.0)
+    assert_close(score(y, np.ones(10), np.arange(10) < 4), 0.0)
 
 
 # --- input ditolak -------------------------------------------------------------

@@ -12,24 +12,15 @@ import numpy as np
 import pytest
 from sklearn.datasets import load_iris
 
+from tree_compare import assert_close
 from zestcore.extra_trees import (Tree, build_tree, predict_proba, propose_extra_trees,
                                   score_entropy, score_paper, stop_extra_trees)
 
-# value dan predict_proba hanya penjumlahan bobot dan satu pembagian per baris, jadi
-# selisih dengan hitungan langsung hanya pembulatan beberapa operasi (sama dengan
-# tes skor di test_zestcore_extra_trees.py).
-ATOL = 1e-12
 X_IRIS, Y_IRIS = load_iris(return_X_y=True)
 Y2 = Y_IRIS.reshape(-1, 1).astype(float)
 W1 = np.ones(len(Y_IRIS))
 N = len(Y_IRIS)
 SEEDS = range(10)
-
-
-def _assert_close(got, expected):
-    got, expected = np.asarray(got, float), np.asarray(expected, float)
-    maks = float(np.max(np.abs(got - expected)))
-    assert np.allclose(got, expected, rtol=0, atol=ATOL), f"maks {maks:.3g}"
 
 
 def _fit(seed, n_min=2, score=score_entropy, X=X_IRIS, w=W1):
@@ -69,7 +60,7 @@ def test_value_node_sama_dengan_jumlah_bobot_kelas(seed):
     rows = _rows_per_node(tree, X_IRIS)
     expected = np.array([np.bincount(Y_IRIS[rows[i]], weights=w[rows[i]], minlength=3)
                          for i in range(len(tree.feature))])
-    _assert_close(tree.value, expected)
+    assert_close(tree.value, expected)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -135,7 +126,7 @@ def test_predict_proba_pohon_buatan_tangan():
                 value=np.array([[3.0, 1.0], [3.0, 0.0], [0.0, 1.0]]))
     X = np.array([[0.5], [1.0], [2.0]])
     expected = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
-    _assert_close(predict_proba(tree, X), expected)
+    assert_close(predict_proba(tree, X), expected)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -145,7 +136,7 @@ def test_prediksi_data_latih_pohon_penuh(seed):
     tree = _fit(seed)
     proba = predict_proba(tree, X_IRIS)
     assert proba.shape == (N, 3)
-    _assert_close(proba.sum(axis=1), np.ones(N))
+    assert_close(proba.sum(axis=1), np.ones(N))
     _, idx, counts = np.unique(X_IRIS, axis=0, return_inverse=True, return_counts=True)
     unik = counts[idx.ravel()] == 1
     assert np.all(proba[unik].argmax(axis=1) == Y_IRIS[unik])
@@ -160,7 +151,7 @@ def test_seed_sama_pohon_sama():
 def test_n_min_lebih_dari_n_jadi_satu_daun():
     tree = _fit(0, n_min=N + 1)
     assert len(tree.feature) == 1 and tree.left[0] == -1
-    _assert_close(tree.value[0], [50, 50, 50])
+    assert_close(tree.value[0], [50, 50, 50])
 
 
 def test_X_konstan_jadi_satu_daun():
