@@ -454,3 +454,20 @@ Single tree (`build_tree`, `propose_extra_trees`, `stop_extra_trees`, 7 Dec 2026
   rejected in the pilot, as is NaN in X.
 - First timing, not a benchmark: one tree on synthetic data of bank-full's size
   (45211 x 48, K = 7, n_min = 2) took about 9 s in this implementation.
+
+Review fixes (7 Dec 2026):
+
+- Row weights must be > 0. A zero-weight row passed the old check (w >= 0) and then
+  made `build_tree` fail mid-tree, because the threshold rule guarantees rows on both
+  sides, not weight. With w > 0 the two are the same, so the empty-side check above
+  now looks at the mask only. The caller (the adapter) drops zero-weight rows first.
+- Class codes in `y` must be whole numbers >= 0, checked by value, not dtype, because
+  Orange's `Table.Y` is float64. NaN (a missing class in Orange) is rejected.
+- `n_values` (option 4c) is deferred until discrete attributes are supported. Only
+  `is_discrete` is in the signature, and it must have shape (p,).
+- Known difference for 3b: sklearn keeps rows with `sample_weight = 0`, so they still
+  count towards the node's min/max for the threshold and towards |S| for n_min. Zest
+  never sees those rows, so trees can differ when the input has zero weights.
+- `build_tree` uses an explicit stack instead of recursion, since a tree can be deeper
+  than Python's recursion limit (1000). Node order is still pre-order; 200 trees
+  (iris and wine, 50 seeds, both scores) were identical to the recursive version.
