@@ -495,7 +495,8 @@ a recorded revision of this ADR; it is never changed after looking at results.
 **Design**
 
 - 10 repetitions of stratified 10-fold cross-validation. Repetition r (0-9) splits with
-  seed r.
+  Orange's `CrossValidation(k=10, stratified=True, random_state=r)`, which is
+  `StratifiedKFold(10, shuffle=True, random_state=r)`. Folds are numbered 0-9.
 - Paired: in each (repetition, fold) Zest and sklearn train and test on the same rows.
   Both get model seed 100·r + fold (Zest through `np.random.default_rng`, sklearn through
   `random_state`); the generators differ, so the same integer does not make them match.
@@ -511,11 +512,16 @@ a recorded revision of this ADR; it is never changed after looking at results.
 **Metrics**
 
 - Primary: classification accuracy and AUC, computed with Orange's `CA` and `AUC`
-  scorers on the results of one repetition. That is the value Test and Score shows: CA
-  over all test rows, AUC averaged over folds, one-vs-rest weighted by c·(N−c) for more
-  than two classes.
-- Secondary, reported only: log loss with Orange's default `eps` (stated in the report),
-  and the Brier score, mean over rows of Σ_k (p_k − y_k)², which does not depend on eps.
+  scorers. Both are computed from all test rows of one repetition, as in Test and Score
+  (`Validation.score_by_folds = False`); AUC is one-vs-rest weighted by c·(N−c) for
+  more than two classes. A `Results` object built by hand must set
+  `score_by_folds=False`, because the constructor's default is `True`, which would
+  average AUC over folds.
+- Secondary, reported only: log loss and the Brier score, mean over rows of
+  Σ_k (p_k − y_k)². The log loss clipping eps cannot be set: Orange 3.40's `LogLoss`
+  ignores its `eps` argument, and sklearn 1.5.2's `log_loss` uses
+  `np.finfo(y_pred.dtype).eps`. Probabilities are therefore passed as float64. The
+  Brier score does not clip.
 - The unit of comparison is the per-repetition value, giving 10 paired differences per
   dataset and metric. Folds within a repetition share training rows and are not used as
   independent observations.
@@ -523,14 +529,17 @@ a recorded revision of this ADR; it is never changed after looking at results.
 **Test and margins**
 
 - TOST as a paired t-test on the 10 differences, α = 0.05: the 90% confidence interval
-  of the mean difference (Zest − sklearn) must lie inside [−δ, +δ].
+  of the mean difference (Zest − sklearn) must lie inside [−δ, +δ]. The interval is
+  d̄ ± t(0.95; 9)·s/√10, where d̄ and s are the mean and standard deviation (ddof=1) of
+  the 10 differences.
 - δ = 0.02 for accuracy (about 3 of 150 rows on iris, below a difference that would
   matter in Test and Score) and δ = 0.01 for AUC, which is finer because it uses the
   ranking of probabilities.
 - All 6 tests (3 datasets x 2 metrics) must pass. Because all must pass, α is not
   corrected.
 - Positive control, run first with the same design and margins: sklearn against sklearn
-  with model seed 100·r + fold + 1000.
+  with model seed 100·r + fold + 1000. The control passes when all 6 of its intervals
+  lie inside [−δ, +δ].
 
 **Outcomes**
 
@@ -545,8 +554,9 @@ Neutralised by the settings above: K rounding (K is given explicitly), aggregati
 (pure leaves, same tie rule), and zero weights (all weights are 1). Accepted and part of
 what is tested: the RNG and sampling order, constant attributes (sklearn counts drawn
 constant attributes towards K, Zest draws K among non-constant ones; Zest gets no
-sklearn-compatible mode), and float32 (sklearn casts X to float32,
-`sklearn/tree/_classes.py:249`, Zest uses float64; expected effect small).
+sklearn-compatible mode), and float32 (the ensemble's `fit` in
+`sklearn/ensemble/_forest.py` casts X to float32 and then calls each tree with
+`check_input=False`; Zest uses float64; expected effect small).
 
 **After a fail**
 
