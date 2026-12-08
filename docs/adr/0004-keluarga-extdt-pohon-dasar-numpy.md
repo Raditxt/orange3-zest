@@ -415,7 +415,8 @@ here; the option text is not changed.
 2. ~~Check the still-unverified claims against the PDFs.~~ Done 3 Dec 2026 (see above).
    Still open: the C4.5 rule that snaps the threshold to a data value (C4.5 book or
    J48 source).
-3. Write the "equivalent" criterion (3b) before the experiment.
+3. ~~Write the "equivalent" criterion (3b) before the experiment.~~ Done 8 Dec 2026, see
+   "Equivalence criterion for 3b" below.
 4. Break the pilot into implementation tasks: a small score-function example on iris
    (3a), then a single tree, the ensemble, the adapter, and the widget.
 
@@ -471,3 +472,97 @@ Review fixes (7 Dec 2026):
 - `build_tree` uses an explicit stack instead of recursion, since a tree can be deeper
   than Python's recursion limit (1000). Node order is still pre-order; 200 trees
   (iris and wine, 50 seeds, both scores) were identical to the recursive version.
+
+### Equivalence criterion for 3b (8 Dec 2026)
+
+Raditya fixed this criterion before any ensemble result existed. Any change to it needs
+a recorded revision of this ADR; it is never changed after looking at results.
+
+**Datasets and preprocessing**
+
+- iris (Orange) and wine (`sklearn.datasets.load_wine`, saved once as
+  `tests/data/wine.tab` and loaded from there by `tests/datasets.py`, so the same file
+  opens in Orange's File widget for 3c). Both are continuous with no missing values and
+  get no preprocessing, so any difference comes from the algorithm. wine is added
+  because iris is easy enough that both models can score high without being tested much.
+- heart_disease (Orange): binary class, with discrete attributes and missing values.
+  `Continuize()` then `Impute()`, both with Orange defaults, fitted on the training rows
+  of each fold. The same transformed X goes to both models.
+- bank-full is left out of 3b: the 10 x 10 design is too slow with the current tree, and
+  its 88:12 class balance makes accuracy a weak measure. It is used in 3c, or in 3b once
+  the tree is faster.
+
+**Design**
+
+- 10 repetitions of stratified 10-fold cross-validation. Repetition r (0-9) splits with
+  seed r.
+- Paired: in each (repetition, fold) Zest and sklearn train and test on the same rows.
+  Both get model seed 100·r + fold (Zest through `np.random.default_rng`, sklearn through
+  `random_state`); the generators differ, so the same integer does not make them match.
+- Settings for both models: M = 100 trees (Geurts 2006 and the sklearn default),
+  `bootstrap=False`, `criterion="entropy"` against Zest's `entropy` score,
+  n_min = `min_samples_split` = 2, and K passed explicitly as an integer: iris 2,
+  wine 3, heart_disease 5 (floor of √p, p counted after Continuize).
+- Zest's ensemble gives each class the share of trees that vote for it, and breaks ties
+  towards the lowest class index, as `argmax` does. With n_min = 2 every leaf in these
+  datasets is pure (no duplicate rows with different classes), so this share equals
+  sklearn's average of tree probabilities.
+
+**Metrics**
+
+- Primary: classification accuracy and AUC, computed with Orange's `CA` and `AUC`
+  scorers on the results of one repetition. That is the value Test and Score shows: CA
+  over all test rows, AUC averaged over folds, one-vs-rest weighted by c·(N−c) for more
+  than two classes.
+- Secondary, reported only: log loss with Orange's default `eps` (stated in the report),
+  and the Brier score, mean over rows of Σ_k (p_k − y_k)², which does not depend on eps.
+- The unit of comparison is the per-repetition value, giving 10 paired differences per
+  dataset and metric. Folds within a repetition share training rows and are not used as
+  independent observations.
+
+**Test and margins**
+
+- TOST as a paired t-test on the 10 differences, α = 0.05: the 90% confidence interval
+  of the mean difference (Zest − sklearn) must lie inside [−δ, +δ].
+- δ = 0.02 for accuracy (about 3 of 150 rows on iris, below a difference that would
+  matter in Test and Score) and δ = 0.01 for AUC, which is finer because it uses the
+  ranking of probabilities.
+- All 6 tests (3 datasets x 2 metrics) must pass. Because all must pass, α is not
+  corrected.
+- Positive control, run first with the same design and margins: sklearn against sklearn
+  with model seed 100·r + fold + 1000.
+
+**Outcomes**
+
+- Pass: the control passes and all 6 intervals lie inside [−δ, +δ].
+- Fail: the control passes and at least one interval lies entirely outside [−δ, +δ].
+- Not informative: the control fails, or some interval crosses ±δ while none lies
+  entirely outside.
+
+**Known differences**
+
+Neutralised by the settings above: K rounding (K is given explicitly), aggregation
+(pure leaves, same tie rule), and zero weights (all weights are 1). Accepted and part of
+what is tested: the RNG and sampling order, constant attributes (sklearn counts drawn
+constant attributes towards K, Zest draws K among non-constant ones; Zest gets no
+sklearn-compatible mode), and float32 (sklearn casts X to float32,
+`sklearn/tree/_classes.py:249`, Zest uses float64; expected effect small).
+
+**After a fail**
+
+1. Rerun all 3a tests. If one fails it is a bug, and 3b is not discussed until it is
+   fixed.
+2. Test the known differences one at a time with a throwaway patch in the experiment
+   script, not in zestcore, using the same design and margins. Start with constant
+   attributes. A difference is named as the cause only if its patch moves the interval
+   inside [−δ, +δ].
+3. If no patch explains it, record "fail, cause unknown".
+
+A rerun is allowed only after fixing a proven bug, with the same splits and seeds, and
+both runs are reported. Rerunning with new seeds and no code change is not allowed.
+
+A fail with a proven cause does not block the pilot. The claim is written as it is ("3a
+identical, 3b equivalent except on [dataset], cause documented"), the work continues to
+3c and the widget, and Prof. Irfan is informed. A not-informative result or a fail with
+no known cause stops the pilot until Prof. Irfan has been told, and the PM gets a
+blocker if the schedule is at risk.
