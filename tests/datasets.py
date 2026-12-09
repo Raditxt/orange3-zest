@@ -11,10 +11,18 @@ BANK_FULL = Path(os.environ.get(
     "ZEST_BANK_FULL",
     Path(__file__).resolve().parents[2] / "magang-datamining" / "datasets" / "bank-full.csv"))
 
+# wine dari sklearn.datasets.load_wine (178 x 13, kelas 59/71/48), disimpan sekali ke
+# tests/data/wine.tab dengan float repr Python supaya X persis sama (ADR 0004, 3b).
+# Nama "wine" sengaja diarahkan ke file ini, bukan wine bawaan Orange.
+WINE = Path(__file__).resolve().parent / "data" / "wine.tab"
+
 
 def load_table(name):
-    """Dataset bawaan Orange, atau "bank-full" dari BANK_FULL dengan `y` sebagai
-    kelas (target tidak ikut PCA). Skip bila file bank-full tidak ada."""
+    """Dataset bawaan Orange, "wine" dari WINE, atau "bank-full" dari BANK_FULL
+    dengan `y` sebagai kelas (target tidak ikut PCA). Skip bila file bank-full tidak
+    ada."""
+    if name == "wine":
+        return Table(str(WINE))
     if name != "bank-full":
         return Table(name)
     if not BANK_FULL.exists():

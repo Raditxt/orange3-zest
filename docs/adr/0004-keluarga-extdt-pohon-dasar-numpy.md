@@ -473,6 +473,17 @@ Review fixes (7 Dec 2026):
   than Python's recursion limit (1000). Node order is still pre-order; 200 trees
   (iris and wine, 50 seeds, both scores) were identical to the recursive version.
 
+Ensemble (`build_forest`, `forest_predict_proba`, 9 Dec 2026):
+
+- `build_forest(X, y, w, *, n_trees, K, n_min, score, seed)` builds n_trees trees on
+  all rows (no bootstrap). The per-tree seeds were not covered by the 3b criterion;
+  Raditya decided: `np.random.SeedSequence(seed).spawn(n_trees)`, and tree i uses
+  `np.random.default_rng(child_i)`. Each tree's random stream depends only on the
+  model seed and i, so trees could later be built in parallel without changing results.
+- `forest_predict_proba(trees, X, n_classes)` returns each class's share of tree
+  votes. A tree votes for the class with the largest share in its leaf; a tie goes to
+  the lowest class index (`argmax`), as fixed in the 3b criterion.
+
 ### Equivalence criterion for 3b (8 Dec 2026)
 
 Raditya fixed this criterion before any ensemble result existed. Any change to it needs
