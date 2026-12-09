@@ -13,7 +13,7 @@ BANK_FULL = Path(os.environ.get(
 
 # wine dari sklearn.datasets.load_wine (178 x 13, kelas 59/71/48), disimpan sekali ke
 # tests/data/wine.tab dengan float repr Python supaya X persis sama (ADR 0004, 3b).
-# Nama "wine" sengaja diarahkan ke file ini, bukan wine bawaan Orange.
+# Orange 3.40.0 tidak punya dataset bawaan "wine" (Table("wine") -> file not found).
 WINE = Path(__file__).resolve().parent / "data" / "wine.tab"
 
 
