@@ -1,5 +1,5 @@
-"""Zest Extra Trees, NumPy murni (ADR 0004). Tahap ini: fungsi skor split dan satu
-pohon (belum ensemble).
+"""Zest Extra Trees, NumPy murni (ADR 0004): fungsi skor split, satu pohon, dan
+ensemble M pohon dengan voting mayoritas.
 
 Dua mode skor (ADR 0004 opsi 1c):
 - `score_entropy`: information gain I, yang dimaksimalkan sklearn criterion="entropy".
@@ -194,6 +194,30 @@ def stop_extra_trees(n_min):
         return (len(y) < n_min or np.all(y == y[0])
                 or np.all(_constant_features(X)))
     return should_stop
+
+
+def build_forest(X, y, w, *, n_trees, K, n_min, score, seed):
+    """Ensemble n_trees pohon Extra Trees pada seluruh (X, y, w), tanpa bootstrap
+    (Geurts 2006). Pohon i memakai default_rng(SeedSequence(seed).spawn(n_trees)[i]),
+    jadi tiap pohon punya aliran acak sendiri yang hanya bergantung pada seed dan i."""
+    children = np.random.SeedSequence(seed).spawn(n_trees)
+    return [build_tree(X, y, w, score=score, propose_splits=propose_extra_trees(K),
+                       should_stop=stop_extra_trees(n_min),
+                       rng=np.random.default_rng(child))
+            for child in children]
+
+
+def forest_predict_proba(trees, X, n_classes):
+    """Pangsa pohon yang memilih tiap kelas, (n, n_classes). Tiap pohon memberi satu
+    suara: kelas berproporsi terbesar di daunnya, seri ke indeks kelas terkecil
+    (argmax). Ini voting mayoritas Geurts 2006 (§2.1); dengan daun murni hasilnya
+    sama dengan rata-rata probabilitas pohon ala sklearn (ADR 0004, 3b)."""
+    X = np.asarray(X, dtype=float)
+    votes = np.zeros((len(X), n_classes))
+    rows = np.arange(len(X))
+    for tree in trees:
+        votes[rows, np.argmax(predict_proba(tree, X), axis=1)] += 1
+    return votes / len(trees)
 
 
 def predict_proba(tree, X):
