@@ -484,6 +484,33 @@ Ensemble (`build_forest`, `forest_predict_proba`, 9 Dec 2026):
   votes. A tree votes for the class with the largest share in its leaf; a tie goes to
   the lowest class index (`argmax`), as fixed in the 3b criterion.
 
+Orange adapter (`orangecontrib/zest/extra_trees.py`, 11 Dec 2026):
+
+- `ZestExtraTreesLearner` is a plain classification `Learner` (option 5a) and
+  `ZestExtraTreesModel` a `Model` whose `predict` returns the vote shares from
+  `forest_predict_proba`; Orange's `Model.__call__` takes the argmax as the value.
+- Default preprocessors are the same as Orange's `SklLearner`: `HasClass`,
+  `Continuize`, `RemoveNaNColumns`, `SklImpute` (option 4b inside 4c). New data
+  reaches the model through the model domain, so it is continuized and imputed with
+  the training statistics.
+- Defaults follow the paper: 100 trees, K = √p rounded to the nearest integer
+  (§2.2.2.5, p counted after preprocessing; sklearn's `"sqrt"` takes the floor, so wine
+  gets K = 4 here and 3 in sklearn), n_min = 2, `paper` score. `random_state` is the
+  `build_forest` seed and defaults to 0, so a refit gives the same model.
+- Row weights from the table are passed to zestcore. Rows with weight 0 are dropped
+  before fitting; negative, NaN or infinite weights, or all weights 0, are rejected.
+- Rejected input raises a dedicated `ValueError` subclass: `NoUsableAttributesError`
+  and `SparseDataError` (reused from the PCA adapter), `DiscreteAttributesError`,
+  `MissingValuesError`, `MissingClassError`, `InvalidWeightsError`. These can only
+  happen when preprocessors from the widget replace the defaults. A continuous class is
+  refused through `incompatibility_reason`, which Orange's learner widgets check before
+  fitting.
+- `predict` on a raw array with NaN raises `MissingValuesError`. Without the check a
+  NaN fails every `x <= t` test and silently goes right.
+- The tests compare the adapter with calling `build_forest` directly, on rows that were
+  not used for training. On training rows every pure-leaf tree predicts the row's own
+  class, so a wrong seed, K or score would still pass.
+
 ### Equivalence criterion for 3b (8 Dec 2026)
 
 Raditya fixed this criterion before any ensemble result existed. Any change to it needs
