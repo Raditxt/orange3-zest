@@ -12,7 +12,7 @@ Zest PCA is the reference implementation. When this guide is unclear, read its c
 | Family | Example | Status |
 |---|---|---|
 | Projector / transform | Zest PCA | Established |
-| Classifier / learner | Zest Extra Trees | Designed ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)), not built yet |
+| Classifier / learner | Zest Extra Trees | Adapter built, widget not yet ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
 | Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
 | Image processing | CLAHE | Open |
 
@@ -69,16 +69,21 @@ Based on Zest PCA ([ADR 0003](adr/0003-output-widget-dan-transform.md)).
 - Classes that end up in an output domain are defined at module level and have a pickle
   round-trip test.
 
-### Classifier / learner (designed, not built)
+### Classifier / learner (adapter built, widget not yet)
 
-Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md); expect changes once
-the first learner is built.
+Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md) and
+`orangecontrib/zest/extra_trees.py`; expect changes once the widget is built.
 
 - Subclass Orange's `Learner` and `Model`. New data reaches the model through Predictions
   or Test and Score.
 - Preprocessors connected in the widget *replace* the learner's defaults instead of
   adding to them. Missing values or discrete columns can therefore reach the adapter, so
   the adapter validates its input (section 5).
+- Refuse a class type the model cannot handle in `incompatibility_reason`. Orange's
+  learner widgets check it before fitting.
+- When comparing with the core, predict on rows that were not used for training. A model
+  that fits its training data perfectly gives the same predictions there whatever the
+  seed or settings.
 - Avoid Orange's `Fitter` until regression is needed: on the regression path it drops
   the `preprocessors` argument unless the regression learner declares it.
 
