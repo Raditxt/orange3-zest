@@ -23,6 +23,10 @@ from zestcore.extra_trees import (build_forest, forest_predict_proba, score_entr
                                   score_paper)
 
 IRIS = Table("iris")
+# Prediksi dibandingkan pada baris yang tidak ikut dilatih: pada baris latih setiap
+# pohon dengan daun murni memilih kelas baris itu sendiri, jadi hasilnya sama untuk
+# seed, K, atau skor apa pun dan test tidak bisa membedakannya.
+TRAIN, TEST = IRIS[::2], IRIS[1::2]
 
 
 def _core_proba(X, Y, W, X_new, *, n_trees, K, n_min=2, score=score_paper, seed=0):
@@ -43,10 +47,10 @@ def _with(table, *, X=None, Y=None, W=None):
                                                ("entropy", score_entropy)])
 def test_fit_predict_pada_table_sama_dengan_zestcore(score_name, score):
     learner = ZestExtraTreesLearner(n_trees=10, K=2, score=score_name, random_state=3)
-    model = learner(IRIS)
+    model = learner(TRAIN)
     assert isinstance(model, ZestExtraTreesModel)
-    values, probs = model(IRIS, model.ValueProbs)
-    expected = _core_proba(IRIS.X, IRIS.Y, np.ones(len(IRIS)), IRIS.X,
+    values, probs = model(TEST, model.ValueProbs)
+    expected = _core_proba(TRAIN.X, TRAIN.Y, np.ones(len(TRAIN)), TEST.X,
                            n_trees=10, K=2, score=score, seed=3)
     np.testing.assert_array_equal(probs, expected)
     np.testing.assert_array_equal(values, np.argmax(expected, axis=1))
@@ -70,18 +74,17 @@ def test_default_mengikuti_paper():
 def test_K_default_akar_p_dibulatkan_ke_terdekat(name, K):
     # wine: √13 = 3.61 -> 4 (sklearn "sqrt" memakai floor, jadi 3).
     table = load_table(name)
-    model = ZestExtraTreesLearner(n_trees=5)(table)
-    expected = _core_proba(table.X, table.Y, np.ones(len(table)), table.X,
+    train, test = table[::2], table[1::2]
+    model = ZestExtraTreesLearner(n_trees=5)(train)
+    expected = _core_proba(train.X, train.Y, np.ones(len(train)), test.X,
                            n_trees=5, K=K)
-    np.testing.assert_array_equal(model(table, model.Probs), expected)
+    np.testing.assert_array_equal(model(test, model.Probs), expected)
 
 
 def test_random_state_sama_hasil_sama_beda_hasil_beda():
-    rows = IRIS[::3]
-
     def probs(seed):
-        model = ZestExtraTreesLearner(n_trees=5, random_state=seed)(rows)
-        return model(IRIS, model.Probs)
+        model = ZestExtraTreesLearner(n_trees=5, random_state=seed)(TRAIN)
+        return model(TEST, model.Probs)
 
     np.testing.assert_array_equal(probs(1), probs(1))
     assert not np.array_equal(probs(1), probs(2))
@@ -101,12 +104,12 @@ def test_heart_disease_diskret_dan_nan_lewat_preprocessor_default():
 
 
 def test_baris_tanpa_kelas_dibuang_preprocessor_default():
-    Y = IRIS.Y.copy()
+    Y = TRAIN.Y.copy()
     Y[:5] = np.nan
-    model = ZestExtraTreesLearner(n_trees=5)(_with(IRIS, Y=Y))
-    expected = _core_proba(IRIS.X[5:], IRIS.Y[5:], np.ones(145), IRIS.X,
+    model = ZestExtraTreesLearner(n_trees=5)(_with(TRAIN, Y=Y))
+    expected = _core_proba(TRAIN.X[5:], TRAIN.Y[5:], np.ones(len(TRAIN) - 5), TEST.X,
                            n_trees=5, K=2)
-    np.testing.assert_array_equal(model(IRIS, model.Probs), expected)
+    np.testing.assert_array_equal(model(TEST, model.Probs), expected)
 
 
 def test_kelas_yang_tidak_ada_di_data_latih_tetap_punya_kolom():
@@ -131,21 +134,21 @@ def test_pickle_model():
 # --- Bobot baris --------------------------------------------------------------------
 
 def test_bobot_table_diteruskan_ke_zestcore():
-    W = np.random.default_rng(0).uniform(0.5, 2.0, len(IRIS))
-    model = ZestExtraTreesLearner(n_trees=5)(_with(IRIS, W=W))
-    expected = _core_proba(IRIS.X, IRIS.Y, W, IRIS.X, n_trees=5, K=2)
-    np.testing.assert_array_equal(model(IRIS, model.Probs), expected)
+    W = np.random.default_rng(0).uniform(0.5, 2.0, len(TRAIN))
+    model = ZestExtraTreesLearner(n_trees=5)(_with(TRAIN, W=W))
+    expected = _core_proba(TRAIN.X, TRAIN.Y, W, TEST.X, n_trees=5, K=2)
+    np.testing.assert_array_equal(model(TEST, model.Probs), expected)
 
 
 def test_baris_berbobot_nol_dibuang_dulu():
     # zestcore menolak w = 0 (ADR 0004, review fixes); adaptor membuang barisnya.
-    W = np.ones(len(IRIS))
+    W = np.ones(len(TRAIN))
     W[::4] = 0
-    model = ZestExtraTreesLearner(n_trees=5)(_with(IRIS, W=W))
+    model = ZestExtraTreesLearner(n_trees=5)(_with(TRAIN, W=W))
     keep = W > 0
-    expected = _core_proba(IRIS.X[keep], IRIS.Y[keep], W[keep], IRIS.X,
+    expected = _core_proba(TRAIN.X[keep], TRAIN.Y[keep], W[keep], TEST.X,
                            n_trees=5, K=2)
-    np.testing.assert_array_equal(model(IRIS, model.Probs), expected)
+    np.testing.assert_array_equal(model(TEST, model.Probs), expected)
 
 
 @pytest.mark.parametrize("bad", [-1.0, np.nan, np.inf])
