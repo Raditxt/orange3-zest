@@ -545,8 +545,9 @@ a recorded revision of this ADR; it is never changed after looking at results.
   `Continuize()` then `Impute()`, both with Orange defaults, fitted on the training rows
   of each fold. The same transformed X goes to both models.
 - bank-full is left out of 3b: the 10 x 10 design is too slow with the current tree, and
-  its 88:12 class balance makes accuracy a weak measure. It is used in 3c, or in 3b once
-  the tree is faster.
+  its 88:12 class balance makes accuracy a weak measure. It was planned for 3c, but is
+  left out there too for the same speed reason (14 Dec 2026, see
+  `evidence/extra_trees/README.md`); it can be added to either once the tree is faster.
 
 **Design**
 
