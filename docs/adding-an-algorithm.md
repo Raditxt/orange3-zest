@@ -157,8 +157,9 @@ The widget never parses error text from NumPy, scikit-learn or Orange.
 - [ ] Adapter: results through the reference's code path; new data; pickle round trip;
   each dedicated exception; tables over 5000 rows if there is a transform.
 - [ ] Widget (`WidgetTest`, Qt offscreen): outputs against the Orange widget with the
-  same settings; each message; outputs cleared after an error; icon and category found
-  through the entry point.
+  same settings, or against the adapter called directly when Orange has no such widget
+  (Zest Extra Trees); each message; outputs cleared after an error; icon and category
+  found through the entry point.
 - [ ] Evidence: saved GUI outputs equal the scripted result.
 
 ## 9. Definition of done

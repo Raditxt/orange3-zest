@@ -12,9 +12,10 @@ from orangecontrib.zest.extra_trees import (DiscreteAttributesError, InvalidWeig
                                             NoUsableAttributesError, SparseDataError,
                                             ZestExtraTreesLearner)
 
-# (nilai score di learner, label di GUI); setting score_index = indeks di sini
-SCORES = (("paper", "Paper: 2I / (Hs + Hc)"),
-          ("entropy", "Entropy (information gain)"))
+# Nilai score di learner -> label di GUI. Setting menyimpan kuncinya, bukan posisi di
+# combo, supaya workflow tersimpan tidak berganti skor kalau urutan di sini berubah.
+SCORES = {"paper": "Paper: 2I / (Hs + Hc)",
+          "entropy": "Entropy (information gain)"}
 
 
 class OWZestExtraTrees(OWBaseLearner):
@@ -34,7 +35,7 @@ class OWZestExtraTrees(OWBaseLearner):
     use_K = Setting(False)  # False: K = √p dibulatkan, dihitung learner
     K = Setting(2)
     n_min = Setting(2)
-    score_index = Setting(0)
+    score = Setting("paper")
 
     class Error(OWBaseLearner.Error):
         discrete_attributes = Msg(
@@ -63,22 +64,31 @@ class OWZestExtraTrees(OWBaseLearner):
         gui.spin(box, self, "n_min", 2, 1000, label="Do not split subsets smaller than:",
                  controlWidth=80, alignment=Qt.AlignRight,
                  callback=self.settings_changed)
+        # Combo bekerja dengan indeks; score_index bukan Setting, hanya cermin score.
+        self.score_index = list(SCORES).index(self.score)
         gui.comboBox(box, self, "score_index", label="Split score:",
-                     items=[label for _, label in SCORES],
-                     orientation=Qt.Horizontal, callback=self.settings_changed)
+                     items=list(SCORES.values()),
+                     orientation=Qt.Horizontal, callback=self._score_changed)
+
+    def _score_changed(self):
+        self.score = list(SCORES)[self.score_index]
+        self.settings_changed()
+
+    def _learner_K(self):
+        """K untuk learner: None berarti learner menghitung √p dibulatkan."""
+        return self.K if self.use_K else None
 
     def create_learner(self):
-        return self.LEARNER(n_trees=self.n_trees,
-                            K=self.K if self.use_K else None,
-                            n_min=self.n_min,
-                            score=SCORES[self.score_index][0],
+        return self.LEARNER(n_trees=self.n_trees, K=self._learner_K(),
+                            n_min=self.n_min, score=self.score,
                             preprocessors=self.preprocessors)
 
     def get_learner_parameters(self):
+        K = self._learner_K()
         return (("Number of trees", self.n_trees),
-                ("Attributes per split (K)", self.K if self.use_K else "√p, rounded"),
+                ("Attributes per split (K)", "√p, rounded" if K is None else K),
                 ("Do not split subsets smaller than", self.n_min),
-                ("Split score", SCORES[self.score_index][1]))
+                ("Split score", SCORES[self.score]))
 
     def show_fitting_failed(self, exc):
         """Exception bertipe dari adaptor jadi Error sendiri. Exception lain tetap ke
@@ -94,7 +104,7 @@ class OWZestExtraTrees(OWBaseLearner):
             msg.clear()
         for cls, msg in errors.items():
             if isinstance(exc, cls):
-                super().show_fitting_failed(None)
+                self.Error.fitting_failed.clear()
                 msg()
                 return
         super().show_fitting_failed(exc)

@@ -74,8 +74,17 @@ class TestOWZestExtraTrees(WidgetTest):
         self.assertEqual((learner.n_trees, learner.K, learner.n_min, learner.score),
                          (7, 3, 5, "entropy"))
 
+        self.assertEqual(w.score, "entropy")
+
         w.controls.use_K.setChecked(False)
         self.assertIsNone(self.learner().K)
+
+    def test_setting_score_disimpan_sebagai_kunci(self):
+        """Workflow tersimpan memuat "entropy", bukan posisi combo."""
+        w = self.create_widget(OWZestExtraTrees, stored_settings={"score": "entropy"})
+        self.assertEqual(w.controls.score_index.currentIndex(), 1)
+        self.assertEqual(self.get_output(w.Outputs.learner, widget=w).score, "entropy")
+        self.assertEqual(w.settingsHandler.pack_data(w)["score"], "entropy")
 
     def test_preprocessor_input_diteruskan_ke_learner(self):
         self.send_signal(self.widget.Inputs.preprocessor, NO_PREPROCESSING)
@@ -85,7 +94,7 @@ class TestOWZestExtraTrees(WidgetTest):
     # --- Model --------------------------------------------------------------------
 
     def test_model_sama_dengan_adaptor_langsung(self):
-        settings = {"n_trees": 10, "use_K": True, "K": 3, "n_min": 4, "score_index": 1}
+        settings = {"n_trees": 10, "use_K": True, "K": 3, "n_min": 4, "score": "entropy"}
         w = self.create_widget(OWZestExtraTrees, stored_settings=settings)
         self.send_signal(w.Inputs.data, TRAIN, widget=w)
         model = self.get_output(w.Outputs.model, widget=w)
