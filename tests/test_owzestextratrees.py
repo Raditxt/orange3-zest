@@ -210,8 +210,8 @@ class TestOWZestExtraTrees(WidgetTest):
     def test_laporan_memuat_parameter(self):
         self.send_signal(self.widget.Inputs.data, IRIS)
         params = dict(self.widget.get_learner_parameters())
-        self.assertEqual(params["Jumlah pohon"], 100)
-        self.assertEqual(params["Atribut per split (K)"], "√p dibulatkan")
+        self.assertEqual(params["Number of trees"], 100)
+        self.assertEqual(params["Attributes per split (K)"], "√p, rounded")
         self.widget.send_report()
 
 

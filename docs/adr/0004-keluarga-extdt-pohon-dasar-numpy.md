@@ -511,6 +511,24 @@ Orange adapter (`orangecontrib/zest/extra_trees.py`, 11 Dec 2026):
   not used for training. On training rows every pure-leaf tree predicts the row's own
   class, so a wrong seed, K or score would still pass.
 
+Widget (`orangecontrib/zest/widgets/owzestextratrees.py`, 14 Dec 2026):
+
+- `OWZestExtraTrees` subclasses Orange's `OWBaseLearner`, like the Random Forest
+  widget. It gets the Data and Preprocessor inputs, the Learner and Model outputs, the
+  name field and auto-apply from the base class. The learner needs
+  `__returns__ = ZestExtraTreesModel` for the base class to type the Model output.
+- Settings: number of trees, K (unchecked means √p rounded, computed by the learner),
+  n_min and the split score (`paper` or `entropy`). Defaults equal the learner's. The
+  seed is not shown; it stays at the learner default 0, so the same data and settings
+  always give the same model.
+- `supports_sparse = False`, so a sparse X is refused by the base class before fitting.
+  A table that only becomes sparse in Continuize still reaches the adapter and gets
+  `SparseDataError`.
+- Each dedicated exception from the adapter has its own error message, mapped in
+  `show_fitting_failed`. Any other exception keeps the base class's "Fitting failed"
+  message. `OWBaseLearner.update_model` catches every exception, and the widget does not
+  override it, so it behaves like Orange's own learner widgets.
+
 ### Equivalence criterion for 3b (8 Dec 2026)
 
 Raditya fixed this criterion before any ensemble result existed. Any change to it needs

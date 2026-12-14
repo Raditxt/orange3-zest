@@ -67,6 +67,7 @@ class ZestExtraTreesLearner(Learner):
     score="entropy" memberi information gain seperti criterion="entropy" sklearn.
     random_state adalah seed build_forest; default 0 supaya hasil bisa diulang."""
     name = "Zest Extra Trees"
+    __returns__ = ZestExtraTreesModel  # tipe output Model di OWBaseLearner
     supports_weights = True
     preprocessors = [HasClass(), Continuize(), RemoveNaNColumns(), SklImpute()]
 

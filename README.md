@@ -31,7 +31,9 @@ D:\Orange\python.exe -m pip install -e .
 ```
 
 Close and reopen Orange. The widget panel shows a **Zest** category containing **Zest
-PCA** (screenshot: [`evidence/pca/zest_category.png`](evidence/pca/zest_category.png)).
+PCA** (screenshot: [`evidence/pca/zest_category.png`](evidence/pca/zest_category.png))
+and **Zest Extra Trees**, a classifier that is still a pilot
+([ADR 0004](docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md)).
 
 ## Zest PCA widget
 
@@ -102,7 +104,7 @@ Two layers, with a strictly enforced boundary:
 | Folder | Contents |
 |---|---|
 | `zestcore/` | Algorithm core, **pure NumPy**. `import Orange` and `import sklearn` are not allowed, so the algorithm can be inspected and tested without Orange. |
-| `orangecontrib/zest/` | Orange layer that only wraps `zestcore`: the `pca.py` adapter (Orange projector) and `widgets/` (Zest PCA). |
+| `orangecontrib/zest/` | Orange layer that only wraps `zestcore`: the `pca.py` adapter (Orange projector), the `extra_trees.py` adapter (Orange learner) and `widgets/` (Zest PCA, Zest Extra Trees). |
 | `tests/` | pytest. Orange and scikit-learn are used here as references. |
 | `notebooks/` | Evidence notebooks: `01_pca_gui_evidence` (GUI vs script), `02_pca_perbandingan` (zestcore, scikit-learn, GUI vs Orange). |
 | `evidence/pca/` | Output of the PCA and Zest PCA widgets recorded from the Orange GUI (`.pkl`, `.npy`, CSV, `.ows`, screenshots). See its [README](evidence/pca/README.md). |
