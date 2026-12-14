@@ -100,11 +100,24 @@ create.
 
 ## Results
 
-Not recorded yet.
+10-fold stratified cross-validation, scores from the `.pkl` (same as the Test and Score
+tables). For every dataset and learner the GUI probabilities equal the script rerun,
+maximum difference 0.
+
+| CA / AUC | Zest Extra Trees | Tree | Random Forest | Random Forest 100 |
+|---|---|---|---|---|
+| iris | 0.947 / 0.995 | 0.933 / 0.963 | 0.947 / 0.988 | 0.953 / 0.994 |
+| wine | 0.989 / 1.000 | 0.944 / 0.954 | 0.966 / 0.998 | 0.989 / 1.000 |
+| heart | 0.809 / 0.882 | 0.746 / 0.708 | 0.795 / 0.893 | 0.815 / 0.907 |
+
+Zest Extra Trees scores well above Tree on all three datasets. Against Random Forest
+with Orange's default 10 trees it has equal or higher CA and higher AUC except on heart,
+where its AUC is 0.011 lower. Against Random Forest with 100 trees it is level on wine,
+close on iris, and lower on heart (CA 0.006, AUC 0.025). These are single runs on small
+datasets with no repetitions or significance test, so they show that Zest Extra Trees
+is usable next to Orange's tree models, not that one is better.
 
 ## Files
-
-To be added when the workflows are recorded:
 
 | File | Contents |
 |---|---|
@@ -113,5 +126,15 @@ To be added when the workflows are recorded:
 | `<data>_et_3c_workflow.png` | workflow canvas |
 | `<data>_et_3c_testscore.png` | Test and Score window |
 
-Already here: `compare_gui.py`, which prints the scores and compares the `.pkl` with the
-script rerun.
+| `compare_gui.py` | prints the scores and compares the `.pkl` with the script rerun |
+
+Two edits were made to the `.ows` files after recording, both outside the widgets'
+model settings:
+
+- The File widget's list of recent files was cut to the dataset used, stored relative
+  to the Orange datasets folder (iris, heart) or to the workflow folder (wine,
+  `../../tests/data/wine.tab`). The recorded list held absolute paths of the recording
+  machine and of other datasets.
+- In `iris_et_3c.ows` the Python Script node had kept Orange's template script, because
+  the workflow was saved before the editor text was stored. It was replaced with the
+  script above (`DATA = "iris"`), which is the one that wrote `iris_et_3c_results.pkl`.

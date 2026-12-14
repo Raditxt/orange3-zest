@@ -14,7 +14,7 @@ unclear, read their code: `zestcore/pca.py`, `orangecontrib/zest/pca.py`,
 | Family | Example | Status |
 |---|---|---|
 | Projector / transform | Zest PCA | Established |
-| Classifier / learner | Zest Extra Trees | Widget built, GUI evidence in progress ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
+| Classifier / learner | Zest Extra Trees | Established ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
 | Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
 | Image processing | CLAHE | Open |
 
@@ -71,7 +71,7 @@ Based on Zest PCA ([ADR 0003](adr/0003-output-widget-dan-transform.md)).
 - Classes that end up in an output domain are defined at module level and have a pickle
   round-trip test.
 
-### Classifier / learner (widget built, GUI evidence in progress)
+### Classifier / learner (established)
 
 Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
 `orangecontrib/zest/extra_trees.py` and `orangecontrib/zest/widgets/owzestextratrees.py`.
