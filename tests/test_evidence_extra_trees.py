@@ -50,7 +50,8 @@ def test_skor_results_gabungan_sama_dengan_per_learner():
 
 class TestLearnerSamaDenganWidget(WidgetTest):
     """gui_learners() harus sama dengan learner yang dibuat widget dengan setting
-    di README (default, kecuali Replicable training ON di Random Forest)."""
+    di README (default, kecuali Replicable training ON di Random Forest dan 100 pohon
+    di Random Forest 100)."""
 
     def test_zest_extra_trees(self):
         got = self.create_widget(OWZestExtraTrees).create_learner()
@@ -70,6 +71,14 @@ class TestLearnerSamaDenganWidget(WidgetTest):
         got = widget.create_learner()
         ref = ev.gui_learners()["Random Forest"]
         assert type(got) is type(ref)
+        assert _params(got) == _params(ref)
+
+    def test_random_forest_100(self):
+        widget = self.create_widget(OWRandomForest)
+        widget.use_random_state = True
+        widget.n_estimators = 100
+        got = widget.create_learner()
+        ref = ev.gui_learners()["Random Forest 100"]
         assert _params(got) == _params(ref)
 
 

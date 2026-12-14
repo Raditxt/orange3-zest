@@ -12,7 +12,8 @@ Windows 11, the same environment as [`evidence/pca/`](../pca/README.md).
 
 One workflow per dataset, same shape (`<data>_et_3c_workflow.png`):
 
-File → Zest Extra Trees, Tree, Random Forest → Test and Score → Python Script
+File → Zest Extra Trees, Tree, Random Forest, Random Forest 100 → Test and Score →
+Python Script
 
 | Dataset | File | Rows × attributes | Class |
 |---|---|---|---|
@@ -32,10 +33,13 @@ faster.
 | Tree | all | defaults: binary trees, min. 2 instances in leaves, do not split subsets smaller than 5, max. depth 100, stop when majority reaches 95% |
 | Random Forest | Replicable training | **ON** (changed from the default) |
 | Random Forest | other | defaults: 10 trees, do not split subsets smaller than 5 |
+| Random Forest 100 | node title | renamed from "Random Forest (1)" |
+| Random Forest 100 | Number of trees | **100** |
+| Random Forest 100 | other | as Random Forest, Replicable training ON |
 | Test and Score | Cross validation | **10 folds** (changed from the default 5), Stratified ON |
 
 No learner has a preprocessor attached, so each uses its own defaults. Zest Extra Trees
-and Random Forest both run `HasClass`, `Continuize`, `RemoveNaNColumns`, `SklImpute`
+and both Random Forests run `HasClass`, `Continuize`, `RemoveNaNColumns`, `SklImpute`
 (the `SklLearner` default list). Tree has no preprocessors and handles discrete
 attributes and missing values itself.
 
@@ -46,19 +50,11 @@ Results do not change between runs:
 - The Zest Extra Trees widget has no seed control; the learner's default
   `random_state=0` is always used.
 - Tree is deterministic.
-- Replicable training gives Random Forest `random_state=0`.
+- Replicable training gives both Random Forests `random_state=0`.
 
-Random Forest keeps Orange's default of 10 trees and Zest Extra Trees uses 100, the
-default in Geurts et al. (2006). Both are what a user gets without changing anything,
-so this compares default widgets, not equally sized ensembles. The tree count matters:
-with the same folds, Random Forest with 100 trees (run from a script, not part of the
-GUI evidence) scores higher than with 10 on all three datasets.
-
-| Random Forest, CA / AUC | 10 trees | 100 trees |
-|---|---|---|
-| iris | 0.947 / 0.988 | 0.953 / 0.994 |
-| wine | 0.966 / 0.998 | 0.989 / 1.000 |
-| heart | 0.795 / 0.893 | 0.815 / 0.907 |
+Random Forest keeps Orange's default of 10 trees, which is what a user gets without
+changing anything. Zest Extra Trees uses 100, the default in Geurts et al. (2006).
+Random Forest 100 is added so the comparison also covers an ensemble of the same size.
 
 ## Saving the results
 

@@ -29,7 +29,8 @@ def gui_learners():
 
     Zest Extra Trees: default widget (100 pohon, K = √p dibulatkan, n_min 2, skor
     paper, seed 0). Tree: default widget OWTree. Random Forest: default widget
-    OWRandomForest, plus "Replicable training" ON (random_state=0). Tree dan Random
+    OWRandomForest, plus "Replicable training" ON (random_state=0). Random Forest 100:
+    sama, dengan 100 pohon (node diganti nama di canvas). Tree dan Random
     Forest dari Orange.modelling (fitter), kelas yang sama dengan yang dibuat widget."""
     return {
         "Zest Extra Trees": ZestExtraTreesLearner(),
@@ -37,6 +38,8 @@ def gui_learners():
                             binarize=True, sufficient_majority=0.95),
         "Random Forest": RandomForestLearner(n_estimators=10, min_samples_split=5,
                                              random_state=0),
+        "Random Forest 100": RandomForestLearner(n_estimators=100, min_samples_split=5,
+                                                 random_state=0),
     }
 
 
