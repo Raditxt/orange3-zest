@@ -12,7 +12,7 @@ Zest PCA is the reference implementation. When this guide is unclear, read its c
 | Family | Example | Status |
 |---|---|---|
 | Projector / transform | Zest PCA | Established |
-| Classifier / learner | Zest Extra Trees | Adapter built, widget not yet ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
+| Classifier / learner | Zest Extra Trees | Widget built, GUI evidence not yet ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
 | Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
 | Image processing | CLAHE | Open |
 
@@ -69,10 +69,10 @@ Based on Zest PCA ([ADR 0003](adr/0003-output-widget-dan-transform.md)).
 - Classes that end up in an output domain are defined at module level and have a pickle
   round-trip test.
 
-### Classifier / learner (adapter built, widget not yet)
+### Classifier / learner (widget built, GUI evidence not yet)
 
-Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md) and
-`orangecontrib/zest/extra_trees.py`; expect changes once the widget is built.
+Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
+`orangecontrib/zest/extra_trees.py` and `orangecontrib/zest/widgets/owzestextratrees.py`.
 
 - Subclass Orange's `Learner` and `Model`. New data reaches the model through Predictions
   or Test and Score.
@@ -86,6 +86,13 @@ Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md) and
   seed or settings.
 - Avoid Orange's `Fitter` until regression is needed: on the regression path it drops
   the `preprocessors` argument unless the regression learner declares it.
+- The widget subclasses Orange's `OWBaseLearner`, which brings the Data and Preprocessor
+  inputs and the Learner and Model outputs. The learner sets `__returns__` to its model
+  class. Settings go to the learner in `create_learner`, with the learner's defaults.
+- `OWBaseLearner.update_model` catches every exception and calls `show_fitting_failed`.
+  Override that method to map each dedicated exception to its own message, and leave
+  any other exception to the base class's "Fitting failed" message. This is the one
+  place where section 5's "do not catch `Exception`" is left to Orange.
 
 ### Metaheuristic / optimization (open)
 
@@ -150,8 +157,9 @@ The widget never parses error text from NumPy, scikit-learn or Orange.
 - [ ] Adapter: results through the reference's code path; new data; pickle round trip;
   each dedicated exception; tables over 5000 rows if there is a transform.
 - [ ] Widget (`WidgetTest`, Qt offscreen): outputs against the Orange widget with the
-  same settings; each message; outputs cleared after an error; icon and category found
-  through the entry point.
+  same settings, or against the adapter called directly when Orange has no such widget
+  (Zest Extra Trees); each message; outputs cleared after an error; icon and category
+  found through the entry point.
 - [ ] Evidence: saved GUI outputs equal the scripted result.
 
 ## 9. Definition of done
