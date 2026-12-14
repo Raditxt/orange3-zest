@@ -4,15 +4,17 @@ This guide describes how a new model is added to Orange3-Zest: where the code go
 errors reach the user, how the widget is registered, and what counts as proof that the
 model is correct. Design decisions behind these rules are in [`docs/adr/`](adr/).
 
-Zest PCA is the reference implementation. When this guide is unclear, read its code:
-`zestcore/pca.py`, `orangecontrib/zest/pca.py`, `orangecontrib/zest/widgets/owzestpca.py`.
+Zest PCA and Zest Extra Trees are the reference implementations. When this guide is
+unclear, read their code: `zestcore/pca.py`, `orangecontrib/zest/pca.py`,
+`orangecontrib/zest/widgets/owzestpca.py` for a projector, and the matching
+`extra_trees` files for a learner.
 
 ## 1. Scope
 
 | Family | Example | Status |
 |---|---|---|
 | Projector / transform | Zest PCA | Established |
-| Classifier / learner | Zest Extra Trees | Widget built, GUI evidence not yet ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
+| Classifier / learner | Zest Extra Trees | Established ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
 | Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
 | Image processing | CLAHE | Open |
 
@@ -69,7 +71,7 @@ Based on Zest PCA ([ADR 0003](adr/0003-output-widget-dan-transform.md)).
 - Classes that end up in an output domain are defined at module level and have a pickle
   round-trip test.
 
-### Classifier / learner (widget built, GUI evidence not yet)
+### Classifier / learner (established)
 
 Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
 `orangecontrib/zest/extra_trees.py` and `orangecontrib/zest/widgets/owzestextratrees.py`.
@@ -93,6 +95,13 @@ Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
   Override that method to map each dedicated exception to its own message, and leave
   any other exception to the base class's "Fitting failed" message. This is the one
   place where section 5's "do not catch `Exception`" is left to Orange.
+- GUI evidence comes from Test and Score. Its Evaluation Results output goes to the
+  Object input of a Python Script that pickles it, and a script in `tests/` reruns the
+  same cross-validation (`evidence/extra_trees/`). The merged `Results` Test and Score
+  sends has `score_by_folds=True`; set it to `False` before scoring, or AUC will not
+  match the widget's table.
+- Make every learner in the comparison reproducible: a fixed seed in the Zest learner,
+  Replicable training in Random Forest. Test and Score's folds are always seeded (42).
 
 ### Metaheuristic / optimization (open)
 
