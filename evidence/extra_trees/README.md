@@ -18,28 +18,47 @@ File → Zest Extra Trees, Tree, Random Forest → Test and Score → Python Scr
 |---|---|---|---|
 | iris | `iris.tab` (built-in) | 150 × 4 | 3 classes |
 | wine | `tests/data/wine.tab` (copy of scikit-learn's `load_wine`) | 178 × 13 | 3 classes |
-| heart | `heart_disease.tab` (built-in) | 303 × 13 | `diameter narrowing`, 2 classes |
+| heart | `heart_disease.tab` (built-in) | 303 × 13 | `diameter narrowing`, 2 classes (164:139) |
+
+bank-full is left out. Zest Extra Trees grows about one tree per 9 s on data that size,
+so 10 folds × 100 trees would take hours in the GUI. It can be added once the tree is
+faster.
 
 ## Settings
 
-| Widget | Settings |
-|---|---|
-| Zest Extra Trees | defaults: 100 trees, K = √p rounded, do not split subsets smaller than 2, split score from the paper, seed 0 |
-| Tree | defaults |
-| Random Forest | defaults (10 trees, do not split subsets smaller than 5), **Replicable training ON** |
-| Test and Score | Cross validation, 10 folds, Stratified ON |
+| Widget | Setting | Value |
+|---|---|---|
+| Zest Extra Trees | all | defaults: 100 trees, K = √p rounded, do not split subsets smaller than 2, split score from the paper |
+| Tree | all | defaults: binary trees, min. 2 instances in leaves, do not split subsets smaller than 5, max. depth 100, stop when majority reaches 95% |
+| Random Forest | Replicable training | **ON** (changed from the default) |
+| Random Forest | other | defaults: 10 trees, do not split subsets smaller than 5 |
+| Test and Score | Cross validation | **10 folds** (changed from the default 5), Stratified ON |
 
-No learner has a preprocessor attached, so each uses its own defaults: Zest Extra Trees
-and Random Forest get Continuize + Impute, Tree handles discrete attributes and missing
-values itself.
+No learner has a preprocessor attached, so each uses its own defaults. Zest Extra Trees
+and Random Forest both run `HasClass`, `Continuize`, `RemoveNaNColumns`, `SklImpute`
+(the `SklLearner` default list). Tree has no preprocessors and handles discrete
+attributes and missing values itself.
 
-Results do not change between runs. Test and Score always splits with
-`random_state=42` (fixed in the widget code, not a GUI setting), Zest Extra Trees has a
-fixed seed, Tree is deterministic, and Replicable training gives Random Forest
-`random_state=0`.
+Results do not change between runs:
 
-Random Forest keeps Orange's default of 10 trees. Zest Extra Trees uses 100, the
-default in Geurts et al. (2006). Both are what a user gets without changing anything.
+- Test and Score splits with `random_state=42`, fixed in the widget code, not a GUI
+  setting.
+- The Zest Extra Trees widget has no seed control; the learner's default
+  `random_state=0` is always used.
+- Tree is deterministic.
+- Replicable training gives Random Forest `random_state=0`.
+
+Random Forest keeps Orange's default of 10 trees and Zest Extra Trees uses 100, the
+default in Geurts et al. (2006). Both are what a user gets without changing anything,
+so this compares default widgets, not equally sized ensembles. The tree count matters:
+with the same folds, Random Forest with 100 trees (run from a script, not part of the
+GUI evidence) scores higher than with 10 on all three datasets.
+
+| Random Forest, CA / AUC | 10 trees | 100 trees |
+|---|---|---|
+| iris | 0.947 / 0.988 | 0.953 / 0.994 |
+| wine | 0.966 / 0.998 | 0.989 / 1.000 |
+| heart | 0.795 / 0.893 | 0.815 / 0.907 |
 
 ## Saving the results
 
@@ -67,8 +86,8 @@ script has no machine-specific path.
 The pickled object is the `Results` Test and Score builds by merging one `Results` per
 learner. That merged object has `score_by_folds=True`, while the table in the widget
 scores each learner's own `Results` with `score_by_folds=False` (AUC over all test rows
-at once, not averaged per fold). `tests/et_3c.py` sets it back to `False` before
-scoring, so the numbers match the table.
+at once, not averaged per fold). `tests/extra_trees_evidence.py` sets it back to
+`False` before scoring, so the numbers match the table.
 
 ## Checking
 
@@ -77,12 +96,19 @@ python evidence/extra_trees/compare_gui.py
 ```
 
 For each dataset it prints CA and AUC per learner, computed from the `.pkl`, and reruns
-the same cross-validation from a script (`tests/et_3c.py`) to check that the GUI
-probabilities match (`np.allclose`, rtol=1e-5, atol=1e-8) and the predictions are equal.
-`tests/test_evidence_extra_trees.py` does the same in the test suite, and also checks
-that the script's learners have the same parameters as the ones the widgets create.
+the same cross-validation from a script (`tests/extra_trees_evidence.py`) to check that
+the GUI probabilities match (`np.allclose`, rtol=1e-5, atol=1e-8) and the predictions
+are equal. `tests/test_evidence_extra_trees.py` does the same in the test suite, and
+also checks that the script's learners have the same parameters as the ones the widgets
+create.
+
+## Results
+
+Not recorded yet.
 
 ## Files
+
+To be added when the workflows are recorded:
 
 | File | Contents |
 |---|---|
@@ -90,4 +116,6 @@ that the script's learners have the same parameters as the ones the widgets crea
 | `<data>_et_3c_results.pkl` | Test and Score Evaluation Results (Orange `Results`) |
 | `<data>_et_3c_workflow.png` | workflow canvas |
 | `<data>_et_3c_testscore.png` | Test and Score window |
-| `compare_gui.py` | prints scores and compares the `.pkl` with the script rerun |
+
+Already here: `compare_gui.py`, which prints the scores and compares the `.pkl` with the
+script rerun.

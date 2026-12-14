@@ -4,7 +4,7 @@ An Orange Data Mining add-on that lets non-expert users run research models (esp
 
 ## Current stage
 
-Stage 1 is a proof of concept: a pure-NumPy PCA whose results match Orange's built-in PCA 1:1, demonstrated in notebooks. The Zest PCA widget (task T2a, Prof. Irfan's direction of 23 Nov 2026) wraps `zestcore.pca` and serves as the add-on template for the next model (ExtDT); preprocessing goes through Orange preprocessors (docs/adr/0002-batas-preprocessing.md). The Extra Trees pilot (docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md) has its core, Orange learner adapter, Zest Extra Trees widget and GUI evidence against Tree and Random Forest (3c, `evidence/extra_trees/`). Stage 2 is the first model from Prof. Irfan's reference list (Firefly, Komodo Mlipir, Al-Biruni Earth Radius, PSO, extended decision tree), delivered as a widget.
+Stage 1 is a proof of concept: a pure-NumPy PCA whose results match Orange's built-in PCA 1:1, demonstrated in notebooks. The Zest PCA widget (task T2a, Prof. Irfan's direction of 23 Nov 2026) wraps `zestcore.pca` and serves as the add-on template for the next model (ExtDT); preprocessing goes through Orange preprocessors (docs/adr/0002-batas-preprocessing.md). The Extra Trees pilot (docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md) has its core, Orange learner adapter and Zest Extra Trees widget; GUI evidence (3c) is next. Stage 2 is the first model from Prof. Irfan's reference list (Firefly, Komodo Mlipir, Al-Biruni Earth Radius, PSO, extended decision tree), delivered as a widget.
 
 ## Two-layer structure (hard rule)
 

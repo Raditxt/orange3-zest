@@ -3,7 +3,7 @@
 Untuk tiap dataset yang .pkl-nya ada di evidence/extra_trees/:
   - cetak CA dan AUC per learner, dihitung ulang dari .pkl (harus sama dengan tabel
     Test and Score di screenshot);
-  - ulang cross-validation yang sama dari skrip (tests/et_3c.py) dan bandingkan
+  - ulang cross-validation yang sama dari skrip (tests/ev.py) dan bandingkan
     probabilitas per baris uji (np.allclose rtol=1e-5 atol=1e-8) dan prediksinya.
 
 Jalankan dari root repo dengan Python bawaan Orange:
@@ -15,23 +15,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
-import et_3c  # noqa: E402
+import extra_trees_evidence as ev  # noqa: E402
 from datasets import load_table  # noqa: E402
 
 
 def main():
     ok = True
-    for data, dataset in et_3c.DATASETS.items():
+    for data, dataset in ev.DATASETS.items():
         try:
-            gui = et_3c.load_gui_results(data)
+            gui = ev.load_gui_results(data)
         except FileNotFoundError as err:
             print(f"[{data}] FILE HILANG: {Path(err.filename).name}")
             ok = False
             continue
         print(f"[{data}] {len(gui.actual)} baris, 10-fold stratified")
-        for name, (ca, auc) in et_3c.scores(gui).items():
+        for name, (ca, auc) in ev.scores(gui).items():
             print(f"    {name:<17} CA {ca:.3f}  AUC {auc:.3f}")
-        rows = et_3c.compare(gui, et_3c.rerun(load_table(dataset)))
+        rows = ev.compare(gui, ev.rerun(load_table(dataset)))
         for r in rows:
             same = r["allclose"] and r["prediksi_sama"]
             print(f"    skrip vs GUI {r['learner']:<17} "
