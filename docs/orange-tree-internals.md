@@ -3,9 +3,9 @@
 **Status: DRAFT for Raditya's review (26 Nov 2026), task T2b-1.** There is no zestcore
 code for trees yet; this document only dissects the reference.
 
-Environment: `D:\Orange\python.exe` (Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2,
+Environment: Orange's bundled Python (Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2,
 NumPy 2.1.3). Every `file:line` refers to the code installed in
-`D:\Orange\Lib\site-packages\Orange\`, not GitHub master. Proof script:
+Orange's `Lib\site-packages\Orange\`, not GitHub master. Proof script:
 `docs/proofs/tree_internals_check.py` (one `check_klaimN()` function per claim, using
 `assert`, exit 0 = all claims proven). Data: iris (150 rows, 4 numeric, 3 classes) and
 heart_disease (303 rows, 13 mixed attributes, NaN in `major vessels colored` (4) and

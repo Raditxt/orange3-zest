@@ -24,10 +24,10 @@ widget, which also serves as the template for the next model widgets.
 ## Installing the add-on
 
 The add-on is not on PyPI yet. Install it from the repo folder into **Orange's bundled
-Python** (replace `D:\Orange` with your Orange installation folder):
+Python** (`python.exe` in your Orange installation folder):
 
 ```powershell
-D:\Orange\python.exe -m pip install -e .
+python -m pip install -e .
 ```
 
 Close and reopen Orange. The widget panel shows a **Zest** category containing **Zest
@@ -154,13 +154,12 @@ All numbers are produced with Orange's bundled Python so they match the GUI:
 | NumPy | 2.1.3 |
 | scikit-learn | 1.5.2 |
 
-From the repo root (Windows, PowerShell; replace `D:\Orange` with your Orange
-installation folder):
+From the repo root, with Orange's bundled Python as `python`:
 
 ```powershell
-D:\Orange\python.exe -m pip install -e . --no-deps
-D:\Orange\python.exe -m pip install pytest
-D:\Orange\python.exe -m pytest tests -q
+python -m pip install -e . --no-deps
+python -m pip install pytest
+python -m pytest tests -q
 ```
 
 Or in a regular Python 3.12 environment, with the same versions as CI:

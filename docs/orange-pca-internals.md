@@ -3,9 +3,9 @@
 **Status: FINAL (20 Nov 2026).** Design decisions that depend on this specification:
 `docs/adr/0001-jalur-dekomposisi-pca.md`, `docs/adr/0002-batas-preprocessing.md`.
 
-Environment: `D:\Orange\python.exe` (Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2,
+Environment: Orange's bundled Python (Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2,
 NumPy 2.1.3). Every `file:line` refers to the code installed in
-`D:\Orange\Lib\site-packages\`, not GitHub master. Proof script:
+Orange's `Lib\site-packages\`, not GitHub master. Proof script:
 `docs/proofs/pca_internals_check.py` (one `check_klaimN()` function per claim).
 Tolerance for all comparisons: `np.allclose` default (rtol=1e-5, atol=1e-8) + the
 maximum difference reported.
@@ -163,8 +163,8 @@ Done (local pytest with bank-full: 78 passed, 0 skipped after item 2; item 3 in 
 - OWPCA probe, range of the components spin: `None`, n = 1, n = 0, no attributes, and
   constant data leave the range and the setting unchanged. Only a fit with a finite
   ratio sets it.
-- ruff is not installed in `D:\Orange` and was not run on these commits. Installing it
-  belongs to widget polish 2.
+- ruff is not installed in Orange's bundled Python and was not run on these commits.
+  Installing it belongs to widget polish 2.
 
 **Item 3, constant data: decided and implemented 30 Nov 2026.** Findings before the fix (100x3,
 Orange 3.40.0):
@@ -577,9 +577,9 @@ deserves an ADR.
   memory layout evidence cell, the bank-full conclusion, the chapter IV narrative. The
   notebook is built with the `tests/` helpers (`compare`, `compare_variance`,
   `compare_ratio`, `preprocessed_X`, `load_table`), with no new test logic.
-- Tests: `D:\Orange\python.exe -m pytest tests -q -p no:warnings` → 47 passed, 0
-  skipped. bank-full is read from `../magang-datamining/datasets/bank-full.csv` or the
-  `ZEST_BANK_FULL` environment variable; if it is missing, the bank tests are skipped.
+- Tests: `python -m pytest tests -q -p no:warnings` → 47 passed, 0
+  skipped. bank-full is `bank-full.csv` from the UCI Bank Marketing dataset, which is
+  not stored in the repo (see README); if it is missing, the bank tests are skipped.
 - **GitHub Actions for the PCA tests** (`3ae50a7`). `.github/workflows/tests.yml`:
   ubuntu-latest, Python 3.12, package versions the same as Orange's bundled Python, Qt
   `offscreen`. First run on main green: 40 passed, 7 skipped (all bank-full tests, the
