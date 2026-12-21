@@ -57,7 +57,7 @@ space in the [specification](docs/orange-pca-internals.md#test-rules)) **for X p
 by Orange preprocessors**. The claim is tested in `tests/test_owzestpca.py` (widget vs
 widget) and demonstrated in the GUI on the heart_disease case. Maximum score difference
 8.88e-16, components 25 × 25 and scores 303 × 25, see
-[`evidence/pca/`](evidence/pca/README.md#gui-evidence-for-t2a-zest-pca-vs-orange-pca-heart_disease-27-nov-2026).
+[`evidence/pca/`](evidence/pca/README.md#gui-evidence-zest-pca-vs-orange-pca-heart_disease-27-nov-2026).
 
 **Data shape limit ([ADR 0001](docs/adr/0001-jalur-dekomposisi-pca.md)):** zestcore only
 reproduces the `covariance_eigh` path, which Orange uses when p ≤ 1000 and n ≥ 10p (n

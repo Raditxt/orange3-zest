@@ -117,7 +117,7 @@ know what happens before X reaches zestcore.
 | No | Claim | Source (file:line) | REPL evidence | Result |
 |----|-------|---------------------|------------|-------|
 | 1 | `PCA.preprocessors = [Continuize(), SklImpute()]`; the widget appends `Normalize(center=False)` at the end (widget default `normalize=True`) | `Orange/projection/base.py:268-269`; `Orange/projection/pca.py:27`; `Orange/widgets/unsupervised/owpca.py:50, 277-283` | `check_klaim1()`: `OWPCA._create_projector` called with a mock object | **True.** Default: `[Continuize, SklImpute]`; widget: `[Continuize, SklImpute, Normalize]`, `center=False`, `norm_type=NormalizeBySD` |
-| 2 | Continuize default = Indicators, zero_based; each discrete value becomes a 0/1 column, a binary variable becomes 2 columns | `Orange/preprocess/preprocess.py:47-48`; `Orange/preprocess/continuize.py:21-25, 45-60`; `Orange/preprocess/transformation.py:119-128, 152` | `check_klaim2()`: mini table 4×4 (age, binary sex, 3-valued color, constant with 1 value, 1 NaN) | **True.** 4 columns become 6: `umur, jk=L, jk=P, warna=merah, warna=hijau, warna=biru`. Also: a discrete variable with fewer than 2 values is dropped; a missing discrete value gives NaN in all of its indicator columns |
+| 2 | Continuize default = Indicators, zero_based; each discrete value becomes a 0/1 column, a binary variable becomes 2 columns | `Orange/preprocess/preprocess.py:47-48`; `Orange/preprocess/continuize.py:21-25, 45-60`; `Orange/preprocess/transformation.py:119-128, 152` | `check_klaim2()`: mini table 4×4 (age, binary sex, 3-valued color, constant with 1 value, 1 NaN) | **True.** 4 columns become 6: `age, sex=M, sex=F, color=red, color=green, color=blue`. Also: a discrete variable with fewer than 2 values is dropped; a missing discrete value gives NaN in all of its indicator columns |
 | 3 | SD in Normalize uses ddof=0; PCA covariance uses ddof=1 | `Orange/preprocess/normalize.py:25, 48, 53-58`; `Orange/statistics/util.py:352, 485` (`bn.nanvar`, ddof default 0); `sklearn/decomposition/_pca.py:591, 611-617` | `check_klaim3()` on iris (150×4) | **True.** Normalize vs X/std(ddof=0): True, max 1.78e-15; vs ddof=1: **False**, max 0.0340. `explained_variance_` vs eig cov ddof=1: True, max 6.01e-15; vs ddof=0: **False**, max 0.0282 |
 | 4 | `svd_solver='auto'` chooses `covariance_eigh` if p ≤ 1000 and n ≥ 10p | `sklearn/decomposition/_pca.py:531-543` (selection), `611-643` (path body; negative eigenvalues clipped to 0 at `637`); `Orange/projection/pca.py:33` | `check_klaim4()`: widget projector (Normalize ON), read `model.proj._fit_svd_solver` | **True.** iris 150×4 (10p=40): `covariance_eigh`. heart_disease 303×25 (10p=250): `covariance_eigh`, 7 components < 1e-10 (`3.9e-15, 1.4e-15, 8.0e-16, 5.7e-16, 0, 0, 0`; the last three clipped to 0, explained in Claim 7). bank-full 45211×51 (10p=510): `covariance_eigh` (`notebooks/02_pca_perbandingan.ipynb`, summary table) |
 | 5 | Sign: `svd_flip(u_based_decision=False)`, the \|largest\| element of each `components_` row is positive | `sklearn/utils/extmath.py:848-905` (`svd_flip`; the `else` branch = based on rows of `v`, `argmax` takes the first index on a tie); `sklearn/decomposition/_pca.py:647` (called for the `full` and `covariance_eigh` paths), `760, 773` (arpack/randomized paths). Orange does not flip signs itself (grep `sign\|flip` in `pca.py`, `base.py`, `owpca.py`: nothing) | `check_klaim5()`: widget path on iris & heart_disease; `covariance_eigh` vs `full`; tied row detection; shuffle row order 20× | **True, with a caveat.** All rows positive (iris 4/4, heart_disease 25/25). heart_disease components 1-18: smallest eigenvalue gap 0.0127 (not tied); `eigh` vs `full`: True, max 2.98e-13. Rows 19-25: False, max 0.858. **But** heart_disease PC2 and PC3 are *tied* (gap 6.7e-16, 8.9e-16): the two indicator columns of a binary variable (`gender`, `fasting blood sugar > 120`) have loadings of equal magnitude with opposite signs. Shuffling row order 20×: the sign of PC2 flips 10×, PC3 2× |
@@ -129,9 +129,9 @@ know what happens before X reaches zestcore.
 This section is for the next session after `/clear`: reading this + CLAUDE.md is
 enough.
 
-### T2a-polish, part 1: done 30 Nov 2026
+### Widget polish, part 1: done 30 Nov 2026
 
-Task brief: Notion, T2a-polish (2.25 h). Items 1-4 are done. CI `3144040` green: 86
+Task brief: Notion, widget polish (2.25 h). Items 1-4 are done. CI `3144040` green: 86
 passed, 9 skipped (bank-full); locally 95 passed, 0 skipped. Rules used: GUI text stays Indonesian, spec
 tolerances stay as they are, one commit per item, `/code-review` since `2233eb2` before
 pushing, explain and wait for Raditya after each step.
@@ -155,7 +155,7 @@ Done (local pytest with bank-full: 78 passed, 0 skipped after item 2; item 3 in 
   check after `_limit_components`, check off, check only with Normalize ON, warning not
   shown, never cleared, or not cleared by `None`, model kept, text changed. All 8 were
   caught. Review since `7391f6c`: no code findings. Added to the test smells for
-  T2a-polish-2: the send/wait/compare-state loop repeats in two tests.
+  widget polish 2: the send/wait/compare-state loop repeats in two tests.
 - **Deviation from the brief:** `fit` calls are counted with
   `patch.object(ZestPCA, "fit", autospec=True, wraps=ZestPCA.fit)`. Without
   `autospec=True` the mock does not pass `self` (`AttributeError: 'numpy.ndarray' object
@@ -164,7 +164,7 @@ Done (local pytest with bank-full: 78 passed, 0 skipped after item 2; item 3 in 
   constant data leave the range and the setting unchanged. Only a fit with a finite
   ratio sets it.
 - ruff is not installed in `D:\Orange` and was not run on these commits. Installing it
-  belongs to T2a-polish-2.
+  belongs to widget polish 2.
 
 **Item 3, constant data: decided and implemented 30 Nov 2026.** Findings before the fix (100x3,
 Orange 3.40.0):
@@ -188,8 +188,8 @@ Decision, option A: copy OWPCA's check in the widget, `zestcore` unchanged (the 
 ratio stays the same as sklearn's). If `cumsum(ratio)[-1]` is not finite: outputs `None`,
 spin and setting untouched, and `Warning.trivial_components` with the approved text:
 
-> Semua komponen PCA trivial (menjelaskan 0 varians). Data input konstan atau hampir
-> konstan.
+> All components of the PCA are trivial (explain 0 variance). Input data is constant (or
+> near constant).
 
 The `RuntimeWarning` stays, as in Orange. Rejected: ratio 0 in `zestcore` (differs from
 sklearn) and a tolerance threshold (differs from OWPCA). Tests (`/tdd`), against OWPCA:
@@ -207,7 +207,7 @@ the revised decision 2 below).
 | all discrete with < 2 values, all NaN, ±1e308 (100x3) | `no_usable_attributes` | `NoUsableAttributesError` from the adapter, checked after each preprocessor |
 | eigenvalues do not converge | `not_converged` | `LinAlgError` (mocked in the test, LAPACK-dependent) |
 | ±1e200, Normalize ON | `value_too_large` | `OverflowError` (uncaught before; OWPCA fails with it too) |
-| any other `ValueError` | `fit_failed` | original text after "PCA gagal dihitung. Detail:" |
+| any other `ValueError` | `fit_failed` | original text after "PCA could not be computed. Details:" |
 
 Any other exception is not caught. The override of `preprocess` keeps the per-step
 progress of `Projector.preprocess` (test). OWPCA itself raises an unhandled `ValueError`
@@ -230,7 +230,7 @@ Accepted behaviours of the sparse check (Raditya, 1 Dec 2026; no extra code):
    on the data (`OverflowError` or `SparseDataError`). Normalize OFF gives
    `SparseDataError` in all three.
 
-Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polish-2 list):
+Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the widget polish 2 list):
 
 - Very large values, Normalize OFF: one 1e200 column next to a normal one sends non-finite
   Transformed Data without a message (OWPCA too). Columns scaled 1e154 and 1e-200, or
@@ -241,7 +241,7 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
 - `ZestPCA(preprocessors=())` on 0 attributes still raises a plain `ValueError`. The
   widget cannot reach this.
 
-### T2a-polish-2: open list
+### Widget polish 2: open list
 
 - Install ruff officially and run `ruff check .` in CI. It was not run on the part 1
   commits.
@@ -249,9 +249,9 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
   send/wait/compare-state loop (`assert_sequence_like_owpca` and the constant data test),
   the active-text + outputs-`None` block of `assert_only_error` repeated in the
   `not_converged` and `fit_failed` tests, the overlap of
-  `test_error_mengosongkan_output_lama` with the n < 2 test, and the Msg text and loop of
-  `test_data_sparse_tampil_sebagai_error` repeated in
-  `test_dense_berflag_sparse_tampil_sebagai_error`.
+  `test_error_clears_previous_outputs` with the n < 2 test, and the Msg text and loop of
+  `test_sparse_data_shown_as_error` repeated in
+  `test_dense_flagged_sparse_shown_as_error`.
 - Review notes on readability (judgement calls; the widget is the template):
   `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
   `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
@@ -261,16 +261,16 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the T2a-polis
      exception, which the widget maps to the `sparse_data` Msg. This revises "check
      before the fit" for sparse only. The principle (typed, no text matching) stays, only
      the location moves. It closes both sparse gaps (csr without flags, dense flagged
-     sparse). Scheduling note: the golden rule is dated 1 Dec and T2a-polish-2 4 Dec in
+     sparse). Scheduling note: the golden rule is dated 1 Dec and widget polish 2 4 Dec in
      Notion (PM's schedule).
   2. **Extreme values, Normalize OFF:** known limitation, OWPCA behaves the same. No code.
   3. **`ShapeWarning`:** clear it when the fit fails.
 
-Backlog, outside T2a-polish-2: sparse support.
+Backlog, outside widget polish 2: sparse support.
 
-### T2a: Zest PCA widget (update 27 Nov 2026)
+### Zest PCA widget (update 27 Nov 2026)
 
-Scope and definition of done are in the T2a task brief (Notion). The design is in
+Scope and definition of done are in the task brief (Notion). The design is in
 `docs/adr/0003-output-widget-dan-transform.md` (option 1c).
 
 Done:
@@ -278,7 +278,7 @@ Done:
 - CLAUDE.md "Current stage" includes the Zest PCA widget in scope (`13b2eb2`).
 - ADR 0003 option 1c accepted (`f444838`).
 
-**T2a done (27 Nov 2026).** Code (steps 1-4b), review since `cc0feb3` (p = 0 test and
+**Zest PCA widget done (27 Nov 2026).** Code (steps 1-4b), review since `cc0feb3` (p = 0 test and
 the `commit()` guard, ruff rules), heart_disease GUI evidence by Raditya, and README
 (installation, claim, ADR 0001 limit, limitations). Commits `076645f`..`5c86b9d`, CI
 `5c86b9d` green: 62 passed, 9 skipped (bank-full); locally 71 passed. Lint `ruff check .`
@@ -296,7 +296,7 @@ clean.
   | 1 | iris → Transformed Data + Components vs OWPCA: names, class/metas, `variance`, Components metas | (2 PCs, Normalize ON): components 0.0, scores 0.0, ratio 0.0; (4 PCs, OFF): 0.0 / 2.78e-17 / 0.0 |
   | 2 | `None` input clears both outputs | – |
   | 3 | `heart_disease[:100]` (100x25, n < 10p) → `Warning.shape_outside_spec` containing the `ShapeWarning` text; outputs still sent; cleared when iris comes in | – |
-  | 4 | `iris[:1]` → `Error.fit_failed` ("minimal 2 baris"), outputs cleared; cleared when iris comes in | – |
+  | 4 | `iris[:1]` → `Error.fit_failed` ("at least 2 rows"), outputs cleared; cleared when iris comes in | – |
   | 5 | train on even iris rows (4 PCs, ON), odd rows transformed to the Transformed Data domain | new-data scores 5.55e-17 |
   | 6 | `orange.widgets` entry point → `WidgetDiscovery` → `icon_loader`: Zest category, widget and category `.svg` icons, icon ≠ Orange's `PCA.svg` | – |
 
@@ -315,7 +315,7 @@ clean.
     misleading at first, because `build/` and `SOURCES.txt` left over from an earlier
     build still carried the SVGs.
   - The `commit()` guard for when there is no fit result yet (spin changed without data)
-    got a test after the 27 Nov 2026 review (`test_spin_diubah_sebelum_ada_data`). The
+    got a test after the 27 Nov 2026 review (`test_spin_changed_before_data`). The
     test calls `commit()` directly, because an exception in a Qt callback makes the
     pytest process abort (0xC0000409) rather than fail the test. Sensitivity test:
     without the guard, the test fails with `AttributeError`.
@@ -323,11 +323,11 @@ clean.
     p = 0 (class only, or a discrete variable with 1 value), n = 0, columns that are all
     NaN, and sparse data all end in `ValueError`, so they are caught without a crash.
     NumPy's `LinAlgError` is also a subclass of `ValueError`. Test for p = 0:
-    `test_tanpa_atribut_tampil_sebagai_error`. The message is still raw sklearn/NumPy
+    `test_no_attributes_shown_as_error`. The message is still raw sklearn/NumPy
     text (for example "attempt to get argmax of an empty sequence" for a NaN column).
     Constant data does not error, but the variance ratio becomes `nan` (0/0 in
     `zestcore/pca.py`). Neither was handled on 27 Nov;
-    both were handled later (T2a-polish items 3 and 4).
+    both were handled later (widget polish items 3 and 4).
   - Lint: `[tool.ruff.lint]` in `pyproject.toml` (`E4, E7, E9, F`, E402 excluded for
     notebooks), so `ruff check .` is enough.
   - `self.widget` is set in `setUp`, so the built-in `WidgetTest` checks (minimum size,
@@ -335,7 +335,7 @@ clean.
   - `zestcore/pca.py:41` (`if n < 2: raise ...` on one line, ruff E701) was split in
     cycle 3.
 
-#### GUI evidence for T2a: heart_disease case (done by Raditya, 27 Nov 2026)
+#### GUI evidence: heart_disease case (done by Raditya, 27 Nov 2026)
 
 Case question: **can the 25 columns of heart_disease (13 attributes, becoming 25 columns
 after Continuize) be summarized into 2 PCs that still separate sick/healthy (`diameter
@@ -374,7 +374,7 @@ Zest vs Orange:
   `heart_zestpca_norm-on_25pc_components.npy` (Python Script) are compared with
   `heart_pca_norm-on_25pc_*` (Orange PCA GUI evidence of 20 Nov 2026, same settings) by
   `evidence/pca/compare_zest_gui.py` (`compare()`, rtol=1e-5 atol=1e-8):
-  `[norm-on_25pc] IDENTIK`, components (25, 25), scores (303, 25), max difference
+  `[norm-on_25pc] IDENTICAL`, components (25, 25), scores (303, 25), max difference
   8.88e-16. This result is the same on Raditya's machine and when re-run on 27 Nov 2026.
   Not CSV, because CSV is rounded with `%g`.
 - **GUI display (Raditya's observation):** the Components table, Test and Score, and the
@@ -513,13 +513,13 @@ Raditya's decisions (25 Nov 2026):
 2. **`Error.fit_failed = Msg("{}")`** catches `ValueError` (for example zestcore
    rejecting n < 2) and clears the outputs. It does not mirror OWPCA's
    `no_features`/`no_instances`.
-   **Revised 30 Nov 2026 (T2a-polish item 4):** one `Error` Msg per case, never by
+   **Revised 30 Nov 2026 (widget polish item 4):** one `Error` Msg per case, never by
    matching sklearn/NumPy text. Explicit checks before the fit: `no_attributes`,
    `too_few_rows` (n < 2), `sparse_data`. The adapter raises `NoUsableAttributesError`
    (0 columns after a preprocessor), shown as `no_usable_attributes`. Caught from the
    computation: `LinAlgError` (`not_converged`), `OverflowError` (`value_too_large`), any
    other `ValueError` (`fit_failed`, with the original text). No `except Exception`.
-   **Revised 1 Dec 2026 (T2a-polish-2a):** `sparse_data` is no longer a check before the
+   **Revised 1 Dec 2026 (widget polish 2a):** `sparse_data` is no longer a check before the
    fit. The adapter raises `SparseDataError` when X is still sparse after preprocessing.
 3. **No "All" value** in the components spin. `ncomponents` > k gives k components
    through ordinary slicing.
@@ -619,16 +619,16 @@ Decisions approved by Raditya (do not change without discussion):
   by 1.78e-15 from sklearn's `proj.transform(X)` on the same X (iris, heart_disease:
   0.0). This is the source of the scikit-learn vs Orange score difference in the table.
   Not investigated yet; far below the tolerance.
-- bank-full, Seam A (T2a): `zestcore.transform` differs by 3.55e-15 from `model(test).X`
+- bank-full, Seam A (Zest PCA widget): `zestcore.transform` differs by 3.55e-15 from `model(test).X`
   (iris, heart_disease: 0.0). Probably the same source as the item above. Not
   investigated yet; far below the tolerance.
 
 ### Next tasks
 
-1. ~~**T2a: Zest PCA widget**~~ done 27 Nov 2026, ~~T2a-polish part 1~~ done 30 Nov 2026
-   (sections above). Remaining: T2a-polish-2 (open list above) and the scree plot.
+1. ~~**Zest PCA widget**~~ done 27 Nov 2026, ~~widget polish part 1~~ done 30 Nov 2026
+   (sections above). Remaining: widget polish 2 (open list above) and the scree plot.
 2. **ExtDT widget** (extended decision tree), the first Stage 2 model, Prof. Irfan's
-   direction of 23 Nov 2026. Uses the T2a template (three-layer pattern, ADR 0003).
+   direction of 23 Nov 2026. Uses the Zest PCA widget template (three-layer pattern, ADR 0003).
 
 ### Further steps (outside Stage 1)
 

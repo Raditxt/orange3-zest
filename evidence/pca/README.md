@@ -1,7 +1,7 @@
 # GUI evidence: Orange 3.40.0 PCA and Zest PCA
 
-Evidence for the Zest PCA widget (T2a) is in the section
-[GUI evidence for T2a](#gui-evidence-for-t2a-zest-pca-vs-orange-pca-heart_disease-27-nov-2026).
+Evidence for the Zest PCA widget is in the section
+[GUI evidence: Zest PCA vs Orange PCA](#gui-evidence-zest-pca-vs-orange-pca-heart_disease-27-nov-2026).
 The rest of this file covers Stage 1 evidence: PCA widget output recorded from the Orange
 GUI, used to show that Orange PCA run from a script (projector widget) matches what the
 GUI produces. The comparisons are in `notebooks/01_pca_gui_evidence.ipynb` (iris,
@@ -64,11 +64,11 @@ File names: `<data>_pca_norm-on_<k>pc_<output>.<ext>`.
 k = 25) and `bank` (bank-full 45211 × 51 after Continuize, k = 51). For bank there is
 only `*_scores.pkl`; the score CSV (45211 rows) was not created.
 
-## GUI evidence for T2a: Zest PCA vs Orange PCA (heart_disease, 27 Nov 2026)
+## GUI evidence: Zest PCA vs Orange PCA (heart_disease, 27 Nov 2026)
 
 The heart_disease case workflow (2 PCs → Logistic Regression), built once with Orange
 PCA and once with Zest PCA. Settings, results, and the answer are in
-`docs/orange-pca-internals.md`, section "GUI evidence for T2a".
+`docs/orange-pca-internals.md`, in the heart_disease case section.
 
 | File | Contents |
 |---|---|
@@ -83,12 +83,12 @@ PCA and once with Zest PCA. Settings, results, and the answer are in
 | `heart_zestpca_warning.png` | Zest PCA (1) window on 100 rows (100 × 25, n < 10p): ADR 0001 warning text in the bottom status bar, output 100 \| 2; warning icon on the canvas node |
 | `zest_category.png` | Zest category in Orange's widget panel |
 
-The full-precision evidence is the `.pkl` and `.npy`. No CSV was created for T2a. Run
-from the repo root:
+The full-precision evidence is the `.pkl` and `.npy`. No CSV was created for the Zest PCA evidence. Run
+from the repo root. In this README, `python` must be Orange's bundled Python.
 
 ```powershell
-D:\Orange\python.exe evidence\pca\compare_zest_gui.py
-# [norm-on_25pc] IDENTIK: komponen (25, 25), skor (303, 25), selisih maks 8.88e-16
+python evidence\pca\compare_zest_gui.py
+# [norm-on_25pc] IDENTICAL: components (25, 25), scores (303, 25), max difference 8.88e-16
 ```
 
 In `heart_pca_zest_testscore.png` and `heart_pca_zest_scatter.png` the top-right corner
@@ -143,18 +143,18 @@ machine.
 
 ## Running tests and notebooks
 
-From the repo root, in PowerShell, with Orange's bundled Python:
+From the repo root, in PowerShell:
 
 ```powershell
 # once: test and notebook packages
-D:\Orange\python.exe -m pip install pytest nbclient nbformat
+python -m pip install pytest nbclient nbformat
 
 # tests
-D:\Orange\python.exe -m pytest tests -q
+python -m pytest tests -q
 
 # re-execute a notebook (output saved in the same file)
 $env:PYTHONUTF8 = "1"
-D:\Orange\Scripts\jupyter-execute.exe --inplace notebooks\01_pca_gui_evidence.ipynb
+jupyter-execute --inplace notebooks\01_pca_gui_evidence.ipynb
 ```
 
 CI (`.github/workflows/tests.yml`, GitHub Actions, ubuntu-latest) runs the same tests
@@ -162,7 +162,7 @@ with the package versions above and Qt `offscreen`. bank-full is not available o
 runner, so the bank tests are skipped in CI; they only run on a local machine that has
 the data.
 
-Replace `D:\Orange` with your Orange installation folder. `PYTHONUTF8=1` is required on
+`jupyter-execute` is the one in the `Scripts` folder of the Orange installation. `PYTHONUTF8=1` is required on
 Windows: without it `jupyter-execute` reads the notebook as cp1252 and corrupts non-ASCII
 characters (`≤` becomes `â‰¤`). `python -m jupyter execute` does not run on this
 installation (exits with code 1 and no message); use `jupyter-execute.exe`.
