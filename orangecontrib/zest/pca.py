@@ -1,6 +1,7 @@
-"""Adaptor Orange untuk zestcore.pca: pasangan Projector/DomainProjection seperti
-PCA/PCAModel Orange (Orange/projection/pca.py). Desain: docs/adr/0003 (opsi 1c,
-Implementation notes). Semua kelas di level modul supaya domain hasil bisa di-pickle."""
+"""Orange adapter for zestcore.pca: a Projector/DomainProjection pair like Orange's
+PCA/PCAModel (Orange/projection/pca.py). Design: docs/adr/0003 (option 1c,
+Implementation notes). All classes are at module level so the output domain can be
+pickled."""
 from Orange.data.util import get_unique_names
 from Orange.preprocess import Continuize, SklImpute
 from Orange.projection import DomainProjection, Projector
@@ -9,23 +10,24 @@ from scipy.sparse import issparse
 
 from zestcore.pca import ShapeWarning, pca, transform
 
-# ShapeWarning diekspor ulang: widget tidak mengimpor zestcore langsung (ADR 0003)
+# ShapeWarning is re-exported: the widget does not import zestcore directly (ADR 0003)
 __all__ = ["NoUsableAttributesError", "ShapeWarning", "SparseDataError", "ZestPCA",
            "ZestPCAFit", "ZestPCAModel"]
 
 
 class NoUsableAttributesError(ValueError):
-    """Tidak ada kolom tersisa sesudah preprocessing. Kelas tersendiri supaya widget
-    tidak perlu mencocokkan teks error sklearn/NumPy (pola ShapeWarning)."""
+    """No columns are left after preprocessing. A separate class so the widget does
+    not have to match sklearn/NumPy error text (the ShapeWarning pattern)."""
 
 
 class SparseDataError(ValueError):
-    """X masih sparse sesudah preprocessing; zestcore butuh X dense."""
+    """X is still sparse after preprocessing; zestcore needs dense X."""
 
 
 class ZestPCAFit:
-    """Hasil satu fit, dibuat baru di setiap ZestPCA.fit() dan tidak diubah sesudahnya.
-    Berperan seperti objek sklearn PCA di dalam PCAModel (model.proj)."""
+    """The result of one fit, created anew on every ZestPCA.fit() and not changed
+    afterwards. It plays the role of the sklearn PCA object inside PCAModel
+    (model.proj)."""
 
     def __init__(self, result):
         self.mean_ = result.mean
@@ -41,15 +43,15 @@ class ZestPCAModel(DomainProjection):
     var_prefix = "PC"
 
     def _get_var_names(self, n):
-        # PC1, PC2, ... seperti PCAModel (Orange/projection/pca.py:76-78)
+        # PC1, PC2, ... as in PCAModel (Orange/projection/pca.py:76-78)
         names = [f"{self.var_prefix}{i}" for i in range(1, n + 1)]
         return get_unique_names(self.orig_domain, names)
 
 
 class ZestPCA(Projector):
-    """PCA zestcore lewat preprocessor Orange (ADR 0002). Preprocessor default sama
-    dengan PCA Orange; widget menambahkan Normalize(center=False) bila dicentang
-    (owpca.py:281-282). Widget mengirim n_components=100 (owpca.py:27)."""
+    """zestcore PCA through Orange preprocessors (ADR 0002). The default preprocessors
+    are the same as Orange's PCA; the widget adds Normalize(center=False) when checked
+    (owpca.py:281-282). The widget passes n_components=100 (owpca.py:27)."""
     name = "Zest PCA"
     preprocessors = [Continuize(), SklImpute()]
 
@@ -58,21 +60,21 @@ class ZestPCA(Projector):
         self.n_components = n_components
 
     def preprocess(self, data, progress_callback=None):
-        """Seperti Projector.preprocess, tetapi 0 kolom dicek sesudah tiap langkah:
-        Continuize membuang diskrit < 2 nilai, SklImpute membuang kolom NaN dan
-        menolak 0 kolom dengan ValueError sklearn."""
+        """Like Projector.preprocess, with a check for 0 columns after each step:
+        Continuize drops discrete attributes with < 2 values, SklImpute drops NaN
+        columns and rejects 0 columns with an sklearn ValueError."""
         if progress_callback is None:
             progress_callback = dummy_callback
         for i, pp in enumerate(self.preprocessors):
             progress_callback(i / len(self.preprocessors))
             data = pp(data)
             if not data.domain.attributes:
-                raise NoUsableAttributesError("0 kolom sesudah preprocessing")
+                raise NoUsableAttributesError("0 columns after preprocessing")
         progress_callback(1)
         return data
 
     def fit(self, X, Y=None):
         if issparse(X):
-            raise SparseDataError("X masih sparse sesudah preprocessing")
+            raise SparseDataError("X is still sparse after preprocessing")
         fitted = ZestPCAFit(pca(X, n_components=self.n_components))
         return ZestPCAModel(fitted, self.domain, len(fitted.components_))

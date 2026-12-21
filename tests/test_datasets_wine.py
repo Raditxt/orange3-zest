@@ -1,11 +1,11 @@
-"""tests/data/wine.tab adalah salinan persis sklearn load_wine (ADR 0004, 3b)."""
+"""tests/data/wine.tab is an exact copy of sklearn load_wine (ADR 0004, claim 3b)."""
 import numpy as np
 from sklearn.datasets import load_wine
 
 from datasets import load_table
 
 
-def test_wine_tab_sama_persis_dengan_load_wine():
+def test_wine_tab_equals_load_wine_exactly():
     ref = load_wine()
     table = load_table("wine")
     np.testing.assert_array_equal(table.X, ref.data)

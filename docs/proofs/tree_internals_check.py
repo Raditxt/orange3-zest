@@ -1,13 +1,13 @@
-"""Bukti 7 klaim tentang cara Orange 3.40.0 membangun Tree (pembanding ExtDT).
+"""Proof of 7 claims about how Orange 3.40.0 builds Tree (the reference for ExtDT).
 
-Jalankan dengan Python bawaan Orange:
-    D:\\Orange\\python.exe docs\\proofs\\tree_internals_check.py
+Run with Orange's bundled Python:
+    python docs/proofs/tree_internals_check.py
 
-Setiap klaim punya satu fungsi check_klaimN() yang mencetak angka dan memakai
-assert, jadi exit code 0 berarti ketujuh klaim terbukti. Spesifikasinya ada di
-docs/orange-tree-internals.md. Data: iris (klasifikasi, numerik murni) dan
-heart_disease (klasifikasi campuran diskret/numerik dengan NaN; juga dipakai
-untuk regresi dengan target "max HR").
+Each claim has one check_klaimN() function that prints numbers and uses assert,
+so exit code 0 means all seven claims hold. The specification is in
+docs/orange-tree-internals.md. Data: iris (classification, purely numeric) and
+heart_disease (classification with mixed discrete/numeric attributes and NaN; also
+used for regression with the target "max HR").
 """
 
 import numpy as np
@@ -25,13 +25,13 @@ HD = Table("heart_disease")
 
 
 def _widget_kwargs(**ubah):
-    """learner_kwargs() widget Tree tanpa membuka GUI.
+    """The Tree widget's learner_kwargs() without opening the GUI.
 
-    learner_kwargs() hanya membaca atribut Setting dan self.preprocessors,
-    jadi cukup objek tiruan berisi nilai default Setting (bisa diubah).
+    learner_kwargs() only reads the Setting attributes and self.preprocessors,
+    so a mock object holding the Setting defaults is enough (they can be changed).
     """
     class Palsu:
-        preprocessors = None          # tidak ada sinyal Preprocessor masuk
+        preprocessors = None          # no Preprocessor signal connected
     for nama in ("binary_trees", "limit_min_leaf", "min_leaf",
                  "limit_min_internal", "min_internal", "limit_depth",
                  "max_depth", "limit_majority", "sufficient_majority"):
@@ -42,14 +42,14 @@ def _widget_kwargs(**ubah):
 
 
 def _hd_regresi():
-    """heart_disease dengan target numerik "max HR" (atribut lain tetap)."""
+    """heart_disease with the numeric target "max HR" (other attributes unchanged)."""
     t = HD.domain["max HR"]
     dom = Domain([a for a in HD.domain.attributes if a is not t], t)
     return HD.transform(dom)
 
 
 def _nodes(node):
-    """Semua node (bukan None) secara pre-order."""
+    """All nodes (not None) in pre-order."""
     if node is None:
         return
     yield node
@@ -57,7 +57,7 @@ def _nodes(node):
         yield from _nodes(c)
 
 
-# ---------- skor brute-force NumPy (pembanding independen) ----------
+# ---------- brute-force NumPy scores (independent reference) ----------
 
 def _entropy(y, n_cls):
     p = np.bincount(y.astype(int), minlength=n_cls) / len(y)
@@ -66,7 +66,7 @@ def _entropy(y, n_cls):
 
 
 def _gain_cls(y, groups, n_cls):
-    """Information gain (bit) dari pembagian y ke label groups."""
+    """Information gain (bits) of splitting y by the labels in groups."""
     h = _entropy(y, n_cls)
     for g in np.unique(groups):
         m = groups == g
@@ -75,7 +75,7 @@ def _gain_cls(y, groups, n_cls):
 
 
 def _gain_reg(y, groups):
-    """Penurunan MSE: var(y) - rata-rata berbobot var anak (ddof=0)."""
+    """MSE reduction: var(y) - weighted mean of the children's var (ddof=0)."""
     v = np.var(y)
     for g in np.unique(groups):
         m = groups == g
@@ -84,9 +84,9 @@ def _gain_reg(y, groups):
 
 
 def _brute_root(data, binarize, min_leaf, regresi=False):
-    """Skor terbaik tiap atribut di akar, dihitung ulang dengan NumPy.
+    """The best score of each attribute at the root, recomputed with NumPy.
 
-    Return list (skor, deskripsi split) per atribut, urut domain.
+    Returns a list of (score, split description) per attribute, in domain order.
     """
     y_all = data.Y
     n_cls = 0 if regresi else len(data.domain.class_var.values)
@@ -99,7 +99,7 @@ def _brute_root(data, binarize, min_leaf, regresi=False):
         xk, yk, frac = x[known], y_all[known], known.mean()
         best = (0.0, None)
         if attr.is_continuous:
-            for t in np.unique(xk)[:-1]:          # kandidat = nilai data
+            for t in np.unique(xk)[:-1]:          # candidates = data values
                 left = xk <= t
                 if left.sum() < min_leaf or (~left).sum() < min_leaf:
                     continue
@@ -108,16 +108,16 @@ def _brute_root(data, binarize, min_leaf, regresi=False):
                     best = (s, t)
         elif binarize and len(attr.values) > 2:
             nv = len(attr.values)
-            for mask in range(1, 2 ** (nv - 1)):  # semua 2-grup nontrivial
+            for mask in range(1, 2 ** (nv - 1)):  # all nontrivial 2-groupings
                 side = (mask >> xk.astype(int)) & 1
                 if side.sum() < min_leaf or (1 - side).sum() < min_leaf:
                     continue
                 s = gain(yk, side) * frac
                 if s > best[0] + 1e-12:
                     best = (s, mask)
-        else:                                     # multiway, satu cabang/nilai
+        else:                                     # multiway, one branch per value
             counts = np.bincount(xk.astype(int), minlength=len(attr.values))
-            ok = counts >= min_leaf                # cabang kecil dibuang
+            ok = counts >= min_leaf                # small branches are dropped
             if ok.sum() >= 2:
                 m = ok[xk.astype(int)]
                 s = gain(yk[m], xk[m]) * m.sum() / len(x)
@@ -126,11 +126,11 @@ def _brute_root(data, binarize, min_leaf, regresi=False):
     return hasil
 
 
-# ------------------------------- klaim -------------------------------
+# ------------------------------- claims -------------------------------
 
 def check_klaim1():
-    print("=== Klaim 1: widget Tree memakai TreeLearner Orange, bukan sklearn ===")
-    print("Orange versi:", Orange.version.version)
+    print("=== Claim 1: the Tree widget uses Orange's TreeLearner, not sklearn ===")
+    print("Orange version:", Orange.version.version)
     assert Orange.version.version.startswith("3.40.0")
 
     fitter_cls = OWTreeLearner.LEARNER
@@ -148,32 +148,32 @@ def check_klaim1():
 
     f = fitter_cls(**kw)
     cls_l, reg_l = f.get_learner("classification"), f.get_learner("regression")
-    print("klasifikasi params    :", cls_l.params)
-    print("regresi params        :", reg_l.params)
+    print("classification params:", cls_l.params)
+    print("regression params    :", reg_l.params)
     assert type(cls_l) is ClsTreeLearner and type(reg_l) is RegTreeLearner
     assert "sufficient_majority" not in reg_l.params
-    print("preprocessor bawaan   : klasifikasi", cls_l.preprocessors,
-          "| regresi", reg_l.preprocessors)
+    print("default preprocessors: classification", cls_l.preprocessors,
+          "| regression", reg_l.preprocessors)
     assert tuple(cls_l.preprocessors) == () and tuple(reg_l.preprocessors) == ()
 
     m_iris = f(IRIS)
     m_reg = f(_hd_regresi())
-    print("model iris / regresi  :", type(m_iris).__name__, "/", type(m_reg).__name__)
+    print("model iris / regression:", type(m_iris).__name__, "/", type(m_reg).__name__)
     assert type(m_iris) is TreeModel and type(m_reg) is TreeModel
 
-    # Preprocessor dari sinyal widget hanya sampai ke learner klasifikasi:
-    # Fitter menyaring kwargs berdasarkan co_varnames __init__ learner, dan
-    # __init__ regresi tidak punya nama "preprocessors".
-    f2 = fitter_cls(**{**kw, "preprocessors": ["PENANDA"]})
+    # Preprocessors from the widget signal only reach the classification learner:
+    # the Fitter filters kwargs by the learner's __init__ co_varnames, and the
+    # regression __init__ has no "preprocessors" name.
+    f2 = fitter_cls(**{**kw, "preprocessors": ["MARKER"]})
     pc = f2.get_learner("classification").preprocessors
     pr = f2.get_learner("regression").preprocessors
-    print("preprocessor sinyal   : klasifikasi", pc, "| regresi", pr)
-    assert tuple(pc) == ("PENANDA",) and tuple(pr) == ()
+    print("signal preprocessors : classification", pc, "| regression", pr)
+    assert tuple(pc) == ("MARKER",) and tuple(pr) == ()
 
 
 def check_klaim2():
-    print("=== Klaim 2: kriteria split = information gain (klasifikasi), "
-          "penurunan MSE (regresi) ===")
+    print("=== Claim 2: split criterion = information gain (classification), "
+          "MSE reduction (regression) ===")
     kw = _widget_kwargs()
     for nama, data, regresi in (("iris", IRIS, False),
                                 ("heart_disease", HD, False),
@@ -181,81 +181,81 @@ def check_klaim2():
         model = TreeLearner(**kw)(data)
         skor = _brute_root(data, True, kw["min_samples_leaf"], regresi)
         s = np.array([b[0] for b in skor])
-        pemenang = int(np.flatnonzero(s >= s.max() - 1e-12)[0])  # seri -> indeks pertama
-        print(f"{nama}: akar Orange = {model.root.attr.name!r}, "
+        pemenang = int(np.flatnonzero(s >= s.max() - 1e-12)[0])  # tie -> first index
+        print(f"{nama}: Orange root = {model.root.attr.name!r}, "
               f"brute-force = {data.domain.attributes[pemenang].name!r}, "
-              f"skor = {s[pemenang]:.10f}")
+              f"score = {s[pemenang]:.10f}")
         assert model.root.attr_idx == pemenang
         if not regresi and nama == "iris":
             seri = [data.domain.attributes[i].name
                     for i in np.flatnonzero(np.isclose(s, s.max(), rtol=0, atol=1e-12))]
-            print("  skor seri di akar iris:", seri, "-> yang dipilih indeks pertama")
+            print("  tied scores at the iris root:", seri, "-> the first index is chosen")
             assert seri == ["petal length", "petal width"]
 
-    # Skor scorer Cython = rumus NumPy (bukan Gini, bukan gain ratio)
+    # The Cython scorer's score = the NumPy formula (not Gini, not gain ratio)
     from Orange.classification import _tree_scorers as ts
     x = np.ascontiguousarray(IRIS.X[:, 0])
     sc, cut = ts.find_threshold_entropy(x, IRIS.Y, np.argsort(x), 3, 2)
     ig = _gain_cls(IRIS.Y, (x > cut).astype(int), 3)
     print(f"iris sepal length: Cython {sc:.12f} vs IG NumPy {ig:.12f} "
-          f"(selisih {abs(sc - ig):.1e})")
+          f"(diff {abs(sc - ig):.1e})")
     assert np.isclose(sc, ig, rtol=0, atol=1e-10)
     r = _hd_regresi()
     j = [a.name for a in r.domain.attributes].index("age")
     x = np.ascontiguousarray(r.X[:, j])
     sc, cut = ts.find_threshold_MSE(x, r.Y, np.argsort(x), 2)
     dm = _gain_reg(r.Y, (x > cut).astype(int))
-    print(f"regresi age      : Cython {sc:.10f} vs dMSE NumPy {dm:.10f} "
-          f"(selisih {abs(sc - dm):.1e})")
+    print(f"regression age   : Cython {sc:.10f} vs dMSE NumPy {dm:.10f} "
+          f"(diff {abs(sc - dm):.1e})")
     assert np.isclose(sc, dm, rtol=0, atol=1e-8)
 
 
 def check_klaim3():
-    print("=== Klaim 3: atribut diskret = multiway (binarize=False) atau "
-          "2-grup optimal (binarize=True) ===")
+    print("=== Claim 3: discrete attribute = multiway (binarize=False) or "
+          "optimal 2-grouping (binarize=True) ===")
     base = _widget_kwargs()
 
     m_multi = TreeLearner(**{**base, "binarize": False})(HD)
     m_bin = TreeLearner(**base)(HD)
     r = m_multi.root
-    print(f"binarize=False: akar {type(r).__name__} {r.attr.name!r}, "
-          f"{len(r.children)} cabang, nilai = {r.attr.values}")
+    print(f"binarize=False: root {type(r).__name__} {r.attr.name!r}, "
+          f"{len(r.children)} branches, values = {r.attr.values}")
     assert type(r) is DiscreteNode and len(r.children) == len(r.attr.values)
     r = m_bin.root
-    print(f"binarize=True : akar {type(r).__name__} {r.attr.name!r}, "
-          f"{len(r.children)} cabang, mapping nilai->cabang = {r.mapping.tolist()}")
+    print(f"binarize=True : root {type(r).__name__} {r.attr.name!r}, "
+          f"{len(r.children)} branches, value->branch mapping = {r.mapping.tolist()}")
     assert type(r) is MappedDiscreteNode and len(r.children) == 2
 
-    # mapping = pengelompokan terbaik dari brute-force semua 2^(k-1)-1 kelompok
+    # mapping = the best grouping from brute force over all 2^(k-1)-1 groupings
     skor = _brute_root(HD, True, base["min_samples_leaf"])
     _, mask = skor[r.attr_idx]
     mapping_bf = [(mask >> v) & 1 for v in range(len(r.attr.values))]
-    print("  mapping brute-force:", mapping_bf)
+    print("  brute-force mapping:", mapping_bf)
     assert r.mapping.tolist() == mapping_bf
 
-    # Atribut biner tetap DiscreteNode walau binarize=True
+    # Binary attributes stay DiscreteNode even with binarize=True
     tipe = {(type(n).__name__, len(n.attr.values))
             for n in _nodes(m_bin.root) if n.attr is not None and n.attr.is_discrete}
-    print("  (tipe node, jumlah nilai) diskret di pohon binarize=True:", sorted(tipe))
+    print("  discrete (node type, number of values) in the binarize=True tree:", sorted(tipe))
     assert all(t == "DiscreteNode" for t, k in tipe if k == 2)
     assert all(t == "MappedDiscreteNode" for t, k in tipe if k > 2)
 
-    # Batas binarisasi exhaustive: > 16 nilai ditolak
+    # Limit of exhaustive binarization: > 16 values is rejected
     print("  MAX_BINARIZATION =", ClsTreeLearner.MAX_BINARIZATION)
     banyak = DiscreteVariable("v17", values=tuple(f"n{i}" for i in range(17)))
     dom = Domain([banyak], IRIS.domain.class_var)
     data = Table.from_numpy(dom, (np.arange(150) % 17)[:, None].astype(float), IRIS.Y)
     try:
         TreeLearner(**base)(data)
-        raise AssertionError("seharusnya ValueError")
+        raise AssertionError("expected ValueError")
     except ValueError as e:
-        print("  17 nilai + binarize=True -> ValueError:", e)
-    TreeLearner(**{**base, "binarize": False})(data)   # multiway tetap jalan
+        print("  17 values + binarize=True -> ValueError:", e)
+    TreeLearner(**{**base, "binarize": False})(data)   # multiway still runs
 
 
 def check_klaim4():
-    print("=== Klaim 4: threshold numerik = nilai data (maks sisi kiri), "
-          "bukan titik tengah ===")
+    print("=== Claim 4: numeric threshold = a data value (max of the left side), "
+          "not the midpoint ===")
     kw = _widget_kwargs()
     total = 0
     for nama, data in (("iris", IRIS), ("heart_disease", HD),
@@ -267,74 +267,74 @@ def check_klaim4():
             col = data.X[n.subset, n.attr_idx]
             col = col[~np.isnan(col)]
             kiri = col[col <= n.threshold]
-            assert n.threshold in col                  # nilai yang ada di data
-            assert n.threshold == kiri.max()           # = maks sisi kiri
+            assert n.threshold in col                  # a value present in the data
+            assert n.threshold == kiri.max()           # = max of the left side
             total += 1
-    print(f"{total} NumericNode (iris + heart_disease klas./reg.): "
-          "threshold selalu nilai data = maks sisi kiri")
+    print(f"{total} NumericNode (iris + heart_disease class./reg.): "
+          "threshold is always a data value = max of the left side")
 
-    # Arah: x <= t ke cabang 0, x > t ke cabang 1
+    # Direction: x <= t goes to branch 0, x > t to branch 1
     model = TreeLearner(**kw)(IRIS)
     r = model.root
     arah = [r.descend(np.array([0, 0, v, 0])) for v in (1.9, 1.9001)]
-    print(f"iris akar: {r.attr.name} threshold {r.threshold}; "
-          f"x=1.9 -> cabang {arah[0]}, x=1.9001 -> cabang {arah[1]}")
+    print(f"iris root: {r.attr.name} threshold {r.threshold}; "
+          f"x=1.9 -> branch {arah[0]}, x=1.9001 -> branch {arah[1]}")
     assert arah == [0, 1]
     assert [c.description for c in r.children] == ["≤ 1.9", "> 1.9"]
 
-    # Pembanding sklearn: partisi sama, threshold titik tengah
+    # sklearn reference: same partition, midpoint threshold
     from Orange.classification import SklTreeLearner
     skl = SklTreeLearner(criterion="entropy")(IRIS).skl_model
-    print(f"sklearn (entropy) akar: fitur {skl.tree_.feature[0]} "
+    print(f"sklearn (entropy) root: feature {skl.tree_.feature[0]} "
           f"threshold {skl.tree_.threshold[0]:.2f} = (1.9 + 3.0) / 2")
     assert np.isclose(skl.tree_.threshold[0], (1.9 + 3.0) / 2)
 
 
 def check_klaim5():
-    print("=== Klaim 5: missing value ===")
+    print("=== Claim 5: missing values ===")
     kw = _widget_kwargs()
 
-    # (a) Baris dengan target NaN tidak dipakai sama sekali
+    # (a) Rows with a NaN target are not used at all
     d = IRIS.copy()
     with d.unlocked():
         d.Y[[0, 60, 120]] = np.nan
     m = TreeLearner(**kw)(d)
-    print("(a) target NaN di 3 baris -> akar.subset:", len(m.root.subset), "dari", len(d))
+    print("(a) NaN target in 3 rows -> root.subset:", len(m.root.subset), "of", len(d))
     assert len(m.root.subset) == 147 and not {0, 60, 120} & set(m.root.subset)
 
-    # (b) Tanpa imputasi: baris NaN di atribut split tidak masuk anak mana pun
+    # (b) No imputation: rows with NaN in the split attribute go to no child
     m = TreeLearner(**kw)(HD)
     r = m.root
     n_nan = int(np.isnan(HD.X[r.subset, r.attr_idx]).sum())
     anak = sum(len(c.subset) for c in r.children if c is not None)
-    print(f"(b) heart_disease akar {r.attr.name!r}: {len(r.subset)} baris, "
-          f"{n_nan} NaN, anak menampung {anak}")
+    print(f"(b) heart_disease root {r.attr.name!r}: {len(r.subset)} rows, "
+          f"{n_nan} NaN, children hold {anak}")
     assert n_nan > 0 and anak == len(r.subset) - n_nan
 
-    # (c) Skor dikalikan fraksi baris yang diketahui: 60% NaN di petal length
-    #     (skor seri dengan petal width) membuat akar pindah ke petal width
+    # (c) The score is multiplied by the fraction of known rows: 60% NaN in petal
+    #     length (score tied with petal width) moves the root to petal width
     d = IRIS.copy()
     rng = np.random.default_rng(0)
     with d.unlocked():
         d.X[rng.choice(150, 90, replace=False), 2] = np.nan
     m = TreeLearner(**kw)(d)
-    print("(c) 60% NaN di petal length -> akar pindah ke", repr(m.root.attr.name))
+    print("(c) 60% NaN in petal length -> root moves to", repr(m.root.attr.name))
     assert m.root.attr.name == "petal width"
 
-    # (d) Prediksi: NaN di atribut split -> berhenti di node itu,
-    #     hasilnya distribusi kelas node internal tersebut
+    # (d) Prediction: NaN in the split attribute -> stops at that node,
+    #     and the result is the class distribution of that internal node
     m = TreeLearner(**kw)(IRIS)
     x = IRIS[:1].copy()
     with x.unlocked():
         x.X[0, m.root.attr_idx] = np.nan
     p = m(x, ret=m.Probs)[0]
-    print("(d) iris baris 0, petal length NaN -> prob", p.round(4),
-          "= akar", m.root.value)
+    print("(d) iris row 0, petal length NaN -> prob", p.round(4),
+          "= root", m.root.value)
     assert np.allclose(p, m.root.value / m.root.value.sum(), rtol=0, atol=1e-12)
 
 
 def check_klaim6():
-    print("=== Klaim 6: parameter stop ===")
+    print("=== Claim 6: stopping parameters ===")
     kw = _widget_kwargs()
     for nama, data, regresi in (("iris", IRIS, False), ("heart_disease", HD, False),
                                 ("heart_disease reg", _hd_regresi(), True)):
@@ -343,71 +343,71 @@ def check_klaim6():
         internal = [n for n in semua if n.children]
         min_node = min(len(n.subset) for n in semua)
         min_int = min(len(n.subset) for n in internal)
-        print(f"{nama}: {len(semua)} node, depth {m.depth()}, "
+        print(f"{nama}: {len(semua)} nodes, depth {m.depth()}, "
               f"min |node| = {min_node} (>= min_samples_leaf 2), "
               f"min |internal| = {min_int} (>= min_samples_split 5)")
         assert min_node >= kw["min_samples_leaf"]
         assert min_int >= kw["min_samples_split"]
         if not regresi:
             maj = max(np.max(np.asarray(n.value)) / np.sum(n.value) for n in internal)
-            print(f"  mayoritas maks di node internal = {maj:.4f} (< 0.95)")
+            print(f"  max majority at an internal node = {maj:.4f} (< 0.95)")
             assert maj < kw["sufficient_majority"]
 
-    # max_depth = jumlah level split; depth() model <= max_depth
+    # max_depth = number of split levels; the model's depth() <= max_depth
     for md in (1, 2, 3):
         m = TreeLearner(**{**kw, "max_depth": md})(HD)
         print(f"max_depth={md} -> depth {m.depth()}")
         assert m.depth() == md
 
-    # Checkbox mati di widget -> nilai "tanpa batas"
+    # Checkbox off in the widget -> "no limit" value
     off = _widget_kwargs(limit_min_leaf=False, limit_min_internal=False,
                          limit_depth=False, limit_majority=False)
-    print("semua checkbox mati:", {k: off[k] for k in
+    print("all checkboxes off:", {k: off[k] for k in
           ("max_depth", "min_samples_split", "min_samples_leaf", "sufficient_majority")})
     assert (off["max_depth"], off["min_samples_split"], off["min_samples_leaf"],
             off["sufficient_majority"]) == (None, 2, 1, 1)
-    # sufficient_majority=1: hanya node murni yang berhenti karena mayoritas
+    # sufficient_majority=1: only pure nodes stop because of the majority
     m = TreeLearner(**off)(IRIS)
     murni = all(np.max(np.asarray(n.value)) == np.sum(n.value) for n in _nodes(m.root) if not n.children)
-    print("  iris tanpa batas: semua daun murni =", murni, "| depth", m.depth())
+    print("  iris without limits: all leaves pure =", murni, "| depth", m.depth())
     assert murni
 
 
 def check_klaim7():
-    print("=== Klaim 7: bentuk model dan output ===")
+    print("=== Claim 7: model form and output ===")
     kw = _widget_kwargs()
     m = TreeLearner(**kw)(IRIS)
     tipe = sorted({type(n).__name__ for n in _nodes(m.root)})
-    print("iris: tipe node =", tipe, "| node", m.node_count(),
-          "| daun", m.leaf_count(), "| depth", m.depth())
+    print("iris: node types =", tipe, "| nodes", m.node_count(),
+          "| leaves", m.leaf_count(), "| depth", m.depth())
     assert set(tipe) <= {"Node", "DiscreteNode", "MappedDiscreteNode", "NumericNode"}
-    print("  akar.value (jumlah per kelas, bukan proporsi):", m.root.value)
+    print("  root.value (count per class, not proportions):", m.root.value)
     assert np.array_equal(m.root.value, [50, 50, 50])
 
-    # Probabilitas = frekuensi relatif daun, tanpa smoothing; kelas = argmax
-    for nama, data in (("iris", IRIS), ("heart_disease (ada NaN)", HD)):
+    # Probability = relative frequency in the leaf, no smoothing; class = argmax
+    for nama, data in (("iris", IRIS), ("heart_disease (with NaN)", HD)):
         m = TreeLearner(**kw)(data)
-        counts = m.get_values_by_nodes(data.X)        # traversal Python murni
+        counts = m.get_values_by_nodes(data.X)        # pure Python traversal
         p_ref = counts / counts.sum(axis=1, keepdims=True)
         p = m(data, ret=m.Probs)
         y = m(data)
         d = np.abs(p - p_ref).max()
-        print(f"{nama}: prob model vs value daun/jumlah, selisih maks {d:.1e}; "
-              f"kelas = argmax: {np.array_equal(y, p.argmax(axis=1))}")
+        print(f"{nama}: model prob vs leaf value/sum, max diff {d:.1e}; "
+              f"class = argmax: {np.array_equal(y, p.argmax(axis=1))}")
         assert np.allclose(p, p_ref, rtol=0, atol=1e-12)
         assert np.array_equal(y, p.argmax(axis=1))
-        assert np.array_equal(m.get_values(data.X), counts)   # kode terkompilasi
+        assert np.array_equal(m.get_values(data.X), counts)   # compiled code
 
-    # Regresi: value = [mean, var ddof=0], prediksi = mean daun
+    # Regression: value = [mean, var ddof=0], prediction = leaf mean
     r = _hd_regresi()
     m = TreeLearner(**kw)(r)
     v = m.root.value
-    print(f"regresi akar.value = {v.round(4)} vs mean {r.Y.mean():.4f}, "
+    print(f"regression root.value = {v.round(4)} vs mean {r.Y.mean():.4f}, "
           f"var(ddof=0) {np.var(r.Y):.4f}")
     assert np.allclose(v, [r.Y.mean(), np.var(r.Y)], rtol=0, atol=1e-9)
     pred = m(r)
     ref = m.get_values_by_nodes(r.X)[:, 0]
-    print(f"  prediksi = mean daun, selisih maks {np.abs(pred - ref).max():.1e}")
+    print(f"  prediction = leaf mean, max diff {np.abs(pred - ref).max():.1e}")
     assert np.allclose(pred, ref, rtol=0, atol=1e-12)
 
 
@@ -416,4 +416,4 @@ if __name__ == "__main__":
               check_klaim5, check_klaim6, check_klaim7):
         f()
         print()
-    print("SEMUA KLAIM TERBUKTI")
+    print("ALL CLAIMS HOLD")

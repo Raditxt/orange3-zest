@@ -51,7 +51,7 @@ brute-force NumPy recomputation in the proof script, not by reading the code.
   classification learner. `Fitter.__kwargs` filters kwargs by
   `__init__.__code__.co_varnames` (`modelling/base.py:82-86`), and the regression
   `__init__` (`regression/tree.py:57-60`) has no `preprocessors` name, so that kwarg is
-  dropped, and so is `sufficient_majority`. Evidence: the marker `["PENANDA"]` shows up
+  dropped, and so is `sufficient_majority`. Evidence: the marker `["MARKER"]` shows up
   in the classification learner, not in the regression one. Impact on ExtDT: if the
   regression reference uses a Preprocess widget, Orange's regression path ignores it.
   Not yet tested in the GUI.
@@ -206,7 +206,7 @@ Evidence with the widget's default settings:
 - Read `modelling/tree.py`, `classification/tree.py`, `regression/tree.py`, `tree.py`,
   `widgets/model/owtree.py`, and `Fitter` in `modelling/base.py`.
 - This document plus `docs/proofs/tree_internals_check.py`: 7 claims, all as `assert`,
-  run with `D:\Orange\python.exe` → exit 0, last line `SEMUA KLAIM TERBUKTI`.
+  run with Orange's bundled Python → exit 0, last line `ALL CLAIMS HOLD`.
 - No zestcore code yet (per the brief).
 
 **Findings to know before designing ExtDT**

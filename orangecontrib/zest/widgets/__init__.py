@@ -1,8 +1,9 @@
-"""Kategori widget Zest di canvas Orange (entry point orange.widgets, pyproject.toml).
-Metadata dibaca canvas seperti Orange/widgets/unsupervised/__init__.py."""
+"""The Zest widget category in the Orange canvas (entry point orange.widgets,
+pyproject.toml). The canvas reads this metadata as in
+Orange/widgets/unsupervised/__init__.py."""
 NAME = "Zest"
 
-DESCRIPTION = "Model-model penelitian yang belum tersedia di Orange."
+DESCRIPTION = "Research models that Orange does not have yet."
 
 BACKGROUND = "#FFE0B2"
 

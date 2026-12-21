@@ -1,13 +1,15 @@
-"""zestcore.extra_trees: satu pohon (ADR 0004 opsi 2a, 4c, klaim 3a).
+"""zestcore.extra_trees: a single tree (ADR 0004 options 2a, 4c, claim 3a).
 
-Yang diuji di sini sifat deterministik pohon, bukan akurasi: threshold di dalam
-rentang node, aturan berhenti, pilihan split dengan skor tertinggi, dan prediksi.
+Tested here are the deterministic properties of the tree (accuracy is not tested):
+thresholds within the node range, the stopping rule, the choice of the highest-scoring
+split, and prediction.
 
-Pilihan implementasi (ADR 0004, "Decisions made during implementation"):
-- K atribut diundi tanpa pengembalian dari atribut yang tidak konstan di node
-  (Geurts 2006, Table 6), konstan = max == min persis.
-- Threshold diundi di [min, max), diganti min bila tepat max, dan x <= t ke kiri
-  (aturan sklearn 1.5.2, _splitter.pyx), jadi kedua sisi tidak pernah kosong."""
+Implementation choices (ADR 0004, "Decisions made during implementation"):
+- K attributes are drawn without replacement from the attributes that are not constant
+  at the node (Geurts 2006, Table 6), constant = max == min exactly.
+- The threshold is drawn from [min, max), replaced by min if it equals max, and
+  x <= t goes left (the sklearn 1.5.2 rule, _splitter.pyx), so neither side is ever
+  empty."""
 import numpy as np
 import pytest
 from sklearn.datasets import load_iris
@@ -30,8 +32,8 @@ def _fit(seed, n_min=2, score=score_entropy, X=X_IRIS, w=W1):
 
 
 def _rows_per_node(tree, X):
-    """Indeks baris X yang sampai di tiap node, dengan menelusuri pohon dari akar.
-    Mengandalkan kontrak Tree: induk selalu berindeks lebih kecil dari anaknya."""
+    """Indices of the rows of X that reach each node, walking the tree from the root.
+    Relies on the Tree contract: a parent always has a smaller index than its children."""
     rows = {0: np.arange(len(X))}
     for node in range(len(tree.feature)):
         if tree.left[node] < 0:
@@ -44,7 +46,7 @@ def _rows_per_node(tree, X):
 
 @pytest.mark.parametrize("seed", SEEDS)
 @pytest.mark.parametrize("score", [score_entropy, score_paper])
-def test_threshold_di_rentang_node_dan_anak_tidak_kosong(seed, score):
+def test_threshold_in_node_range_and_children_not_empty(seed, score):
     tree = _fit(seed, score=score)
     rows = _rows_per_node(tree, X_IRIS)
     for node in np.flatnonzero(tree.left >= 0):
@@ -54,7 +56,7 @@ def test_threshold_di_rentang_node_dan_anak_tidak_kosong(seed, score):
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_value_node_sama_dengan_jumlah_bobot_kelas(seed):
+def test_node_value_equals_class_weight_sums(seed):
     w = np.random.default_rng(seed).uniform(0.1, 3.0, N)
     tree = _fit(seed, w=w)
     rows = _rows_per_node(tree, X_IRIS)
@@ -65,7 +67,7 @@ def test_value_node_sama_dengan_jumlah_bobot_kelas(seed):
 
 @pytest.mark.parametrize("seed", SEEDS)
 @pytest.mark.parametrize("n_min", [2, 5, 20])
-def test_setiap_daun_memenuhi_aturan_berhenti(seed, n_min):
+def test_every_leaf_meets_stopping_rule(seed, n_min):
     tree = _fit(seed, n_min=n_min)
     rows = _rows_per_node(tree, X_IRIS)
     for node in np.flatnonzero(tree.left < 0):
@@ -76,7 +78,7 @@ def test_setiap_daun_memenuhi_aturan_berhenti(seed, n_min):
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_node_internal_tidak_memenuhi_aturan_berhenti(seed):
+def test_internal_node_does_not_meet_stopping_rule(seed):
     n_min = 5
     tree = _fit(seed, n_min=n_min)
     rows = _rows_per_node(tree, X_IRIS)
@@ -86,15 +88,15 @@ def test_node_internal_tidak_memenuhi_aturan_berhenti(seed):
         assert np.any(X_IRIS[r].max(axis=0) > X_IRIS[r].min(axis=0))
 
 
-# Di akar iris, entropy memilih (0, 5.8) dan paper memilih (2, 5.1), jadi tes ini
-# juga memastikan argumen score benar-benar dipakai.
+# At the iris root, entropy picks (0, 5.8) and paper picks (2, 5.1), so this test also
+# checks that the score argument is really used.
 @pytest.mark.parametrize("score, pemenang", [(score_entropy, (0, 5.8)),
                                              (score_paper, (2, 5.1))])
-def test_split_terpilih_adalah_skor_tertinggi(score, pemenang):
+def test_chosen_split_has_highest_score(score, pemenang):
     kandidat = [(0, 5.8), (2, 5.1), (1, 3.0)]
     tree = build_tree(X_IRIS, Y2, W1, score=score,
                       propose_splits=lambda X, y, w, rng: kandidat,
-                      should_stop=stop_extra_trees(N),   # hanya akar yang di-split
+                      should_stop=stop_extra_trees(N),   # only the root is split
                       rng=np.random.default_rng(0))
     skor = [score(Y2, W1, X_IRIS[:, f] <= t) for f, t in kandidat]
     assert kandidat[int(np.argmax(skor))] == pemenang
@@ -102,10 +104,10 @@ def test_split_terpilih_adalah_skor_tertinggi(score, pemenang):
     assert len(tree.feature) == 3
 
 
-def test_propose_hanya_atribut_tidak_konstan_tanpa_pengembalian():
+def test_propose_only_non_constant_attributes_without_replacement():
     X = np.column_stack([X_IRIS[:, 0], np.full(N, 7.0), X_IRIS[:, 2], X_IRIS[:, 3]])
-    # K = 2 < 3 atribut tidak konstan: dua atribut berbeda, kolom 1 tidak pernah ikut,
-    # dan dalam 10 seed ketiga atribut tidak konstan pernah terpilih.
+    # K = 2 < 3 non-constant attributes: two distinct attributes, column 1 never takes
+    # part, and over 10 seeds all three non-constant attributes get picked.
     propose = propose_extra_trees(2)
     pernah = set()
     for seed in SEEDS:
@@ -113,12 +115,12 @@ def test_propose_hanya_atribut_tidak_konstan_tanpa_pengembalian():
         assert len(fitur) == 2 and len(set(fitur)) == 2 and 1 not in fitur
         pernah.update(fitur)
     assert pernah == {0, 2, 3}
-    # K lebih besar dari jumlah atribut tidak konstan: pakai semua yang ada.
+    # K larger than the number of non-constant attributes: use all of them.
     kandidat = propose_extra_trees(4)(X, Y2, W1, np.random.default_rng(0))
     assert sorted(f for f, _ in kandidat) == [0, 2, 3]
 
 
-def test_predict_proba_pohon_buatan_tangan():
+def test_predict_proba_hand_built_tree():
     tree = Tree(feature=np.array([0, -1, -1]),
                 threshold=np.array([1.0, np.nan, np.nan]),
                 left=np.array([1, -1, -1]),
@@ -130,9 +132,10 @@ def test_predict_proba_pohon_buatan_tangan():
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_prediksi_data_latih_pohon_penuh(seed):
-    # n_min=2: daun murni atau semua atribut konstan, jadi baris latih jatuh ke daun
-    # yang kelas mayoritasnya kelas baris itu, kecuali baris kembar beda kelas.
+def test_full_tree_predicts_training_data(seed):
+    # n_min=2: leaves are pure or have all attributes constant, so a training row lands
+    # in a leaf whose majority class is that row's class, except duplicate rows with
+    # different classes.
     tree = _fit(seed)
     proba = predict_proba(tree, X_IRIS)
     assert proba.shape == (N, 3)
@@ -142,27 +145,27 @@ def test_prediksi_data_latih_pohon_penuh(seed):
     assert np.all(proba[unik].argmax(axis=1) == Y_IRIS[unik])
 
 
-def test_seed_sama_pohon_sama():
+def test_same_seed_same_tree():
     a, b = _fit(3), _fit(3)
     for name in Tree._fields:
         assert np.array_equal(getattr(a, name), getattr(b, name), equal_nan=True)
 
 
-def test_n_min_lebih_dari_n_jadi_satu_daun():
+def test_n_min_above_n_gives_single_leaf():
     tree = _fit(0, n_min=N + 1)
     assert len(tree.feature) == 1 and tree.left[0] == -1
     assert_close(tree.value[0], [50, 50, 50])
 
 
-def test_X_konstan_jadi_satu_daun():
+def test_constant_X_gives_single_leaf():
     tree = _fit(0, X=np.ones((N, 4)))
     assert len(tree.feature) == 1 and tree.left[0] == -1
 
 
-def test_pohon_lebih_dalam_dari_batas_rekursi_python():
-    # Threshold = nilai terbesar kedua, jadi tiap split melepas tepat satu baris ke
-    # kanan dan kedalaman pasti n - 1, melewati batas rekursi Python (1000). Label
-    # selang-seling, jadi node dengan >= 2 baris tidak pernah murni.
+def test_tree_deeper_than_python_recursion_limit():
+    # Threshold = the second largest value, so each split sends exactly one row right
+    # and the depth is exactly n - 1, past Python's recursion limit (1000). Labels
+    # alternate, so a node with >= 2 rows is never pure.
     n = 1500
     X = np.arange(float(n)).reshape(-1, 1)
     y = (np.arange(n) % 2).astype(float).reshape(-1, 1)
@@ -183,27 +186,27 @@ def test_pohon_lebih_dalam_dari_batas_rekursi_python():
     assert depth.max() == n - 1
 
 
-# --- input ditolak -------------------------------------------------------------
+# --- rejected input -------------------------------------------------------------
 
-def test_nan_di_X_ditolak():
+def test_nan_in_X_rejected():
     X = X_IRIS.copy()
     X[5, 1] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         _fit(0, X=X)
 
 
-def test_w_berisi_nol_ditolak():
-    # Dulu baris berbobot 0 lolos validasi lalu gagal di tengah pohon: threshold
-    # menjamin baris di kedua sisi, bukan bobot (review ADR 0004).
+def test_w_with_zero_rejected():
+    # A row with weight 0 used to pass validation and then fail inside the tree: the
+    # threshold guarantees rows on both sides, but not weight (ADR 0004 review).
     X = np.array([[0.0], [1.0], [2.0], [3.0]])
     y = np.array([[0.0], [0.0], [1.0], [1.0]])
-    with pytest.raises(ValueError, match="positif"):
+    with pytest.raises(ValueError, match="positive"):
         build_tree(X, y, np.array([1.0, 1.0, 0.0, 0.0]), score=score_paper,
                    propose_splits=propose_extra_trees(1),
                    should_stop=stop_extra_trees(2), rng=np.random.default_rng(0))
 
 
-def test_is_discrete_semua_false_diterima():
+def test_is_discrete_all_false_accepted():
     tree = build_tree(X_IRIS, Y2, W1, score=score_entropy,
                       propose_splits=propose_extra_trees(2),
                       should_stop=stop_extra_trees(2), rng=np.random.default_rng(0),
@@ -212,8 +215,8 @@ def test_is_discrete_semua_false_diterima():
         assert np.array_equal(getattr(tree, name), getattr(_fit(0), name), equal_nan=True)
 
 
-def test_atribut_diskret_ditolak():
-    with pytest.raises(ValueError, match="diskret"):
+def test_discrete_attribute_rejected():
+    with pytest.raises(ValueError, match="discrete"):
         build_tree(X_IRIS, Y2, W1, score=score_entropy,
                    propose_splits=propose_extra_trees(2),
                    should_stop=stop_extra_trees(2), rng=np.random.default_rng(0),
@@ -222,10 +225,10 @@ def test_atribut_diskret_ditolak():
 
 @pytest.mark.parametrize("is_discrete", [np.zeros(99, bool), np.zeros(3, bool),
                                          np.zeros((4, 1), bool)],
-                         ids=["terlalu_panjang", "terlalu_pendek", "dua_dimensi"])
-def test_is_discrete_bentuk_salah_ditolak(is_discrete):
-    # is_discrete satu nilai per atribut, (p,). Bentuk lain menandakan pemanggil
-    # salah memetakan kolom, jadi ditolak walau isinya semua False.
+                         ids=["too_long", "too_short", "two_dimensional"])
+def test_is_discrete_wrong_shape_rejected(is_discrete):
+    # is_discrete has one value per attribute, (p,). Any other shape means the caller
+    # mapped the columns wrongly, so it is rejected even if all values are False.
     with pytest.raises(ValueError, match="is_discrete"):
         build_tree(X_IRIS, Y2, W1, score=score_entropy,
                    propose_splits=propose_extra_trees(2),

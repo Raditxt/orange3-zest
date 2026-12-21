@@ -1,16 +1,16 @@
-"""Zest Extra Trees, NumPy murni (ADR 0004): fungsi skor split, satu pohon, dan
-ensemble M pohon dengan voting mayoritas.
+"""Zest Extra Trees, pure NumPy (ADR 0004): split score functions, a single tree, and
+an ensemble of M trees with majority voting.
 
-Dua mode skor (ADR 0004 opsi 1c):
-- `score_entropy`: information gain I, yang dimaksimalkan sklearn criterion="entropy".
-  Dipakai untuk membandingkan dengan sklearn ExtraTreesClassifier.
+Two score modes (ADR 0004 option 1c):
+- `score_entropy`: information gain I, which sklearn criterion="entropy" maximizes.
+  Used to compare with sklearn ExtraTreesClassifier.
 - `score_paper`: 2I / (Hs + Hc), Geurts, Ernst, Wehenkel (2006), "Extremely
-  randomized trees", Machine Learning 63(1), Appendix A hlm. 29. Normalisasi ini
-  diusulkan Wehenkel & Pavella (1991).
+  randomized trees", Machine Learning 63(1), Appendix A p. 29. This normalization
+  was proposed by Wehenkel & Pavella (1991).
 
-Kontrak input (ADR 0004 opsi 2a): y berbentuk (n, 1) berisi kode kelas bilangan bulat
->= 0 (boleh bertipe float, NaN ditolak), w bobot baris (n,) yang semuanya > 0, left mask boolean (n,) untuk sisi kiri. Entropi dalam bit (log2); paper tidak
-menyebut basis, dan basis tidak mengubah skor paper maupun urutan split."""
+Input contract (ADR 0004 option 2a): y has shape (n, 1) and holds integer class codes
+>= 0 (float dtype allowed, NaN rejected), w is the row weights (n,), all > 0, left is a boolean mask (n,) for the left side. Entropy is in bits (log2); the paper does
+not name a base, and the base changes neither the paper score nor the split order."""
 from typing import NamedTuple
 
 import numpy as np
@@ -19,20 +19,20 @@ import numpy as np
 def _validate_yw(y, w):
     y, w = np.asarray(y), np.asarray(w, dtype=float)
     if y.ndim != 2 or y.shape[1] < 1:
-        raise ValueError(f"y harus berbentuk (n, 1), bukan {y.shape}")
+        raise ValueError(f"y must have shape (n, 1), got {y.shape}")
     if y.shape[1] > 1:
-        raise ValueError(f"y dengan {y.shape[1]} kolom: multi-label belum didukung")
-    # Kode kelas dicek dari nilainya, bukan dtype: Table.Y Orange bertipe float64,
-    # jadi kode datang sebagai 0., 1., 2. NaN (kelas hilang di Orange) dicek dulu
-    # supaya pesannya tepat.
+        raise ValueError(f"y with {y.shape[1]} columns: multi-label is not supported yet")
+    # Class codes are checked by value, since Orange's Table.Y is float64 and the
+    # codes arrive as 0., 1., 2. NaN (a missing class in Orange) is checked first
+    # so the message is accurate.
     if np.isnan(y).any():
-        raise ValueError("y berisi NaN: baris dengan kelas hilang harus dibuang dulu")
+        raise ValueError("y contains NaN: drop rows with a missing class first")
     if np.any(y != np.floor(y)) or np.any(y < 0):
-        raise ValueError("kode kelas di y harus bilangan bulat >= 0")
-    # w > 0 (ADR 0004): baris berbobot 0 tidak menyumbang apa pun, jadi pemanggil
-    # membuangnya dulu. Dengan begitu sisi yang punya baris pasti punya bobot.
+        raise ValueError("class codes in y must be integers >= 0")
+    # w > 0 (ADR 0004): a row with weight 0 contributes nothing, so the caller drops
+    # it first. A side that has rows then always has weight.
     if w.shape != (len(y),) or not np.all(w > 0):
-        raise ValueError(f"w harus berbentuk ({len(y)},) dan positif (> 0)")
+        raise ValueError(f"w must have shape ({len(y)},) and be positive (> 0)")
     return y, w
 
 
@@ -41,17 +41,17 @@ def _validate_split(y, w, left):
     left = np.asarray(left)
     n = len(y)
     if left.dtype != bool or left.shape != (n,):
-        raise ValueError(f"left harus mask boolean berbentuk ({n},)")
-    # Paper tidak membahas sisi kosong (Hs = 0). Sisi tanpa baris ditolak; pemilih
-    # threshold yang menjamin kedua sisi terisi (ADR 0004). Karena w > 0, sisi yang
-    # punya baris juga punya bobot.
+        raise ValueError(f"left must be a boolean mask of shape ({n},)")
+    # The paper does not cover an empty side (Hs = 0). A side with no rows is
+    # rejected; the threshold picker keeps both sides non-empty (ADR 0004). Since
+    # w > 0, a side with rows also has weight.
     if left.all() or not left.any():
-        raise ValueError("split dengan sisi kosong tidak bisa diberi skor")
+        raise ValueError("a split with an empty side cannot be scored")
     return y[:, 0], w, left
 
 
 def _entropy(y, w):
-    """Entropi kelas berbobot (bit) dari kode kelas y dan bobot w."""
+    """Weighted class entropy (bits) of class codes y and weights w."""
     _, codes = np.unique(y, return_inverse=True)
     p = np.bincount(codes, weights=w)
     p = p[p > 0] / w.sum()
@@ -59,7 +59,7 @@ def _entropy(y, w):
 
 
 def _gain_parts(y, w, left):
-    """(I, Hs, Hc) untuk split `left` di node (y, w)."""
+    """(I, Hs, Hc) for split `left` at node (y, w)."""
     y, w, left = _validate_split(y, w, left)
     total, w_left = w.sum(), w[left].sum()
     p_left = w_left / total
@@ -71,65 +71,65 @@ def _gain_parts(y, w, left):
 
 
 def score_entropy(y, w, left):
-    """Information gain I (bit) dari split `left`."""
+    """Information gain I (bits) of split `left`."""
     i, _, _ = _gain_parts(y, w, left)
     return i
 
 
 def score_paper(y, w, left):
-    """Skor Geurts 2006: 2I / (Hs + Hc), selalu di [0, 1]. Hs > 0 karena kedua sisi
-    berisi baris berbobot positif (dicek di _validate_split), jadi penyebut tidak
-    pernah nol."""
+    """Geurts 2006 score: 2I / (Hs + Hc), always in [0, 1]. Hs > 0 because both sides
+    hold rows with positive weight (checked in _validate_split), so the denominator
+    is never zero."""
     i, hs, hc = _gain_parts(y, w, left)
     return 2 * i / (hs + hc)
 
 
 class Tree(NamedTuple):
-    """Pohon sebagai array datar, satu baris per node, seperti tree_ sklearn.
+    """A tree as flat arrays, one row per node, like sklearn's tree_.
 
-    Node 0 adalah akar, dan induk selalu berindeks lebih kecil dari anaknya
-    (pre-order). Daun: feature = left = right = -1, threshold = NaN."""
-    feature: np.ndarray    # (m,) int, atribut yang di-split
-    threshold: np.ndarray  # (m,) float, x <= threshold ke kiri
-    left: np.ndarray       # (m,) int, indeks anak kiri
-    right: np.ndarray      # (m,) int, indeks anak kanan
-    value: np.ndarray      # (m, n_kelas) jumlah bobot per kelas di node
+    Node 0 is the root, and a parent always has a smaller index than its children
+    (pre-order). Leaf: feature = left = right = -1, threshold = NaN."""
+    feature: np.ndarray    # (m,) int, attribute that is split
+    threshold: np.ndarray  # (m,) float, x <= threshold goes left
+    left: np.ndarray       # (m,) int, index of the left child
+    right: np.ndarray      # (m,) int, index of the right child
+    value: np.ndarray      # (m, n_classes) sum of weights per class at the node
 
 
 def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=None):
-    """Bangun satu pohon, node demi node dalam urutan pre-order (ADR 0004 opsi 2a).
+    """Build one tree, node by node in pre-order (ADR 0004 option 2a).
 
-    score(y, w, left) -> float; propose_splits(X, y, w, rng) -> [(atribut, t), ...];
-    should_stop(X, y, w) -> bool. Ketiganya dipanggil dengan data satu node. Node
-    di-split dengan kandidat berskor tertinggi (kandidat pertama bila seri). Node
-    jadi daun bila should_stop benar atau tidak ada kandidat.
+    score(y, w, left) -> float; propose_splits(X, y, w, rng) -> [(attribute, t), ...];
+    should_stop(X, y, w) -> bool. All three are called with the data of one node. A
+    node is split with the highest-scoring candidate (the first candidate on a tie).
+    A node becomes a leaf when should_stop is true or there are no candidates.
 
-    y berisi kode kelas 0..C-1 berbentuk (n, 1); C = kode terbesar + 1. w > 0, jadi
-    setiap node yang punya baris juga punya bobot.
-    is_discrete (p,) disiapkan untuk anggota ExtDT berikutnya (ADR 0004 opsi 4c);
-    pilot hanya menerima atribut kontinu."""
+    y holds class codes 0..C-1 with shape (n, 1); C = largest code + 1. w > 0, so
+    every node that has rows also has weight.
+    is_discrete (p,) is reserved for the next ExtDT members (ADR 0004 option 4c);
+    the pilot accepts only continuous attributes."""
     y, w = _validate_yw(y, w)
     X = np.asarray(X, dtype=float)
     if X.ndim != 2 or len(X) != len(y):
-        raise ValueError(f"X harus berbentuk (n, p) dengan n = {len(y)}")
+        raise ValueError(f"X must have shape (n, p) with n = {len(y)}")
     if np.isnan(X).any():
-        raise ValueError("X berisi NaN; pilot Extra Trees belum menangani nilai hilang")
+        raise ValueError("X contains NaN; the Extra Trees pilot does not handle missing values yet")
     if is_discrete is not None:
         is_discrete = np.asarray(is_discrete)
         if is_discrete.shape != (X.shape[1],):
-            raise ValueError(f"is_discrete harus berbentuk ({X.shape[1]},), "
-                             f"bukan {is_discrete.shape}")
+            raise ValueError(f"is_discrete must have shape ({X.shape[1]},), "
+                             f"got {is_discrete.shape}")
         if np.any(is_discrete):
-            raise ValueError("atribut diskret belum didukung")
+            raise ValueError("discrete attributes are not supported yet")
     codes = y[:, 0].astype(int)
     n_classes = int(codes.max()) + 1
 
     feature, threshold, left, right, value = [], [], [], [], []
 
-    # Loop dengan stack eksplisit, bukan rekursi: pohon Extra Trees bisa lebih dalam
-    # dari batas rekursi Python (1000). Item stack = (baris node, indeks induk, list
-    # anak induk yang diisi: left atau right). Anak kanan didorong dulu, jadi kiri
-    # diproses dulu: urutan node pre-order, sama dengan versi rekursif.
+    # A loop with an explicit stack: an Extra Trees tree can be deeper than Python's
+    # recursion limit (1000). Stack item = (node rows, parent index, the parent's
+    # child list to fill: left or right). The right child is pushed first, so the
+    # left is processed first: pre-order node order, as in the recursive version.
     stack = [(np.arange(len(X)), -1, None)]
     while stack:
         rows, parent, side = stack.pop()
@@ -159,20 +159,20 @@ def build_tree(X, y, w, *, score, propose_splits, should_stop, rng, is_discrete=
 
 
 def _constant_features(X):
-    """Mask (p,) atribut yang konstan di node: max == min persis. Satu definisi untuk
-    pemilih kandidat dan aturan berhenti."""
+    """Mask (p,) of attributes that are constant at the node: max == min exactly. One
+    definition for the candidate picker and the stopping rule."""
     return X.max(axis=0) == X.min(axis=0)
 
 
 def propose_extra_trees(K):
-    """Kandidat split Extra Trees: K atribut yang tidak konstan di node, diundi tanpa
-    pengembalian (Geurts 2006, Table 6), konstan = max == min persis. Bila atribut
-    tidak konstan kurang dari K, semuanya dipakai.
+    """Extra Trees split candidates: K attributes that are not constant at the node,
+    drawn without replacement (Geurts 2006, Table 6), constant = max == min exactly.
+    If fewer than K attributes are non-constant, all of them are used.
 
-    Threshold diundi seragam di [min, max) dan diganti min bila tepat max, dengan
-    x <= t ke kiri (aturan sklearn 1.5.2, _splitter.pyx:785-792 dan :1006), jadi
-    kedua sisi tidak pernah kosong. Paper menulis [min, max] tanpa membahas sisi
-    kosong (ADR 0004)."""
+    The threshold is drawn uniformly from [min, max) and replaced by min if it equals
+    max, with x <= t going left (the sklearn 1.5.2 rule, _splitter.pyx:785-792 and
+    :1006), so neither side is ever empty. The paper writes [min, max] and does not
+    cover an empty side (ADR 0004)."""
     def propose(X, y, w, rng):
         lo, hi = X.min(axis=0), X.max(axis=0)
         non_constant = np.flatnonzero(~_constant_features(X))
@@ -188,8 +188,9 @@ def propose_extra_trees(K):
 
 
 def stop_extra_trees(n_min):
-    """Aturan berhenti Geurts 2006, Table 6: daun bila |S| < n_min, kelas di node
-    sama semua, atau semua atribut konstan. |S| = jumlah baris, bukan jumlah bobot."""
+    """Stopping rule of Geurts 2006, Table 6: a leaf when |S| < n_min, all classes at
+    the node are the same, or all attributes are constant. |S| is the number of rows
+    (the sum of weights is not used)."""
     def should_stop(X, y, w):
         return (len(y) < n_min or np.all(y == y[0])
                 or np.all(_constant_features(X)))
@@ -197,9 +198,9 @@ def stop_extra_trees(n_min):
 
 
 def build_forest(X, y, w, *, n_trees, K, n_min, score, seed):
-    """Ensemble n_trees pohon Extra Trees pada seluruh (X, y, w), tanpa bootstrap
-    (Geurts 2006). Pohon i memakai default_rng(SeedSequence(seed).spawn(n_trees)[i]),
-    jadi tiap pohon punya aliran acak sendiri yang hanya bergantung pada seed dan i."""
+    """Ensemble of n_trees Extra Trees trees on all of (X, y, w), without bootstrap
+    (Geurts 2006). Tree i uses default_rng(SeedSequence(seed).spawn(n_trees)[i]), so
+    each tree has its own random stream that depends only on seed and i."""
     children = np.random.SeedSequence(seed).spawn(n_trees)
     return [build_tree(X, y, w, score=score, propose_splits=propose_extra_trees(K),
                        should_stop=stop_extra_trees(n_min),
@@ -208,10 +209,11 @@ def build_forest(X, y, w, *, n_trees, K, n_min, score, seed):
 
 
 def forest_predict_proba(trees, X, n_classes):
-    """Pangsa pohon yang memilih tiap kelas, (n, n_classes). Tiap pohon memberi satu
-    suara: kelas berproporsi terbesar di daunnya, seri ke indeks kelas terkecil
-    (argmax). Ini voting mayoritas Geurts 2006 (§2.1); dengan daun murni hasilnya
-    sama dengan rata-rata probabilitas pohon ala sklearn (ADR 0004, 3b)."""
+    """Share of trees that vote for each class, (n, n_classes). Each tree gives one
+    vote: the class with the largest proportion in its leaf, ties to the smallest
+    class index (argmax). This is the majority voting of Geurts 2006 (§2.1); with
+    pure leaves the result equals sklearn's average of tree probabilities (ADR 0004,
+    claim 3b)."""
     X = np.asarray(X, dtype=float)
     votes = np.zeros((len(X), n_classes))
     rows = np.arange(len(X))
@@ -221,7 +223,7 @@ def forest_predict_proba(trees, X, n_classes):
 
 
 def predict_proba(tree, X):
-    """Proporsi bobot kelas di daun tempat tiap baris X jatuh, (n, n_kelas)."""
+    """Class weight proportions in the leaf each row of X lands in, (n, n_classes)."""
     X = np.asarray(X, dtype=float)
     node = np.zeros(len(X), dtype=int)
     while True:

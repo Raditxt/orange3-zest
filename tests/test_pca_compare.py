@@ -1,5 +1,5 @@
-"""Bukti GUI (.pkl/.npy) vs PCA Orange lewat skrip, aturan uji di
-docs/orange-pca-internals.md. Angka harapan diambil dari spesifikasi (Klaim 5, 7)."""
+"""GUI evidence (.pkl/.npy) vs Orange PCA from a script, test rules in
+docs/orange-pca-internals.md. Expected numbers come from the specification (Claims 5, 7)."""
 import numpy as np
 from Orange.data import ContinuousVariable, DiscreteVariable, Domain, Table
 
@@ -10,24 +10,24 @@ from pca_compare import (compare, compare_ratio, compare_variance, orange_widget
                          tied_rows, zero_variance_count)
 
 
-def test_jumlah_arah_varians_nol_dari_metadata():
-    # Klaim 7: heart_disease 7 diskrit, semua nilai deklarasi muncul -> 7.
+def test_zero_variance_count_from_metadata():
+    # Claim 7: heart_disease has 7 discrete variables, all declared values present -> 7.
     assert zero_variance_count(Table("heart_disease")) == 7
     assert zero_variance_count(Table("iris")) == 0
 
 
 @pytest.mark.parametrize("dataset", ["iris", "heart_disease", "bank-full"])
-def test_jumlah_arah_varians_nol_sama_dengan_terukur(dataset):
-    # Rumus hanya batas bawah (aturan uji poin 2); compare() memakainya sebagai
-    # jumlah pasti, jadi untuk data yang dipakai harus sama dengan yang terukur.
+def test_zero_variance_count_equals_measured(dataset):
+    # The formula is only a lower bound (test rule 2); compare() uses it as the exact
+    # count, so for the data in use it must equal the measured count.
     table = load_table(dataset)
     proj, _ = orange_widget_pca(table)
     assert zero_variance_count(table) == int((proj.explained_variance_ < 1e-10).sum())
 
 
-def test_jumlah_arah_varians_nol_semua_cabang_rumus():
-    # Data sintetis Klaim 7 (docs/proofs/pca_internals_check.py): harapan 6,
-    # sama dengan jumlah explained_variance_ < 1e-10 yang terukur di sana.
+def test_zero_variance_count_all_formula_branches():
+    # Synthetic data from Claim 7 (docs/proofs/pca_internals_check.py): expected 6,
+    # equal to the number of explained_variance_ < 1e-10 measured there.
     rng = np.random.default_rng(0)
     n = 50
     kolom = [
@@ -47,10 +47,10 @@ def test_jumlah_arah_varians_nol_semua_cabang_rumus():
     assert zero_variance_count(sint) == 6
 
 
-def test_komponen_seri_hanya_dari_variabel_biner():
-    # Klaim 5: di luar ruang nol, heart_disease PC2 (gender) dan PC3 (fasting
-    # blood sugar) seri; iris tidak ada. Baris ruang nol (PC19, 22, 24, 25) juga
-    # seri, tapi tidak dibandingkan (aturan uji poin 2), jadi tidak diuji di sini.
+def test_tied_components_only_from_binary_variables():
+    # Claim 5: outside the null space, heart_disease PC2 (gender) and PC3 (fasting
+    # blood sugar) are tied; iris has none. The null-space rows (PC19, 22, 24, 25) are
+    # tied too, but they are not compared (test rule 2), so they are not tested here.
     heart = Table("heart_disease")
     proj, scores = orange_widget_pca(heart)
     comp = proj.components_
@@ -72,36 +72,36 @@ def _find(rows, jenis, pc):
     return r
 
 
-def test_compare_identik_semua_lolos_dan_selisih_dicatat(heart_ref):
+def test_compare_identical_all_pass_and_difference_recorded(heart_ref):
     comp, scores, n_null = heart_ref
     rows = compare(comp, scores, comp.copy(), scores.copy(), n_null)
     assert all(r["allclose"] for r in rows)
     assert all(r["maks"] == 0.0 for r in rows)
-    # 18 komponen + 25 skor; komponen ruang nol (PC19-25) tidak dibandingkan.
+    # 18 components + 25 scores; null-space components (PC19-25) are not compared.
     assert len(rows) == 18 + 25
     assert _find(rows, "skor", 19)["rtol"] == 0 and _find(rows, "skor", 19)["atol"] == 1e-8
 
 
-def test_compare_tanda_terbalik_di_komponen_tidak_seri_gagal(heart_ref):
+def test_compare_flipped_sign_on_untied_component_fails(heart_ref):
     comp, scores, n_null = heart_ref
     c, x = comp.copy(), scores.copy()
-    c[0], x[:, 0] = -c[0], -x[:, 0]                       # PC1 tidak seri
+    c[0], x[:, 0] = -c[0], -x[:, 0]                       # PC1 is not tied
     rows = compare(comp, scores, c, x, n_null)
     assert not _find(rows, "komponen", 1)["allclose"]
     assert not _find(rows, "skor", 1)["allclose"]
 
 
-def test_compare_tanda_terbalik_di_komponen_seri_lolos_dengan_s(heart_ref):
+def test_compare_flipped_sign_on_tied_component_passes_with_s(heart_ref):
     comp, scores, n_null = heart_ref
     c, x = comp.copy(), scores.copy()
-    c[1], x[:, 1] = -c[1], -x[:, 1]                       # PC2 seri
+    c[1], x[:, 1] = -c[1], -x[:, 1]                       # PC2 is tied
     rows = compare(comp, scores, c, x, n_null)
     assert all(r["allclose"] for r in rows)
     assert _find(rows, "komponen", 2)["s"] == -1 and _find(rows, "skor", 2)["s"] == -1
 
 
-def test_compare_s_dari_komponen_juga_dipakai_untuk_skor(heart_ref):
-    # Komponen dibalik tapi skor tidak: s = -1 membuat skor gagal (bukan "or").
+def test_compare_s_from_component_also_used_for_scores(heart_ref):
+    # Component flipped but scores not: s = -1 makes the scores fail (no "or").
     comp, scores, n_null = heart_ref
     c = comp.copy()
     c[1] = -c[1]
@@ -110,10 +110,10 @@ def test_compare_s_dari_komponen_juga_dipakai_untuk_skor(heart_ref):
     assert not _find(rows, "skor", 2)["allclose"]
 
 
-def test_compare_ruang_nol_hanya_skor_dengan_atol(heart_ref):
+def test_compare_null_space_only_scores_with_atol(heart_ref):
     comp, scores, n_null = heart_ref
     c, x = comp.copy(), scores.copy()
-    c[18:] = 0.5                                           # vektor nol sembarang
+    c[18:] = 0.5                                           # arbitrary null vectors
     x[:, 18:] += 5e-9                                      # < atol 1e-8
     assert all(r["allclose"] for r in compare(comp, scores, c, x, n_null))
     x[:, 18:] += 1e-8                                      # total 1.5e-8 > atol
@@ -121,9 +121,9 @@ def test_compare_ruang_nol_hanya_skor_dengan_atol(heart_ref):
     assert not any(_find(rows, "skor", k)["allclose"] for k in range(19, 26))
 
 
-def test_compare_ratio_non_nol_relatif_ruang_nol_absolut():
-    # Non-nol: pembulatan %g, rtol=1e-5 atol=0. Ruang nol: rasio ~1e-16 adalah noise
-    # numerik, jadi aturan yang sama dengan skor ruang nol (rtol=0, atol=1e-8).
+def test_compare_ratio_non_null_relative_null_space_absolute():
+    # Non-null: %g rounding, rtol=1e-5 atol=0. Null space: a ratio of ~1e-16 is
+    # numerical noise, so the same rule as null-space scores (rtol=0, atol=1e-8).
     ref = np.array([0.6, 0.4, 1.5e-16, 0.0])
     rows = compare_ratio(np.array([0.600001, 0.4, 3e-16, 0.0]), ref, n_null=2)
     assert [(r["pc"], r["rtol"], r["atol"], r["allclose"]) for r in rows] == [
@@ -132,22 +132,22 @@ def test_compare_ratio_non_nol_relatif_ruang_nol_absolut():
     assert [r["allclose"] for r in rows] == [False, False]
 
 
-def test_compare_komponen_seri_tegak_lurus_raise(heart_ref):
-    # a_k . b_k = 0 -> s = sign(0) = 0: tanda tidak bisa ditentukan, jangan
-    # diam-diam membandingkan dengan vektor nol.
+def test_compare_orthogonal_tied_component_raises(heart_ref):
+    # a_k . b_k = 0 -> s = sign(0) = 0: the sign cannot be determined, so do not
+    # silently compare with a zero vector.
     comp, scores, n_null = heart_ref
     c = comp.copy()
-    c[1] = 0.0                                             # a . b tepat 0
+    c[1] = 0.0                                             # a . b exactly 0
     with pytest.raises(ValueError, match="PC2"):
         compare(comp, scores, c, scores.copy(), n_null)
 
 
-def test_compare_variance_non_nol_default_ruang_nol_absolut():
-    # Non-nol: np.allclose default (rtol=1e-5, atol=1e-8). Ruang nol: rtol=0, atol=1e-8.
+def test_compare_variance_non_null_default_null_space_absolute():
+    # Non-null: np.allclose default (rtol=1e-5, atol=1e-8). Null space: rtol=0, atol=1e-8.
     ref = np.array([2.0, 1.0, 3e-15, 0.0])
     rows = compare_variance(np.array([2.00001, 1.0, 0.0, 5e-9]), ref, n_null=2)
     assert [(r["pc"], r["rtol"], r["atol"], r["allclose"]) for r in rows] == [
         ("PC1-2", 1e-5, 1e-8, True), ("PC3-4", 0, 1e-8, True)]
     rows = compare_variance(np.array([2.0001, 1.0, 0.0, 2e-8]), ref, n_null=2)
     assert [r["allclose"] for r in rows] == [False, False]
-    assert len(compare_variance(ref[:2], ref[:2], n_null=0)) == 1   # tanpa ruang nol
+    assert len(compare_variance(ref[:2], ref[:2], n_null=0)) == 1   # no null space

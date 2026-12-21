@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "Orange3-Zest"
 version = "0.1.0"
-description = "Add-on Orange Data Mining untuk model-model penelitian yang belum tersedia di Orange."
+description = "Orange Data Mining add-on for research models that Orange does not have yet."
 readme = "README.md"
 authors = [{ name = "Raditya Mulya Akbar" }]
 license = "GPL-3.0-or-later"
@@ -27,14 +27,14 @@ Zest = "orangecontrib.zest.widgets"
 include = ["zestcore*", "orangecontrib*"]
 namespaces = true
 
-# Ikon widget: editable jalan tanpa ini, wheel/non-editable tidak.
+# Widget icons: an editable install works without this, a wheel/non-editable install does not.
 [tool.setuptools.package-data]
 "orangecontrib.zest.widgets" = ["icons/*.svg"]
 
-# Set default ruff lama. I (urutan import) dan RUF belum jadi aturan repo.
+# The old ruff default set. I (import order) and RUF are not repo rules yet.
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
 
 [tool.ruff.lint.per-file-ignores]
-# Notebook mengimpor helper tests/ sesudah sys.path.insert, jadi E402 disengaja.
+# Notebooks import the tests/ helpers after sys.path.insert, so E402 is intended.
 "notebooks/*.ipynb" = ["E402"]

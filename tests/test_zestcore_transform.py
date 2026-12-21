@@ -1,16 +1,17 @@
-"""zestcore.transform vs jalur compute_value Orange untuk data baru (ADR 0003).
+"""zestcore.transform vs Orange's compute_value path for new data (ADR 0003).
 
-Seam A: projector widget PCA di-fit pada baris genap (latih); baris ganjil jadi data
-baru. Referensi = model(test).X, jalur yang sama dengan Apply Domain
-(Orange/projection/base.py:118-119, 139-142). Input zestcore = data baru yang diproses
-dengan statistik latih (test.transform(model.pre_domain)), plus mean/components dari
-model.proj. Karena mean/components sama di kedua sisi, yang diuji hanya rumus
-transform: np.allclose default pada seluruh matriks skor, tanpa aturan seri/ruang nol.
+Seam A: the PCA widget projector is fitted on the even rows (training); the odd rows
+are the new data. Reference = model(test).X, the same path as Apply Domain
+(Orange/projection/base.py:118-119, 139-142). zestcore input = the new data processed
+with the training statistics (test.transform(model.pre_domain)), plus mean/components
+from model.proj. Since mean/components are the same on both sides, only the transform
+formula is tested: np.allclose default on the whole score matrix, without the
+tie/null-space rules.
 
-Catatan split: heart_disease setengah punya n_latih < 10p, jadi Orange memakai solver
-'full', bukan covariance_eigh (ADR 0001). Tidak masalah di sini karena mean/components
-diambil dari model.proj. Test widget dengan data baru (langkah 4) harus memakai split
-dengan n_latih >= 10p, atau iris saja.
+Split note: half of heart_disease has n_train < 10p, so Orange uses the 'full' solver
+instead of covariance_eigh (ADR 0001). That does not matter here because
+mean/components come from model.proj. Widget tests with new data must use a split with
+n_train >= 10p, or iris only.
 """
 import numpy as np
 import pytest
@@ -23,7 +24,7 @@ DATASETS = ["iris", "heart_disease", "bank-full"]
 
 
 @pytest.mark.parametrize("name", DATASETS)
-def test_transform_data_baru_sama_dengan_apply_domain(name):
+def test_transform_new_data_equals_apply_domain(name):
     table = load_table(name)
     train, test = table[::2], table[1::2]
     model = _widget_projector()(train)
@@ -34,12 +35,12 @@ def test_transform_data_baru_sama_dengan_apply_domain(name):
 
     assert got.shape == ref.shape
     maks = float(np.max(np.abs(got - ref)))
-    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"maks {maks:.3g}"
+    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"max {maks:.3g}"
 
 
 @pytest.mark.parametrize("name", ["iris", "heart_disease"])
-def test_transform_satu_baris_data_baru(name):
-    """Seam B: satu baris data baru, bentuk (1, p). pca() menolak n < 2, transform tidak."""
+def test_transform_single_new_row(name):
+    """Seam B: one new data row, shape (1, p). pca() rejects n < 2; transform accepts it."""
     table = load_table(name)
     train, test = table[::2], table[1::2]
     model = _widget_projector()(train)
@@ -50,4 +51,4 @@ def test_transform_satu_baris_data_baru(name):
 
     assert got.shape == ref.shape == (1, len(model.proj.components_))
     maks = float(np.max(np.abs(got - ref)))
-    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"maks {maks:.3g}"
+    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"max {maks:.3g}"

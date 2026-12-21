@@ -1,8 +1,8 @@
-"""zestcore.extra_trees: ensemble M pohon (ADR 0004, 3b).
+"""zestcore.extra_trees: an ensemble of M trees (ADR 0004, claim 3b).
 
-Seed pohon: SeedSequence(seed).spawn(n_trees), pohon i memakai default_rng(anak i)
-(keputusan Raditya 9 Des 2026). Agregasi: pangsa pohon yang memilih tiap kelas, suara
-seri di satu pohon jatuh ke indeks kelas terkecil (ADR 0004, kriteria 3b)."""
+Tree seeds: SeedSequence(seed).spawn(n_trees), tree i uses default_rng(child i).
+Aggregation: the share of trees that vote for each class; a tied vote within one tree
+goes to the smallest class index (ADR 0004, criterion for 3b)."""
 import numpy as np
 from sklearn.datasets import load_iris
 
@@ -22,27 +22,27 @@ def _same(a, b):
     return all(np.array_equal(fa, fb, equal_nan=True) for fa, fb in zip(a, b))
 
 
-def test_seed_sama_memberi_pohon_sama_seed_beda_memberi_pohon_beda():
+def test_same_seed_gives_same_trees_different_seed_gives_different_trees():
     a, b, c = _forest(7), _forest(7), _forest(8)
     assert len(a) == 5
     assert all(_same(ta, tb) for ta, tb in zip(a, b))
     assert not all(_same(ta, tc) for ta, tc in zip(a, c))
 
 
-def test_predict_proba_berbentuk_n_kali_kelas_berisi_pangsa_suara():
+def test_predict_proba_has_shape_n_by_classes_with_vote_shares():
     trees = _forest(0, n_trees=4)
     p = forest_predict_proba(trees, X_IRIS[:10], n_classes=3)
     assert p.shape == (10, 3)
-    # Pangsa suara dari 4 pohon: kelipatan 1/4, jumlah per baris 1.
+    # Vote shares from 4 trees: multiples of 1/4, summing to 1 per row.
     np.testing.assert_array_equal(p * 4, np.round(p * 4))
     np.testing.assert_allclose(p.sum(axis=1), 1.0)
-    # Kolom kelas yang tidak pernah dipilih tetap ada (n_classes > kelas terlihat).
+    # Columns for classes that are never voted for still exist (n_classes > classes seen).
     assert forest_predict_proba(trees, X_IRIS[:1], n_classes=5).shape == (1, 5)
 
 
-def test_suara_seri_di_daun_jatuh_ke_indeks_kelas_terkecil():
-    # Dua baris dengan X sama dan kelas 2 dan 1: semua atribut konstan, jadi akar
-    # langsung daun berisi bobot [0, 1, 1]. Kelas 1 dan 2 seri, suara ke kelas 1.
+def test_tied_vote_in_leaf_goes_to_smallest_class_index():
+    # Two rows with equal X and classes 2 and 1: all attributes are constant, so the
+    # root is a leaf with weights [0, 1, 1]. Classes 1 and 2 tie, the vote goes to 1.
     X = np.array([[0.5, 3.0], [0.5, 3.0]])
     y = np.array([[2.0], [1.0]])
     trees = build_forest(X, y, np.ones(2), n_trees=3, K=1, n_min=2,

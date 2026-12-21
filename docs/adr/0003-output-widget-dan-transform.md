@@ -6,7 +6,7 @@ status: accepted
 
 ## Context
 
-Task T2a (Prof. Irfan's direction, 23 Nov 2026): the Zest PCA widget wraps
+Prof. Irfan's direction (23 Nov 2026): the Zest PCA widget wraps
 `zestcore.pca`, outputs at least Transformed Data and Components, and can project new
 data. The widget becomes the template for the next model (ExtDT). Preprocessing uses
 Orange preprocessors (ADR 0002).
@@ -107,7 +107,7 @@ variables that have no compute_value.
 - Training scores through compute_value: no. Scores are taken directly from
   `result.scores`, so the path differs from OWPCA.
 - Pickle: the `.pkl` can be opened without orange3-zest. New data cannot be projected:
-  Apply Domain produces empty PC columns (`data/table.py:307-310`). The T2a requirement
+  Apply Domain produces empty PC columns (`data/table.py:307-310`). The Zest PCA widget requirement
   ("transform for new data") is not met.
 
 ## Consequences
@@ -169,7 +169,7 @@ Projector/DomainProjection.
 
 ## Implementation notes
 
-Form of the proj object (25 Nov 2026, T2a step 4a): **a separate small object**
+Form of the proj object (25 Nov 2026, widget step 4a): **a separate small object**
 `ZestPCAFit`, created fresh in every `ZestPCA.fit()`. It carries `mean_`,
 `components_`, `explained_variance_`, and `explained_variance_ratio_`. The ratio is
 needed by the widget for `var.attributes["variance"]` (`owpca.py:325-328`).

@@ -1,9 +1,9 @@
-"""Bukti GUI 3c (ADR 0004): Zest Extra Trees vs Tree vs Random Forest di Test and Score.
+"""GUI evidence for claim 3c (ADR 0004): Zest Extra Trees vs Tree vs Random Forest in Test and Score.
 
-GUI menyimpan output "Evaluation Results" Test and Score ke
-evidence/extra_trees/<data>_et_3c_results.pkl lewat Python Script. Modul ini memuat
-.pkl itu, mengulang cross-validation yang sama dari skrip, dan menghitung CA/AUC
-seperti tabel Test and Score. Setting acuan: evidence/extra_trees/README.md.
+The GUI saves the "Evaluation Results" output of Test and Score to
+evidence/extra_trees/<data>_et_3c_results.pkl through Python Script. This module loads
+that .pkl, reruns the same cross-validation from a script, and computes CA/AUC as the
+Test and Score table does. Reference settings: evidence/extra_trees/README.md.
 """
 import pickle
 from pathlib import Path
@@ -16,22 +16,23 @@ from orangecontrib.zest.extra_trees import ZestExtraTreesLearner
 
 EVIDENCE = Path(__file__).resolve().parent.parent / "evidence" / "extra_trees"
 
-# Nama file bukti -> nama dataset untuk datasets.load_table.
+# Evidence file name -> dataset name for datasets.load_table.
 DATASETS = {"iris": "iris", "wine": "wine", "heart": "heart_disease"}
 
-# Test and Score Orange 3.40.0: CrossValidation dengan random_state=42 (tertulis di
-# kode widget, tidak bisa diubah dari GUI). Di GUI: 10 folds, Stratified ON.
+# Orange 3.40.0 Test and Score: CrossValidation with random_state=42 (hard-coded in
+# the widget, cannot be changed from the GUI). In the GUI: 10 folds, Stratified ON.
 CV = dict(k=10, stratified=True, random_state=42)
 
 
 def gui_learners():
-    """Learner dengan setting widget di .ows, urut seperti nama di Test and Score.
+    """Learners with the widget settings in the .ows, in the order of the names in Test
+    and Score.
 
-    Zest Extra Trees: default widget (100 pohon, K = √p dibulatkan, n_min 2, skor
-    paper, seed 0). Tree: default widget OWTree. Random Forest: default widget
-    OWRandomForest, plus "Replicable training" ON (random_state=0). Random Forest 100:
-    sama, dengan 100 pohon (node diganti nama di canvas). Tree dan Random
-    Forest dari Orange.modelling (fitter), kelas yang sama dengan yang dibuat widget."""
+    Zest Extra Trees: widget defaults (100 trees, K = √p rounded, n_min 2, paper
+    score, seed 0). Tree: OWTree widget defaults. Random Forest: OWRandomForest widget
+    defaults, plus "Replicable training" ON (random_state=0). Random Forest 100: the
+    same, with 100 trees (the node is renamed in the canvas). Tree and Random Forest
+    come from Orange.modelling (fitter), the same classes the widgets create."""
     return {
         "Zest Extra Trees": ZestExtraTreesLearner(),
         "Tree": TreeLearner(max_depth=100, min_samples_split=5, min_samples_leaf=2,
@@ -44,10 +45,10 @@ def gui_learners():
 
 
 def load_gui_results(data):
-    """Results yang di-pickle dari GUI. Results gabungan Test and Score dibuat
-    dengan Results() baru, jadi score_by_folds-nya True; tabel widget menghitung
-    skor dari Results per learner yang score_by_folds=False (AUC dari semua baris
-    uji sekaligus). Di sini disetel False supaya CA/AUC sama dengan tabel."""
+    """Results pickled from the GUI. Test and Score builds the merged Results with a
+    new Results(), so its score_by_folds is True; the widget table computes scores
+    from per-learner Results with score_by_folds=False (AUC over all test rows at
+    once). It is set to False here so CA/AUC match the table."""
     with open(EVIDENCE / f"{data}_et_3c_results.pkl", "rb") as f:
         res = pickle.load(f)
     res.score_by_folds = False
@@ -55,8 +56,8 @@ def load_gui_results(data):
 
 
 def rerun(table):
-    """Cross-validation yang sama dari skrip. Dikembalikan dengan learner_names
-    seperti Results dari GUI."""
+    """The same cross-validation from a script. Returned with learner_names like the
+    Results from the GUI."""
     learners = gui_learners()
     res = CrossValidation(**CV, store_data=True)(table, list(learners.values()))
     res.learner_names = list(learners)
@@ -64,21 +65,21 @@ def rerun(table):
 
 
 def scores(res):
-    """{nama learner: (CA, AUC)}; AUC multikelas = rata-rata berbobot one-vs-rest,
-    sama dengan default Test and Score ("Average over classes")."""
+    """{learner name: (CA, AUC)}; multiclass AUC = weighted one-vs-rest average, the
+    Test and Score default ("Average over classes")."""
     ca, auc = CA(res), AUC(res)
     return {name: (ca[i], auc[i]) for i, name in enumerate(res.learner_names)}
 
 
 def compare(gui, ref):
-    """Bandingkan Results GUI dengan hasil skrip, per learner (dicocokkan lewat nama).
+    """Compare the GUI Results with the script results, per learner (matched by name).
 
-    Baris uji (row_indices), fold, dan kelas asli harus sama persis. Probabilitas
-    dibandingkan dengan np.allclose (rtol=1e-5, atol=1e-8) dan prediksi harus sama.
-    Mengembalikan list dict per learner."""
-    assert np.array_equal(gui.row_indices, ref.row_indices), "baris uji beda"
-    assert np.array_equal(gui.actual, ref.actual), "kelas asli beda"
-    assert all(np.array_equal(a, b) for a, b in zip(gui.folds, ref.folds)), "fold beda"
+    Test rows (row_indices), folds, and actual classes must be exactly equal.
+    Probabilities are compared with np.allclose (rtol=1e-5, atol=1e-8) and predictions
+    must be equal. Returns a list of dicts, one per learner."""
+    assert np.array_equal(gui.row_indices, ref.row_indices), "test rows differ"
+    assert np.array_equal(gui.actual, ref.actual), "actual classes differ"
+    assert all(np.array_equal(a, b) for a, b in zip(gui.folds, ref.folds)), "folds differ"
     rows = []
     for j, name in enumerate(ref.learner_names):
         i = list(gui.learner_names).index(name)
