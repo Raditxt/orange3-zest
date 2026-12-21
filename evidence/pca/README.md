@@ -98,9 +98,10 @@ corners of the image). Those areas contained windows of other applications that 
 captured by accident and are not part of Orange. The contents of the Orange windows are
 unchanged.
 
-The `np.save` path in the Python Script of `heart_pca_zest.ows` is absolute (the repo
-folder on the recording machine). Adjust it if the workflow is opened on another
-machine.
+The Python Scripts in these `.ows` files build the `np.save` path from the location of
+`orangecontrib.zest`, so they write into this repo when the add-on is installed with
+`pip install -e .` (repo README, "Installing the add-on"). The File widget of
+`bank_pca.ows` looks for `bank-full.csv` in the same folder as the `.ows`.
 
 ## Notes
 
@@ -114,8 +115,13 @@ machine.
   widget:
 
   ```python
+  from pathlib import Path
+
   import numpy as np
-  np.save(r"<repo>\evidence\pca\<data>_pca_norm-on_<k>pc_components.npy", in_data.X)
+  import orangecontrib.zest
+
+  repo = Path(orangecontrib.zest.__file__).resolve().parents[2]
+  np.save(repo / "evidence" / "pca" / "<data>_pca_norm-on_<k>pc_components.npy", in_data.X)
   print(in_data.X.shape, in_data.X.dtype)
   out_data = in_data
   ```
