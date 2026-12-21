@@ -1,6 +1,6 @@
-"""Widget Zest Extra Trees: membungkus ZestExtraTreesLearner
-(orangecontrib/zest/extra_trees.py) di atas OWBaseLearner Orange, seperti widget
-Random Forest (Orange/widgets/model/owrandomforest.py). Rancangan: ADR 0004."""
+"""Zest Extra Trees widget: wraps ZestExtraTreesLearner
+(orangecontrib/zest/extra_trees.py) on top of Orange's OWBaseLearner, like the Random
+Forest widget (Orange/widgets/model/owrandomforest.py). Design: ADR 0004."""
 from AnyQt.QtCore import Qt
 from Orange.widgets import gui
 from Orange.widgets.settings import Setting
@@ -12,8 +12,8 @@ from orangecontrib.zest.extra_trees import (DiscreteAttributesError, InvalidWeig
                                             NoUsableAttributesError, SparseDataError,
                                             ZestExtraTreesLearner)
 
-# Nilai score di learner -> label di GUI. Setting menyimpan kuncinya, bukan posisi di
-# combo, supaya workflow tersimpan tidak berganti skor kalau urutan di sini berubah.
+# Learner score value -> GUI label. The setting stores the key instead of the combo
+# position, so a saved workflow keeps its score if the order here changes.
 SCORES = {"paper": "Paper: 2I / (Hs + Hc)",
           "entropy": "Entropy (information gain)"}
 
@@ -21,35 +21,36 @@ SCORES = {"paper": "Paper: 2I / (Hs + Hc)",
 class OWZestExtraTrees(OWBaseLearner):
     name = "Zest Extra Trees"
     description = (
-        "Extra Trees (Geurts, Ernst, Wehenkel 2006) dengan pohon NumPy murni "
-        "(zestcore). Hanya klasifikasi."
+        "Extra Trees (Geurts, Ernst, Wehenkel 2006) with pure NumPy trees "
+        "(zestcore). Classification only."
     )
     keywords = "extra trees, extremely randomized trees, zest"
     icon = "icons/ZestExtraTrees.svg"
 
     LEARNER = ZestExtraTreesLearner
-    supports_sparse = False  # X sparse ditolak sebelum fit (Error.sparse_not_supported)
+    supports_sparse = False  # sparse X is rejected before fit (Error.sparse_not_supported)
 
-    # Default = default ZestExtraTreesLearner (Geurts 2006)
+    # Defaults = ZestExtraTreesLearner defaults (Geurts 2006)
     n_trees = Setting(100)
-    use_K = Setting(False)  # False: K = √p dibulatkan, dihitung learner
+    use_K = Setting(False)  # False: K = √p rounded, computed by the learner
     K = Setting(2)
     n_min = Setting(2)
     score = Setting("paper")
 
     class Error(OWBaseLearner.Error):
         discrete_attributes = Msg(
-            "Masih ada atribut diskret setelah preprocessing. Zest Extra Trees "
-            "hanya menerima atribut kontinu; tambahkan Continuize.")
+            "Discrete attributes remain after preprocessing. Zest Extra Trees "
+            "accepts only continuous attributes; add Continuize.")
         missing_values = Msg(
-            "Masih ada nilai hilang setelah preprocessing; tambahkan Impute.")
-        missing_class = Msg("Ada baris tanpa nilai kelas setelah preprocessing.")
+            "Missing values remain after preprocessing; add Impute.")
+        missing_class = Msg("Some rows have no class value after preprocessing.")
         invalid_weights = Msg(
-            "Bobot baris harus >= 0 dan hingga, dan tidak boleh nol semua.")
+            "Row weights must be >= 0 and finite, and not all zero.")
         no_usable_attributes = Msg(
-            "Tidak ada atribut yang bisa dipakai setelah preprocessing.")
+            "No usable attributes after preprocessing.")
         sparse_data = Msg(
-            "Data sparse belum didukung Zest Extra Trees. Ubah dulu ke data dense.")
+            "Zest Extra Trees does not support sparse data yet. Convert it to dense "
+            "data first.")
 
     def add_main_layout(self):
         box = gui.vBox(self.controlArea, "Parameters")
@@ -64,7 +65,7 @@ class OWZestExtraTrees(OWBaseLearner):
         gui.spin(box, self, "n_min", 2, 1000, label="Do not split subsets smaller than:",
                  controlWidth=80, alignment=Qt.AlignRight,
                  callback=self.settings_changed)
-        # Combo bekerja dengan indeks; score_index bukan Setting, hanya cermin score.
+        # The combo works with indices. score_index is not a Setting; it only mirrors score.
         self.score_index = list(SCORES).index(self.score)
         gui.comboBox(box, self, "score_index", label="Split score:",
                      items=list(SCORES.values()),
@@ -75,7 +76,7 @@ class OWZestExtraTrees(OWBaseLearner):
         self.settings_changed()
 
     def _learner_K(self):
-        """K untuk learner: None berarti learner menghitung √p dibulatkan."""
+        """K for the learner: None means the learner computes √p rounded."""
         return self.K if self.use_K else None
 
     def create_learner(self):
@@ -91,9 +92,9 @@ class OWZestExtraTrees(OWBaseLearner):
                 ("Split score", SCORES[self.score]))
 
     def show_fitting_failed(self, exc):
-        """Exception bertipe dari adaptor jadi Error sendiri. Exception lain tetap ke
-        Error.fitting_failed bawaan OWBaseLearner (update_model menangkap semua
-        exception, seperti widget learner Orange lainnya)."""
+        """Each typed exception from the adapter gets its own Error. Other exceptions
+        still go to OWBaseLearner's built-in Error.fitting_failed (update_model catches
+        every exception, as in Orange's other learner widgets)."""
         errors = {DiscreteAttributesError: self.Error.discrete_attributes,
                   MissingValuesError: self.Error.missing_values,
                   MissingClassError: self.Error.missing_class,

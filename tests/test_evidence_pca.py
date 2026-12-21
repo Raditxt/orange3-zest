@@ -1,8 +1,8 @@
-"""Bukti GUI Orange 3.40.0 (evidence/pca/) vs PCA Orange lewat skrip.
+"""Orange 3.40.0 GUI evidence (evidence/pca/) vs Orange PCA from a script.
 
-Acuan: projector widget PCA (Normalize ON) dijalankan pada dataset yang sama
-dengan File widget di .ows (iris.tab, heart_disease.tab bawaan; bank-full.csv dengan
-`y` sebagai target, lihat datasets.load_table).
+Reference: the PCA widget's projector (Normalize ON) run on the same dataset as the
+File widget in the .ows (built-in iris.tab, heart_disease.tab; bank-full.csv with
+`y` as the target, see datasets.load_table).
 """
 import pytest
 
@@ -12,19 +12,19 @@ from pca_compare import compare, compare_ratio, orange_widget_pca, zero_variance
 
 CASES = [("iris", "iris_pca_norm-on_4pc"),
          ("heart_disease", "heart_pca_norm-on_25pc"),
-         ("bank-full", "bank_pca_norm-on_51pc")]   # bukti GUI menyusul
+         ("bank-full", "bank_pca_norm-on_51pc")]   # GUI evidence to follow
 
 
 def _evidence_or_skip(prefix):
-    """Skip bila salah satu file bukti yang dibaca tes di bawah belum ada."""
+    """Skip if any evidence file the tests below read does not exist yet."""
     missing = [s for s in ("_components.npy", "_components.csv", "_scores.pkl")
                if not (EVIDENCE / f"{prefix}{s}").exists()]
     if missing:
-        pytest.skip(f"bukti GUI {prefix} belum lengkap, belum ada: {missing}")
+        pytest.skip(f"GUI evidence {prefix} is incomplete, missing: {missing}")
 
 
 @pytest.mark.parametrize("dataset, prefix", CASES)
-def test_gui_pkl_npy_identik_dengan_skrip(dataset, prefix):
+def test_gui_pkl_npy_identical_to_script(dataset, prefix):
     _evidence_or_skip(prefix)
     table = load_table(dataset)
     proj, ref_scores = orange_widget_pca(table)
@@ -38,9 +38,9 @@ def test_gui_pkl_npy_identik_dengan_skrip(dataset, prefix):
 
 
 @pytest.mark.parametrize("dataset, prefix", CASES)
-def test_gui_rasio_varians_csv_vs_skrip(dataset, prefix):
-    # GUI tidak mengeluarkan explained_variance_, hanya rasionya (kolom `variance`
-    # di CSV Components). Aturan uji 1 jadi hanya bisa diuji lewat rasio.
+def test_gui_variance_ratio_csv_vs_script(dataset, prefix):
+    # The GUI outputs only the ratio of explained_variance_ (the `variance` column in
+    # the Components CSV), so test rule 1 can only be tested through the ratio.
     _evidence_or_skip(prefix)
     table = load_table(dataset)
     proj, _ = orange_widget_pca(table)
@@ -48,4 +48,4 @@ def test_gui_rasio_varians_csv_vs_skrip(dataset, prefix):
     rows = compare_ratio(gui_ratio, proj.explained_variance_ratio_,
                          zero_variance_count(table))
     assert [r for r in rows if not r["allclose"]] == []
-    assert rows[0]["maks_rel"] <= 5e-6                  # PC non-nol: batas %g
+    assert rows[0]["maks_rel"] <= 5e-6                  # non-null PCs: the %g bound

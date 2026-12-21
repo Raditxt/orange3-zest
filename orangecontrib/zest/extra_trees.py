@@ -1,11 +1,11 @@
-"""Adaptor Orange untuk zestcore.extra_trees: pasangan Learner/Model klasifikasi
-(ADR 0004 opsi 4c dan 5a, tanpa Fitter). Semua kelas di level modul supaya model bisa
-di-pickle.
+"""Orange adapter for zestcore.extra_trees: a classification Learner/Model pair
+(ADR 0004 options 4c and 5a, without Fitter). All classes are at module level so the
+model can be pickled.
 
-Preprocessor default sama dengan SklLearner Orange (HasClass, Continuize,
-RemoveNaNColumns, SklImpute), jadi zestcore menerima X numerik tanpa NaN. Preprocessor
-dari widget menggantikan default (Orange/base.py, Learner), jadi fit() memeriksa ulang
-data sesudah preprocessing dan menolak dengan exception bertipe."""
+The default preprocessors are the same as Orange's SklLearner (HasClass, Continuize,
+RemoveNaNColumns, SklImpute), so zestcore receives numeric X without NaN.
+Preprocessors from the widget replace the defaults (Orange/base.py, Learner), so fit()
+checks the data again after preprocessing and rejects it with typed exceptions."""
 import numpy as np
 from Orange.base import Learner, Model
 from Orange.data.filter import HasClass
@@ -25,25 +25,26 @@ SCORES = {"paper": score_paper, "entropy": score_entropy}
 
 
 class DiscreteAttributesError(ValueError):
-    """Masih ada atribut diskret sesudah preprocessing; pilot hanya menerima atribut
-    kontinu (ADR 0004 opsi 4c)."""
+    """Discrete attributes remain after preprocessing; the pilot accepts only
+    continuous attributes (ADR 0004 option 4c)."""
 
 
 class MissingValuesError(ValueError):
-    """X berisi NaN; pilot belum menangani nilai hilang (ADR 0004 opsi 4c)."""
+    """X contains NaN; the pilot does not handle missing values yet (ADR 0004 option
+    4c)."""
 
 
 class MissingClassError(ValueError):
-    """Ada baris tanpa kelas sesudah preprocessing (HasClass tidak dipakai)."""
+    """Some rows have no class after preprocessing (HasClass was not used)."""
 
 
 class InvalidWeightsError(ValueError):
-    """Bobot baris negatif, NaN, tak hingga, atau semuanya nol."""
+    """Row weights are negative, NaN, infinite, or all zero."""
 
 
 class ZestExtraTreesModel(Model):
-    """Hutan hasil satu fit. predict() mengembalikan pangsa suara pohon per kelas;
-    Model.__call__ Orange mengambil argmax-nya sebagai nilai prediksi."""
+    """The forest from one fit. predict() returns the share of tree votes per class;
+    Orange's Model.__call__ takes its argmax as the predicted value."""
 
     def __init__(self, domain, trees):
         super().__init__(domain)
@@ -51,23 +52,24 @@ class ZestExtraTreesModel(Model):
 
     def predict(self, X):
         if issparse(X):
-            raise SparseDataError("X sparse; zestcore butuh X dense")
+            raise SparseDataError("X is sparse; zestcore needs dense X")
         X = np.asarray(X, dtype=float)
         if np.isnan(X).any():
-            raise MissingValuesError("X berisi NaN")
+            raise MissingValuesError("X contains NaN")
         n_classes = len(self.domain.class_var.values)
         return forest_predict_proba(self.trees, X, n_classes)
 
 
 class ZestExtraTreesLearner(Learner):
-    """Extra Trees (Geurts, Ernst, Wehenkel 2006) dengan pohon dari zestcore.
+    """Extra Trees (Geurts, Ernst, Wehenkel 2006) with trees from zestcore.
 
-    Default dari paper: n_trees = 100, K = √p dibulatkan ke bilangan bulat terdekat
-    (§2.2.2.5; p dihitung sesudah preprocessing), n_min = 2, skor paper 2I/(Hs+Hc).
-    score="entropy" memberi information gain seperti criterion="entropy" sklearn.
-    random_state adalah seed build_forest; default 0 supaya hasil bisa diulang."""
+    Defaults from the paper: n_trees = 100, K = √p rounded to the nearest integer
+    (§2.2.2.5; p is counted after preprocessing), n_min = 2, paper score 2I/(Hs+Hc).
+    score="entropy" gives information gain like sklearn's criterion="entropy".
+    random_state is the build_forest seed; the default is 0 so results are
+    reproducible."""
     name = "Zest Extra Trees"
-    __returns__ = ZestExtraTreesModel  # tipe output Model di OWBaseLearner
+    __returns__ = ZestExtraTreesModel  # type of the Model output in OWBaseLearner
     supports_weights = True
     preprocessors = [HasClass(), Continuize(), RemoveNaNColumns(), SklImpute()]
 
@@ -75,13 +77,13 @@ class ZestExtraTreesLearner(Learner):
                  preprocessors=None):
         super().__init__(preprocessors=preprocessors)
         if n_trees < 1:
-            raise ValueError("n_trees harus >= 1")
+            raise ValueError("n_trees must be >= 1")
         if K is not None and K < 1:
-            raise ValueError("K harus >= 1 atau None")
+            raise ValueError("K must be >= 1 or None")
         if n_min < 2:
-            raise ValueError("n_min harus >= 2")
+            raise ValueError("n_min must be >= 2")
         if score not in SCORES:
-            raise ValueError(f"score harus salah satu dari {sorted(SCORES)}")
+            raise ValueError(f"score must be one of {sorted(SCORES)}")
         self.n_trees = n_trees
         self.K = K
         self.n_min = n_min
@@ -90,19 +92,19 @@ class ZestExtraTreesLearner(Learner):
 
     def incompatibility_reason(self, domain):
         if domain.class_var is None or not domain.class_var.is_discrete:
-            return "Zest Extra Trees hanya untuk kelas diskret"
+            return "Zest Extra Trees only supports a discrete class"
         return None
 
     def preprocess(self, data, progress_callback=None):
-        """Seperti Learner.preprocess, tetapi 0 kolom dicek sesudah tiap langkah:
-        SklImpute menolak 0 kolom dengan ValueError sklearn (pola ZestPCA)."""
+        """Like Learner.preprocess, with a check for 0 columns after each step:
+        SklImpute rejects 0 columns with an sklearn ValueError (the ZestPCA pattern)."""
         if progress_callback is None:
             progress_callback = dummy_callback
         pps = list(self.active_preprocessors)
         for i, pp in enumerate(pps):
             progress_callback(i / len(pps))
             if not data.domain.attributes:
-                raise NoUsableAttributesError("0 kolom sesudah preprocessing")
+                raise NoUsableAttributesError("0 columns after preprocessing")
             data = pp(data)
         progress_callback(1)
         return data
@@ -110,23 +112,23 @@ class ZestExtraTreesLearner(Learner):
     def fit_storage(self, data):
         domain = data.domain
         if not domain.attributes:
-            raise NoUsableAttributesError("0 kolom sesudah preprocessing")
+            raise NoUsableAttributesError("0 columns after preprocessing")
         if any(var.is_discrete for var in domain.attributes):
-            raise DiscreteAttributesError("atribut diskret belum didukung")
+            raise DiscreteAttributesError("discrete attributes are not supported yet")
         if issparse(data.X):
-            raise SparseDataError("X masih sparse sesudah preprocessing")
+            raise SparseDataError("X is still sparse after preprocessing")
         X, Y = data.X, data.Y
         if np.isnan(X).any():
-            raise MissingValuesError("X berisi NaN sesudah preprocessing")
+            raise MissingValuesError("X contains NaN after preprocessing")
         if np.isnan(Y).any():
-            raise MissingClassError("ada baris tanpa kelas")
+            raise MissingClassError("some rows have no class")
         W = data.W if data.has_weights() else np.ones(len(data))
         if not np.all(np.isfinite(W)) or np.any(W < 0):
-            raise InvalidWeightsError("bobot harus >= 0 dan hingga")
-        # zestcore menolak w = 0 (ADR 0004, review fixes): baris berbobot nol dibuang.
+            raise InvalidWeightsError("weights must be >= 0 and finite")
+        # zestcore rejects w = 0 (ADR 0004, review fixes): rows with zero weight are dropped.
         keep = W > 0
         if not keep.any():
-            raise InvalidWeightsError("semua bobot nol")
+            raise InvalidWeightsError("all weights are zero")
         X, Y, W = X[keep], Y[keep], W[keep]
 
         p = X.shape[1]

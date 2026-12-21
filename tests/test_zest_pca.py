@@ -1,10 +1,11 @@
-"""Adaptor Orange ZestPCA/ZestPCAModel vs projector widget PCA (ADR 0003, opsi 1c).
+"""Orange adapter ZestPCA/ZestPCAModel vs the PCA widget's projector (ADR 0003,
+option 1c).
 
-Skor kedua sisi diambil lewat jalur compute_value yang sama dengan OWPCA
-(model(data), owpca.py:321). Komponen Zest berasal dari zestcore, jadi dibandingkan
-dengan compare() lengkap (aturan seri + ruang nol, docs/orange-pca-internals.md).
-n_null = zero_variance_count: sama dengan jumlah terukur untuk data penuh
-(test_pca_compare.py) dan subset latih di bawah (dicek 25 Nov 2026).
+Scores on both sides come through the same compute_value path as OWPCA
+(model(data), owpca.py:321). Zest components come from zestcore, so they are compared
+with the full compare() (tie + null-space rules, docs/orange-pca-internals.md).
+n_null = zero_variance_count: equal to the measured count for the full data
+(test_pca_compare.py) and for the training subsets below (checked).
 """
 import pickle
 
@@ -20,14 +21,14 @@ from orangecontrib.zest.pca import NoUsableAttributesError, SparseDataError, Zes
 
 
 def zest_projector(normalize=True):
-    """ZestPCA dengan setting projector widget PCA; default Normalize ON
+    """ZestPCA with the PCA widget projector's settings; default Normalize ON
     (owpca.py:278-282)."""
     extra = [Normalize(center=False)] if normalize else []
     return ZestPCA(n_components=100, preprocessors=ZestPCA.preprocessors + extra)
 
 
 def failed_rows(ref, got, ref_scores, got_scores, n_null):
-    """Baris compare/compare_variance yang tidak lolos toleransi."""
+    """compare/compare_variance rows that do not pass the tolerance."""
     rows = compare(ref.components_, ref_scores, got.components_, got_scores, n_null)
     rows += compare_variance(ref.explained_variance_, got.explained_variance_, n_null)
     rows += compare_variance(ref.explained_variance_ratio_,
@@ -36,7 +37,7 @@ def failed_rows(ref, got, ref_scores, got_scores, n_null):
 
 
 @pytest.mark.parametrize("name", ["iris", "heart_disease", "bank-full"])
-def test_data_penuh_sama_dengan_owpca(name):
+def test_full_data_equals_owpca(name):
     table = load_table(name)
     ref, got = _widget_projector()(table), zest_projector()(table)
     ref_t, got_t = ref(table), got(table)
@@ -47,8 +48,8 @@ def test_data_penuh_sama_dengan_owpca(name):
 
 
 @pytest.mark.parametrize("name", ["iris", "heart_disease"])
-def test_normalize_off_sama_dengan_owpca(name):
-    """Preprocessor bawaan ZestPCA = projector widget dengan Normalize tidak dicentang."""
+def test_normalize_off_equals_owpca(name):
+    """ZestPCA's default preprocessors = the widget projector with Normalize unchecked."""
     table = load_table(name)
     ref = _widget_projector(normalize=False)(table)
     got = ZestPCA(n_components=100)(table)
@@ -57,8 +58,8 @@ def test_normalize_off_sama_dengan_owpca(name):
     assert failed_rows(ref, got, ref_t.X, got_t.X, zero_variance_count(table)) == []
 
 
-# n_latih >= 10p supaya Orange tetap di jalur covariance_eigh (ADR 0001):
-# iris genap 75 >= 40; heart_disease 250 = 10 * 25.
+# n_train >= 10p so Orange stays on the covariance_eigh path (ADR 0001):
+# even iris rows 75 >= 40; heart_disease 250 = 10 * 25.
 SPLITS = {"iris": (slice(None, None, 2), slice(1, None, 2)),
           "heart_disease": (slice(None, 250), slice(250, None))}
 
@@ -70,9 +71,9 @@ def split(name):
 
 
 @pytest.mark.parametrize("name", SPLITS)
-def test_data_baru_lewat_apply_domain(name):
-    """Apply Domain = data.transform(template.domain) (owtransform.py:27). Preprocessing
-    data baru memakai statistik latih yang tersimpan di pre_domain."""
+def test_new_data_through_apply_domain(name):
+    """Apply Domain = data.transform(template.domain) (owtransform.py:27). New data is
+    preprocessed with the training statistics stored in pre_domain."""
     train, test = split(name)
     ref, got = _widget_projector()(train), zest_projector()(train)
 
@@ -83,9 +84,10 @@ def test_data_baru_lewat_apply_domain(name):
     assert failed_rows(ref, got, ref_new, got_new, zero_variance_count(train)) == []
 
 
-def test_pickle_bolak_balik():
-    """Domain hasil (isi .pkl Save Data) dan model tetap bisa memproyeksikan data baru
-    setelah pickle. Proses dan jalur hitung sama, jadi hasilnya harus bit-identik."""
+def test_pickle_round_trip():
+    """The output domain (the content of a Save Data .pkl) and the model can still
+    project new data after pickling. The process and computation path are the same, so
+    the results must be bit-identical."""
     train, test = split("iris")
     model = zest_projector()(train)
     template = model(train)
@@ -100,16 +102,16 @@ def test_pickle_bolak_balik():
 
 
 @pytest.mark.parametrize("values", [(), ("a",)])
-def test_diskrit_kurang_dari_dua_nilai_tanpa_kolom_terpakai(values):
-    """0 kolom sesudah Continuize, sebelum SklImpute sempat menolaknya."""
+def test_discrete_with_fewer_than_two_values_leaves_no_usable_columns(values):
+    """0 columns after Continuize, before SklImpute gets to reject them."""
     domain = Domain([DiscreteVariable("d", values)])
     X = np.full((100, 1), 0.0 if values else np.nan)
     with pytest.raises(NoUsableAttributesError):
         zest_projector()(Table.from_numpy(domain, X))
 
 
-def test_semua_nan_tanpa_kolom_terpakai():
-    """0 kolom sesudah SklImpute (kolom NaN dibuang)."""
+def test_all_nan_leaves_no_usable_columns():
+    """0 columns after SklImpute (NaN columns are dropped)."""
     with pytest.raises(NoUsableAttributesError):
         zest_projector()(Table.from_numpy(None, np.full((100, 3), np.nan)))
 
@@ -117,14 +119,14 @@ def test_semua_nan_tanpa_kolom_terpakai():
 @pytest.mark.parametrize("normalize", [True, False])
 @pytest.mark.parametrize("name", ["iris", "heart_disease"])
 @pytest.mark.parametrize("make_sparse", [Table.to_sparse, sparse_flagged])
-def test_masih_sparse_sesudah_preprocessing_ditolak(make_sparse, name, normalize):
+def test_still_sparse_after_preprocessing_rejected(make_sparse, name, normalize):
     with pytest.raises(SparseDataError):
         zest_projector(normalize)(make_sparse(load_table(name)))
 
 
 @pytest.mark.parametrize("normalize", [True, False])
-def test_csr_tanpa_flag_sparse_sama_dengan_owpca(normalize):
-    """Continuize membuat X dense karena atributnya tidak berflag sparse."""
+def test_csr_without_sparse_flag_equals_owpca(normalize):
+    """Continuize makes X dense because its attributes are not flagged sparse."""
     table = Table.from_numpy(None, csr_matrix(load_table("iris").X))
     ref = _widget_projector(normalize)(table)
     got = zest_projector(normalize)(table)
@@ -132,8 +134,8 @@ def test_csr_tanpa_flag_sparse_sama_dengan_owpca(normalize):
                            zero_variance_count(table))
 
 
-def test_progress_preprocess_sama_dengan_projector():
-    """Override preprocess tetap melapor per langkah seperti Projector.preprocess."""
+def test_preprocess_progress_equals_projector():
+    """The preprocess override still reports per step like Projector.preprocess."""
     def calls(preprocess):
         seen = []
         preprocess(load_table("iris"), progress_callback=lambda i, *_: seen.append(i))

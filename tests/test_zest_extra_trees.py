@@ -1,12 +1,13 @@
-"""Adaptor Orange ZestExtraTreesLearner/ZestExtraTreesModel (ADR 0004, opsi 4c dan 5a).
+"""Orange adapter ZestExtraTreesLearner/ZestExtraTreesModel (ADR 0004, options 4c and
+5a).
 
-Adaptor tidak menambah algoritma: hasilnya harus persis sama dengan memanggil
-zestcore.extra_trees.build_forest dan forest_predict_proba langsung pada X, Y, W
-sesudah preprocessing. Kondisi yang ditolak memberi exception bertipe (subkelas
-ValueError), supaya widget tidak perlu membaca teks error.
+The adapter adds no algorithm: its results must equal calling
+zestcore.extra_trees.build_forest and forest_predict_proba directly on X, Y, W after
+preprocessing. Rejected conditions raise typed exceptions (ValueError subclasses), so
+the widget does not have to read error text.
 
-Default mengikuti Geurts 2006 (§2.2.2.5 dan Table 6): M = 100 pohon, K = √p
-dibulatkan ke bilangan bulat terdekat, n_min = 2, skor paper 2I/(Hs+Hc)."""
+Defaults follow Geurts 2006 (§2.2.2.5 and Table 6): M = 100 trees, K = √p rounded to
+the nearest integer, n_min = 2, paper score 2I/(Hs+Hc)."""
 import pickle
 
 import numpy as np
@@ -23,9 +24,9 @@ from zestcore.extra_trees import (build_forest, forest_predict_proba, score_entr
                                   score_paper)
 
 IRIS = Table("iris")
-# Prediksi dibandingkan pada baris yang tidak ikut dilatih: pada baris latih setiap
-# pohon dengan daun murni memilih kelas baris itu sendiri, jadi hasilnya sama untuk
-# seed, K, atau skor apa pun dan test tidak bisa membedakannya.
+# Predictions are compared on rows not used for training: on a training row every
+# tree with pure leaves votes for that row's own class, so the result is the same for
+# any seed, K, or score and the test could not tell them apart.
 TRAIN, TEST = IRIS[::2], IRIS[1::2]
 
 
@@ -36,16 +37,16 @@ def _core_proba(X, Y, W, X_new, *, n_trees, K, n_min=2, score=score_paper, seed=
 
 
 def _with(table, *, X=None, Y=None, W=None):
-    """Salinan table dengan X, Y, atau W diganti."""
+    """A copy of table with X, Y, or W replaced."""
     return Table.from_numpy(table.domain, table.X if X is None else X,
                             table.Y if Y is None else Y, W=W)
 
 
-# --- Hasil lewat Learner sama dengan zestcore langsung -----------------------------
+# --- Results through the Learner equal zestcore called directly -------------------
 
 @pytest.mark.parametrize("score_name, score", [("paper", score_paper),
                                                ("entropy", score_entropy)])
-def test_fit_predict_pada_table_sama_dengan_zestcore(score_name, score):
+def test_fit_predict_on_table_equals_zestcore(score_name, score):
     learner = ZestExtraTreesLearner(n_trees=10, K=2, score=score_name, random_state=3)
     model = learner(TRAIN)
     assert isinstance(model, ZestExtraTreesModel)
@@ -56,14 +57,14 @@ def test_fit_predict_pada_table_sama_dengan_zestcore(score_name, score):
     np.testing.assert_array_equal(values, np.argmax(expected, axis=1))
 
 
-def test_iris_data_latih_terprediksi_benar_semua():
-    # n_min = 2 membuat daun murni; iris tidak punya baris X sama dengan kelas beda,
-    # jadi setiap pohon memilih kelas baris latihnya sendiri.
+def test_iris_training_data_all_predicted_correctly():
+    # n_min = 2 gives pure leaves; iris has no rows with equal X and different classes,
+    # so every tree votes for the class of its own training row.
     model = ZestExtraTreesLearner(n_trees=10)(IRIS)
     np.testing.assert_array_equal(model(IRIS), IRIS.Y)
 
 
-def test_default_mengikuti_paper():
+def test_defaults_follow_paper():
     learner = ZestExtraTreesLearner()
     assert (learner.n_trees, learner.K, learner.n_min, learner.score,
             learner.random_state) == (100, None, 2, "paper", 0)
@@ -71,8 +72,8 @@ def test_default_mengikuti_paper():
 
 
 @pytest.mark.parametrize("name, K", [("iris", 2), ("wine", 4)])
-def test_K_default_akar_p_dibulatkan_ke_terdekat(name, K):
-    # wine: √13 = 3.61 -> 4 (sklearn "sqrt" memakai floor, jadi 3).
+def test_default_K_is_sqrt_p_rounded_to_nearest(name, K):
+    # wine: √13 = 3.61 -> 4 (sklearn "sqrt" uses floor, so 3).
     table = load_table(name)
     train, test = table[::2], table[1::2]
     model = ZestExtraTreesLearner(n_trees=5)(train)
@@ -81,7 +82,7 @@ def test_K_default_akar_p_dibulatkan_ke_terdekat(name, K):
     np.testing.assert_array_equal(model(test, model.Probs), expected)
 
 
-def test_random_state_sama_hasil_sama_beda_hasil_beda():
+def test_same_random_state_same_result_different_random_state_different_result():
     def probs(seed):
         model = ZestExtraTreesLearner(n_trees=5, random_state=seed)(TRAIN)
         return model(TEST, model.Probs)
@@ -90,20 +91,20 @@ def test_random_state_sama_hasil_sama_beda_hasil_beda():
     assert not np.array_equal(probs(1), probs(2))
 
 
-# --- Preprocessing default dan data baru -------------------------------------------
+# --- Default preprocessing and new data --------------------------------------------
 
-def test_heart_disease_diskret_dan_nan_lewat_preprocessor_default():
+def test_heart_disease_discrete_and_nan_through_default_preprocessors():
     table = load_table("heart_disease")
     assert np.isnan(table.X).any()
     model = ZestExtraTreesLearner(n_trees=5)(table[:200])
-    # Data baru (termasuk NaN) melewati Continuize + Impute hasil fit lewat domain model.
+    # New data (NaN included) goes through the fitted Continuize + Impute via the model domain.
     probs = model(table[200:], model.Probs)
     assert probs.shape == (103, 2)
     np.testing.assert_allclose(probs.sum(axis=1), 1.0)
     assert all(not var.is_discrete for var in model.domain.attributes)
 
 
-def test_baris_tanpa_kelas_dibuang_preprocessor_default():
+def test_rows_without_class_dropped_by_default_preprocessors():
     Y = TRAIN.Y.copy()
     Y[:5] = np.nan
     model = ZestExtraTreesLearner(n_trees=5)(_with(TRAIN, Y=Y))
@@ -112,14 +113,14 @@ def test_baris_tanpa_kelas_dibuang_preprocessor_default():
     np.testing.assert_array_equal(model(TEST, model.Probs), expected)
 
 
-def test_kelas_yang_tidak_ada_di_data_latih_tetap_punya_kolom():
-    model = ZestExtraTreesLearner(n_trees=5)(IRIS[:100])  # hanya setosa, versicolor
+def test_class_missing_from_training_data_still_has_column():
+    model = ZestExtraTreesLearner(n_trees=5)(IRIS[:100])  # only setosa, versicolor
     probs = model(IRIS, model.Probs)
     assert probs.shape == (150, 3)
     np.testing.assert_array_equal(probs[:, 2], 0)
 
 
-def test_cross_validation_orange_berjalan():
+def test_orange_cross_validation_runs():
     learner = ZestExtraTreesLearner(n_trees=10)
     results = CrossValidation(k=5, random_state=0)(IRIS, [learner])
     assert CA(results)[0] > 0.9
@@ -131,17 +132,17 @@ def test_pickle_model():
     np.testing.assert_array_equal(loaded(IRIS, loaded.Probs), model(IRIS, model.Probs))
 
 
-# --- Bobot baris --------------------------------------------------------------------
+# --- Row weights --------------------------------------------------------------------
 
-def test_bobot_table_diteruskan_ke_zestcore():
+def test_table_weights_passed_to_zestcore():
     W = np.random.default_rng(0).uniform(0.5, 2.0, len(TRAIN))
     model = ZestExtraTreesLearner(n_trees=5)(_with(TRAIN, W=W))
     expected = _core_proba(TRAIN.X, TRAIN.Y, W, TEST.X, n_trees=5, K=2)
     np.testing.assert_array_equal(model(TEST, model.Probs), expected)
 
 
-def test_baris_berbobot_nol_dibuang_dulu():
-    # zestcore menolak w = 0 (ADR 0004, review fixes); adaptor membuang barisnya.
+def test_zero_weight_rows_dropped_first():
+    # zestcore rejects w = 0 (ADR 0004, review fixes); the adapter drops those rows.
     W = np.ones(len(TRAIN))
     W[::4] = 0
     model = ZestExtraTreesLearner(n_trees=5)(_with(TRAIN, W=W))
@@ -152,62 +153,62 @@ def test_baris_berbobot_nol_dibuang_dulu():
 
 
 @pytest.mark.parametrize("bad", [-1.0, np.nan, np.inf])
-def test_bobot_negatif_atau_tidak_hingga_ditolak(bad):
+def test_negative_or_non_finite_weights_rejected(bad):
     W = np.ones(len(IRIS))
     W[7] = bad
     with pytest.raises(InvalidWeightsError):
         ZestExtraTreesLearner(n_trees=2)(_with(IRIS, W=W))
 
 
-def test_semua_bobot_nol_ditolak():
+def test_all_zero_weights_rejected():
     with pytest.raises(InvalidWeightsError):
         ZestExtraTreesLearner(n_trees=2)(_with(IRIS, W=np.zeros(len(IRIS))))
 
 
-# --- Kondisi ditolak = exception bertipe --------------------------------------------
+# --- Rejected conditions = typed exceptions ----------------------------------------
 
-def test_semua_exception_adalah_value_error():
+def test_all_exceptions_are_value_errors():
     for exc in (DiscreteAttributesError, InvalidWeightsError, MissingClassError,
                 MissingValuesError, NoUsableAttributesError, SparseDataError):
         assert issubclass(exc, ValueError)
 
 
-def test_atribut_diskret_ditolak_bila_preprocessor_diganti():
-    # Preprocessor dari widget menggantikan default (Orange/base.py), jadi atribut
-    # diskret bisa sampai ke adaptor.
+def test_discrete_attributes_rejected_when_preprocessors_replaced():
+    # Preprocessors from the widget replace the defaults (Orange/base.py), so discrete
+    # attributes can reach the adapter.
     with pytest.raises(DiscreteAttributesError):
         ZestExtraTreesLearner(n_trees=2, preprocessors=[])(load_table("heart_disease"))
 
 
-def test_nan_di_X_ditolak_bila_preprocessor_diganti():
+def test_nan_in_X_rejected_when_preprocessors_replaced():
     X = IRIS.X.copy()
     X[3, 1] = np.nan
     with pytest.raises(MissingValuesError):
         ZestExtraTreesLearner(n_trees=2, preprocessors=[])(_with(IRIS, X=X))
 
 
-def test_kelas_nan_ditolak_bila_preprocessor_diganti():
+def test_nan_class_rejected_when_preprocessors_replaced():
     Y = IRIS.Y.copy()
     Y[0] = np.nan
     with pytest.raises(MissingClassError):
         ZestExtraTreesLearner(n_trees=2, preprocessors=[])(_with(IRIS, Y=Y))
 
 
-def test_tanpa_atribut_ditolak():
+def test_no_attributes_rejected():
     table = Table.from_numpy(Domain([], IRIS.domain.class_var),
                              np.empty((len(IRIS), 0)), IRIS.Y)
     with pytest.raises(NoUsableAttributesError):
         ZestExtraTreesLearner(n_trees=2)(table)
 
 
-def test_data_sparse_ditolak():
+def test_sparse_data_rejected():
     with pytest.raises(SparseDataError):
         ZestExtraTreesLearner(n_trees=2)(sparse_flagged(IRIS))
 
 
-def test_kelas_kontinu_ditolak_lewat_incompatibility_reason():
-    # Pilot hanya klasifikasi (ADR 0004 opsi 5a). Widget learner Orange memeriksa
-    # incompatibility_reason sebelum fit; Learner.__call__ melempar ValueError.
+def test_continuous_class_rejected_through_incompatibility_reason():
+    # The pilot is classification only (ADR 0004 option 5a). Orange's learner widgets
+    # check incompatibility_reason before fit; Learner.__call__ raises ValueError.
     learner = ZestExtraTreesLearner(n_trees=2)
     housing = Table("housing")
     assert learner.incompatibility_reason(housing.domain) is not None
@@ -216,9 +217,9 @@ def test_kelas_kontinu_ditolak_lewat_incompatibility_reason():
         learner(housing)
 
 
-def test_predict_numpy_dengan_nan_ditolak():
-    # Lewat Table, NaN diisi oleh Impute di domain model. Array mentah tidak lewat
-    # domain, jadi NaN ditolak, tidak diam-diam masuk cabang kanan.
+def test_predict_numpy_with_nan_rejected():
+    # Through a Table, Impute in the model domain fills NaN. A raw array skips the
+    # domain, so NaN is rejected instead of silently going to the right branch.
     model = ZestExtraTreesLearner(n_trees=2)(IRIS)
     X = IRIS.X[:3].copy()
     X[1, 0] = np.nan
@@ -228,6 +229,6 @@ def test_predict_numpy_dengan_nan_ditolak():
 
 @pytest.mark.parametrize("kwargs", [{"n_trees": 0}, {"K": 0}, {"n_min": 1},
                                     {"score": "gini"}])
-def test_parameter_tidak_valid_ditolak_saat_dibuat(kwargs):
+def test_invalid_parameters_rejected_on_creation(kwargs):
     with pytest.raises(ValueError):
         ZestExtraTreesLearner(**kwargs)

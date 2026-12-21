@@ -1,15 +1,15 @@
-"""Bandingkan dua hasil PCA menurut aturan uji docs/orange-pca-internals.md."""
+"""Compare two PCA results by the test rules in docs/orange-pca-internals.md."""
 import numpy as np
 from Orange.widgets.unsupervised.owpca import OWPCA
 
-RTOL, ATOL = 1e-5, 1e-8  # np.allclose default = toleransi spec
-TIE_GAP = 1e-10          # aturan uji poin 3
+RTOL, ATOL = 1e-5, 1e-8  # np.allclose default = spec tolerance
+TIE_GAP = 1e-10          # test rule 3
 
 
 def _widget_projector(normalize=True):
-    """Projector widget PCA; default = setting default widget (Normalize ON).
-    ncomponents widget hanya mengiris output (Klaim 6), jadi tidak berpengaruh di sini.
-    OWPCA._create_projector adalah API privat Orange 3.40.0."""
+    """The PCA widget's projector; default = the widget's default settings (Normalize
+    ON). The widget's ncomponents only slices the output (Claim 6), so it has no effect
+    here. OWPCA._create_projector is a private API of Orange 3.40.0."""
     class Setting:
         pass
     Setting.normalize = normalize
@@ -18,17 +18,17 @@ def _widget_projector(normalize=True):
 
 
 def orange_widget_pca(table):
-    """(proj, skor) lewat projector widget PCA.
+    """(proj, scores) through the PCA widget's projector.
 
-    proj = objek sklearn PCA di dalam model Orange (components_, explained_variance_,
-    explained_variance_ratio_); skor n x k. k = min(n, p, 100)."""
+    proj = the sklearn PCA object inside the Orange model (components_,
+    explained_variance_, explained_variance_ratio_); scores n x k. k = min(n, p, 100)."""
     model = _widget_projector()(table)
     return model.proj, model(table).X
 
 
 def preprocessed_X(table):
-    """X yang diterima sklearn di dalam Orange: preprocessor projector widget
-    (Continuize -> SklImpute -> Normalize) dijalankan berurutan (ADR 0002)."""
+    """The X that sklearn receives inside Orange: the widget projector's preprocessors
+    (Continuize -> SklImpute -> Normalize) run in order (ADR 0002)."""
     data = table
     for pp in _widget_projector().preprocessors:
         data = pp(data)
@@ -36,23 +36,23 @@ def preprocessed_X(table):
 
 
 def tied_rows(components):
-    """Indeks baris yang seri: |terbesar| - |kedua terbesar| < TIE_GAP."""
+    """Indices of tied rows: |largest| - |second largest| < TIE_GAP."""
     top = -np.sort(-np.abs(components), axis=1)
     return [int(k) for k in np.flatnonzero(top[:, 0] - top[:, 1] < TIE_GAP)]
 
 
 def zero_variance_count(table):
-    """Batas bawah jumlah arah varians nol (aturan uji poin 2), dari data sebelum fit:
-    sum(nilai deklarasi - nilai yang muncul + 1) per variabel diskrit yang tidak
-    dibuang, + jumlah kolom kontinu konstan."""
+    """Lower bound on the number of zero-variance directions (test rule 2), from the
+    data before fit: sum(declared values - values present + 1) per discrete variable
+    that is not dropped, + the number of constant continuous columns."""
     count = 0
     for var in table.domain.attributes:
         col = table.get_column(var)
         present = col[~np.isnan(col)]
-        if present.size == 0:          # seluruhnya NaN: dibuang SklImpute
+        if present.size == 0:          # all NaN: dropped by SklImpute
             continue
         if var.is_discrete:
-            if len(var.values) < 2:    # dibuang Continuize (continuize.py:21)
+            if len(var.values) < 2:    # dropped by Continuize (continuize.py:21)
                 continue
             count += len(var.values) - len(np.unique(present)) + 1
         elif present.min() == present.max():
@@ -67,17 +67,18 @@ def _row(jenis, k, seri, s, a, b, rtol, atol):
 
 
 def compare(ref_comp, ref_scores, got_comp, got_scores, n_null):
-    """Satu baris per komponen per jenis ("komponen"/"skor"), aturan uji 1-3.
+    """One row per component per kind ("komponen" = components, "skor" = scores),
+    test rules 1-3.
 
-    - n_null dianggap jumlah pasti arah nol. zero_variance_count hanya batas bawah
-      (aturan uji poin 2); untuk iris dan heart_disease sama dengan jumlah
-      explained_variance_ < 1e-10 terukur (diuji). Untuk data baru cek dulu.
-    - n_null komponen terakhir (ruang nol): komponen tidak dibandingkan; skor
-      dibandingkan dengan atol=1e-8, rtol=0 (nilainya noise ~1e-15, jadi galat
-      relatif tidak bermakna).
-    - Komponen seri di acuan: s = sign(a_k . b_k), dipakai untuk komponen **dan**
-      kolom skor ke-k. Selain itu s = 1.
-    - Toleransi lain: np.allclose default (rtol=1e-5, atol=1e-8).
+    - n_null is taken as the exact number of null directions. zero_variance_count is
+      only a lower bound (test rule 2); for iris and heart_disease it equals the
+      measured number of explained_variance_ < 1e-10 (tested). Check new data first.
+    - The last n_null components (null space): components are not compared; scores
+      are compared with atol=1e-8, rtol=0 (the values are ~1e-15 noise, so relative
+      error is meaningless).
+    - Tied components in the reference: s = sign(a_k . b_k), used for the component
+      **and** the k-th score column. Otherwise s = 1.
+    - Other tolerances: np.allclose default (rtol=1e-5, atol=1e-8).
     """
     k_all = len(ref_comp)
     n_nonnull = k_all - n_null
@@ -91,8 +92,8 @@ def compare(ref_comp, ref_scores, got_comp, got_scores, n_null):
         seri = k in tied
         s = int(np.sign(ref_comp[k] @ got_comp[k])) if seri else 1
         if s == 0:
-            raise ValueError(f"PC{k + 1} seri dan a_k . b_k = 0: tanda s tidak bisa "
-                             "ditentukan (komponen pembanding tegak lurus atau nol)")
+            raise ValueError(f"PC{k + 1} is tied and a_k . b_k = 0: sign s cannot be "
+                             "determined (the compared component is orthogonal or zero)")
         rows.append(_row("komponen", k, seri, s, ref_comp[k], s * got_comp[k],
                          RTOL, ATOL))
         rows.append(_row("skor", k, seri, s, ref_scores[:, k],
@@ -101,9 +102,9 @@ def compare(ref_comp, ref_scores, got_comp, got_scores, n_null):
 
 
 def compare_variance(ref, got, n_null):
-    """explained_variance_ atau rasio, dua baris: PC non-nol np.allclose default;
-    PC ruang nol (~1e-15, sebagian dipotong ke 0) rtol=0, atol=1e-8, aturan yang sama
-    dengan skor ruang nol (aturan uji poin 2)."""
+    """explained_variance_ or the ratio, two rows: non-null PCs with np.allclose
+    default; null-space PCs (~1e-15, some clipped to 0) with rtol=0, atol=1e-8, the
+    same rule as null-space scores (test rule 2)."""
     k = len(ref) - n_null
     rows = []
     for pc, a, b, rtol in [(f"PC1-{k}", ref[:k], got[:k], RTOL),
@@ -116,8 +117,8 @@ def compare_variance(ref, got, n_null):
 
 
 def compare_csv(csv, exact):
-    """CSV Save Data vs nilai float aslinya (.pkl/.npy). %g = 6 digit signifikan,
-    galat murni relatif (<= 5e-6), jadi rtol=1e-5 dan atol=0."""
+    """Save Data CSV vs its original float values (.pkl/.npy). %g = 6 significant
+    digits, a purely relative error (<= 5e-6), so rtol=1e-5 and atol=0."""
     diff = np.abs(csv - exact)
     nonzero = exact != 0
     return {"rtol": RTOL, "atol": 0,
@@ -127,10 +128,10 @@ def compare_csv(csv, exact):
 
 
 def compare_ratio(csv_ratio, ref_ratio, n_null):
-    """Rasio varians dari CSV Components vs acuan, dua baris:
-    - PC non-nol: pembulatan %g, sama dengan compare_csv (rtol=1e-5, atol=0).
-    - PC ruang nol: rasio ~1e-16 adalah noise numerik yang bisa berbeda antar BLAS,
-      jadi aturan skor ruang nol (rtol=0, atol=1e-8)."""
+    """Variance ratio from the Components CSV vs the reference, two rows:
+    - Non-null PCs: %g rounding, as in compare_csv (rtol=1e-5, atol=0).
+    - Null-space PCs: a ratio of ~1e-16 is numerical noise that can differ between
+      BLAS builds, so the null-space score rule applies (rtol=0, atol=1e-8)."""
     k = len(ref_ratio) - n_null
     rows = [{"pc": f"PC1-{k}", **compare_csv(csv_ratio[:k], ref_ratio[:k])}]
     if n_null:

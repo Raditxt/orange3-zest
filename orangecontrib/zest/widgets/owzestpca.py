@@ -1,6 +1,6 @@
-"""Widget Zest PCA: membungkus ZestPCA (orangecontrib/zest/pca.py). Output disusun
-seperti OWPCA (Orange/widgets/unsupervised/owpca.py:316-355). Rancangan:
-docs/orange-pca-internals.md, "Rancangan OWZestPCA"."""
+"""Zest PCA widget: wraps ZestPCA (orangecontrib/zest/pca.py). Outputs are built as
+in OWPCA (Orange/widgets/unsupervised/owpca.py:316-355). Design:
+docs/orange-pca-internals.md, "OWZestPCA design"."""
 import warnings
 
 import numpy as np
@@ -19,8 +19,8 @@ from orangecontrib.zest.pca import (
 class OWZestPCA(OWWidget):
     name = "Zest PCA"
     description = (
-        "PCA NumPy murni (zestcore), hasilnya identik dengan widget PCA Orange "
-        "dalam toleransi spec, untuk X yang diproses preprocessor Orange."
+        "Pure NumPy PCA (zestcore). Results are identical to Orange's PCA widget "
+        "within the spec tolerance, for X processed by Orange preprocessors."
     )
     keywords = "pca, principal component analysis, zest"
     icon = "icons/ZestPCA.svg"
@@ -38,31 +38,32 @@ class OWZestPCA(OWWidget):
     want_main_area = False
 
     class Warning(OWWidget.Warning):
-        shape_outside_spec = Msg("{}")  # teks ShapeWarning dari zestcore
+        shape_outside_spec = Msg("{}")  # ShapeWarning text from zestcore
         trivial_components = Msg(
-            "Semua komponen PCA trivial (menjelaskan 0 varians). "
-            "Data input konstan atau hampir konstan.")
+            "All components of the PCA are trivial (explain 0 variance). "
+            "Input data is constant (or near constant).")
 
     class Error(OWWidget.Error):
-        no_attributes = Msg("Data tidak punya atribut. PCA butuh minimal 1 atribut.")
-        too_few_rows = Msg("PCA butuh minimal 2 baris, data ini punya {n} baris.")
-        sparse_data = Msg("Data sparse belum didukung Zest PCA. Ubah dulu ke data dense.")
+        no_attributes = Msg("Data has no attributes. PCA needs at least 1 attribute.")
+        too_few_rows = Msg("PCA needs at least 2 rows; this data has {n}.")
+        sparse_data = Msg(
+            "Zest PCA does not support sparse data yet. Convert it to dense data first.")
         no_usable_attributes = Msg(
-            "Tidak ada atribut yang bisa dipakai setelah preprocessing "
-            "(semua kolom kosong, diskrit dengan kurang dari 2 nilai, atau "
-            "nilainya terlalu besar).")
+            "No usable attributes after preprocessing "
+            "(all columns empty, discrete with fewer than 2 values, or "
+            "values too large).")
         not_converged = Msg(
-            "Perhitungan PCA gagal (eigenvalue tidak konvergen). "
-            "Periksa apakah ada nilai yang sangat besar.")
+            "PCA computation failed (eigenvalues did not converge). "
+            "Check for very large values.")
         value_too_large = Msg(
-            "Nilai data terlalu besar untuk dihitung. Perkecil skala data.")
-        fit_failed = Msg("PCA gagal dihitung. Detail: {}")
+            "Data values are too large to compute. Scale the data down.")
+        fit_failed = Msg("PCA could not be computed. Details: {}")
 
     def __init__(self):
         super().__init__()
         self.data = None
-        self._model = None        # ZestPCAModel hasil fit terakhir
-        self._transformed = None  # model(data), semua komponen
+        self._model = None        # ZestPCAModel from the last fit
+        self._transformed = None  # model(data), all components
 
         box = gui.widgetBox(self.controlArea, "Components Selection")
         gui.spin(box, self, "ncomponents", 1, MAX_COMPONENTS,
@@ -76,7 +77,7 @@ class OWZestPCA(OWWidget):
         self.fit()
 
     def fit(self):
-        """Fit ulang (data atau normalize berubah), lalu kirim output."""
+        """Refit (data or normalize changed), then send the outputs."""
         self._model = self._transformed = None
         self.Warning.shape_outside_spec.clear()
         self.Warning.trivial_components.clear()
@@ -88,17 +89,17 @@ class OWZestPCA(OWWidget):
         if self.normalize:
             preprocessors.append(Normalize(center=False))  # owpca.py:281-282
         model = transformed = None
-        # catch_warnings mengubah state global: alasan fit dibuat sinkron
+        # catch_warnings changes global state, which is why fit runs synchronously
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", ShapeWarning)
             try:
                 fitted = ZestPCA(n_components=MAX_COMPONENTS,
                                  preprocessors=preprocessors)(self.data)
-                # Skor lewat compute_value, jalur yang sama dengan OWPCA (owpca.py:321)
+                # Scores through compute_value, the same path as OWPCA (owpca.py:321)
                 transformed = fitted(self.data)
-                model = fitted  # terakhir: hanya terisi kalau proyeksi juga berhasil
-            # ValueError terakhir: NoUsableAttributesError, SparseDataError,
-            # dan LinAlgError turunannya
+                model = fitted  # last: set only if the projection also succeeded
+            # ValueError last: NoUsableAttributesError, SparseDataError,
+            # and LinAlgError are its subclasses
             except NoUsableAttributesError:
                 self.Error.no_usable_attributes()
             except SparseDataError:
@@ -110,7 +111,7 @@ class OWZestPCA(OWWidget):
             except ValueError as err:
                 self.Error.fit_failed(str(err))
         self._show_warnings(caught)
-        # Sebelum _limit_components: data konstan tidak boleh memotong setting
+        # Before _limit_components: constant data must not cut the setting
         if model is not None and not self._has_finite_ratio(model):
             self.Warning.trivial_components()
             model = transformed = None
@@ -120,7 +121,7 @@ class OWZestPCA(OWWidget):
         self.commit()
 
     def _check_data(self):
-        """Syarat data yang bisa dicek sebelum fit; False bila Error ditampilkan."""
+        """Data conditions that can be checked before fit; False if an Error is shown."""
         if not self.data.domain.attributes:
             self.Error.no_attributes()
         elif len(self.data) < 2:
@@ -131,19 +132,19 @@ class OWZestPCA(OWWidget):
 
     @staticmethod
     def _has_finite_ratio(model):
-        """Syarat yang sama dengan OWPCA (on_done): rasio kumulatif terakhir finite.
-        Data konstan memberi 0/0 = nan."""
+        """The same condition as OWPCA (on_done): the last cumulative ratio is finite.
+        Constant data gives 0/0 = nan."""
         return np.isfinite(np.cumsum(model.explained_variance_ratio_)[-1])
 
     def _limit_components(self, k):
-        """Batasi spin ke 1..k seperti OWPCA (on_done, components_spin.setRange);
-        setting ikut terpotong. Setting diturunkan dulu: kalau tidak, setMaximum
-        menggeser nilai spin dan memicu commit tambahan."""
+        """Limit the spin to 1..k as OWPCA does (on_done, components_spin.setRange);
+        the setting is cut too. The setting is lowered first; otherwise setMaximum
+        moves the spin value and triggers an extra commit."""
         self.ncomponents = min(self.ncomponents, k)
         self.controls.ncomponents.setMaximum(k)
 
     def _show_warnings(self, caught):
-        """ShapeWarning jadi Msg widget; warning lain dikeluarkan lagi apa adanya."""
+        """ShapeWarning becomes a widget Msg; other warnings are re-emitted as they are."""
         for w in caught:
             if issubclass(w.category, ShapeWarning):
                 self.Warning.shape_outside_spec(str(w.message))
@@ -155,8 +156,8 @@ class OWZestPCA(OWWidget):
         self.Outputs.components.send(None)
 
     def commit(self):
-        """Iris hasil fit ke ncomponents, tanpa fit ulang (owpca.py:316-355)."""
-        if self._model is None:  # spin diubah saat belum ada hasil fit
+        """Slice the fit result to ncomponents, without refitting (owpca.py:316-355)."""
+        if self._model is None:  # spin changed while there is no fit result
             self.clear_outputs()
             return
         k = self.ncomponents
@@ -168,7 +169,7 @@ class OWZestPCA(OWWidget):
         domain = Domain(attrs, self.data.domain.class_vars, self.data.domain.metas)
         transformed = self._transformed.from_table(domain, self._transformed)
 
-        # compute_value=lambda: Components tidak dihitung ulang dari data lain
+        # compute_value=lambda: Components are not recomputed from other data
         proposed = [a.name for a in self._model.orig_domain.attributes]
         meta_vars = [StringVariable(get_unique_names(proposed, "components")),
                      ContinuousVariable(get_unique_names(proposed, "variance"))]
