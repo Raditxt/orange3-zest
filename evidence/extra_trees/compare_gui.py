@@ -1,14 +1,14 @@
-"""Bukti GUI 3c: Results Test and Score yang disimpan dari GUI vs skrip.
+"""GUI evidence for claim 3c: Test and Score Results saved from the GUI vs the script.
 
-Untuk tiap dataset yang .pkl-nya ada di evidence/extra_trees/:
-  - cetak CA dan AUC per learner, dihitung ulang dari .pkl (harus sama dengan tabel
-    Test and Score di screenshot);
-  - ulang cross-validation yang sama dari skrip (tests/ev.py) dan bandingkan
-    probabilitas per baris uji (np.allclose rtol=1e-5 atol=1e-8) dan prediksinya.
+For each dataset whose .pkl is in evidence/extra_trees/:
+  - print CA and AUC per learner, recomputed from the .pkl (must match the Test and
+    Score table in the screenshot);
+  - rerun the same cross-validation from the script (tests/extra_trees_evidence.py) and compare the
+    probabilities per test row (np.allclose rtol=1e-5 atol=1e-8) and the predictions.
 
-Jalankan dari root repo dengan Python bawaan Orange:
+Run from the repo root with Orange's bundled Python:
     python evidence/extra_trees/compare_gui.py
-Keluar 0 bila semua dataset ada dan identik, 1 bila ada yang beda/hilang.
+Exits 0 if all datasets are present and identical, 1 if any differ or are missing.
 """
 import sys
 from pathlib import Path
@@ -25,19 +25,19 @@ def main():
         try:
             gui = ev.load_gui_results(data)
         except FileNotFoundError as err:
-            print(f"[{data}] FILE HILANG: {Path(err.filename).name}")
+            print(f"[{data}] FILE MISSING: {Path(err.filename).name}")
             ok = False
             continue
-        print(f"[{data}] {len(gui.actual)} baris, 10-fold stratified")
+        print(f"[{data}] {len(gui.actual)} rows, 10-fold stratified")
         for name, (ca, auc) in ev.scores(gui).items():
             print(f"    {name:<17} CA {ca:.3f}  AUC {auc:.3f}")
         rows = ev.compare(gui, ev.rerun(load_table(dataset)))
         for r in rows:
             same = r["allclose"] and r["prediksi_sama"]
-            print(f"    skrip vs GUI {r['learner']:<17} "
-                  f"{'IDENTIK' if same else 'BEDA'}, selisih maks {r['maks']:.3g}")
+            print(f"    script vs GUI {r['learner']:<17} "
+                  f"{'IDENTICAL' if same else 'DIFFERENT'}, max difference {r['maks']:.3g}")
             ok = ok and same
-    print("SEMUA IDENTIK" if ok else "ADA YANG GAGAL")
+    print("ALL IDENTICAL" if ok else "SOME FAILED")
     return 0 if ok else 1
 
 

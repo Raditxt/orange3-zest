@@ -1,14 +1,14 @@
-"""Klaim 3b ADR 0004: ensemble Zest Extra Trees vs sklearn ExtraTreesClassifier.
+"""ADR 0004 claim 3b: the Zest Extra Trees ensemble vs sklearn ExtraTreesClassifier.
 
-Mengikuti bagian "Equivalence criterion for 3b" di ADR 0004 apa adanya: 10 repetisi
-CrossValidation(k=10, stratified=True, random_state=r), seed model 100*r + fold,
-M = 100, n_min = 2, K eksplisit per dataset, CA dan AUC dari semua baris uji satu
-repetisi (score_by_folds=False), TOST pada 10 selisih per repetisi.
+Follows the "Equivalence criterion for 3b" section of ADR 0004 as written: 10 repetitions
+of CrossValidation(k=10, stratified=True, random_state=r), model seed 100*r + fold,
+M = 100, n_min = 2, explicit K per dataset, CA and AUC from all test rows of one
+repetition (score_by_folds=False), TOST on the 10 per-repetition differences.
 
-    D:\\Orange\\python.exe experiments/extra_trees_3b.py control   # sklearn vs sklearn
-    D:\\Orange\\python.exe experiments/extra_trees_3b.py full      # Zest vs sklearn
+    python experiments/extra_trees_3b.py control   # sklearn vs sklearn
+    python experiments/extra_trees_3b.py full      # Zest vs sklearn
 
-Hasil ke experiments/results/: CSV mentah per repetisi dan ringkasan TOST."""
+Results go to experiments/results/: raw CSV per repetition and the TOST summary."""
 import csv
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -27,21 +27,21 @@ from zestcore.extra_trees import build_forest, forest_predict_proba, score_entro
 
 RESULTS = Path(__file__).resolve().parent / "results"
 
-# K = floor(sqrt(p)), p dihitung sesudah Continuize (ADR 0004). Dicek di prepare().
+# K = floor(sqrt(p)), p counted after Continuize (ADR 0004). Checked in prepare().
 K_PER_DATASET = {"iris": 2, "wine": 3, "heart_disease": 5}
 M, N_MIN, REPS, FOLDS = 100, 2, 10, 10
 CTRL_SEED_OFFSET = 1000
 DELTA = {"CA": 0.02, "AUC": 0.01}
 METRICS = ("CA", "AUC", "LogLoss", "Brier")
-# (A, B): selisih A - B per repetisi.
+# (A, B): difference A - B per repetition.
 COMPARISONS = {"control": ("sklearn_ctrl", "sklearn"), "zest_vs_sklearn": ("zest", "sklearn")}
 MODELS = {"control": ("sklearn", "sklearn_ctrl"), "full": ("zest", "sklearn", "sklearn_ctrl")}
 
 
 def prepare(name, train, test):
-    """heart_disease: Continuize lalu Impute (default Orange), di-fit pada baris latih
-    fold ini saja; baris uji ditransformasi ke domain hasil fit. Dataset lain apa
-    adanya. X yang sama dipakai semua model."""
+    """heart_disease: Continuize then Impute (Orange defaults), fitted on this fold's
+    training rows only; test rows are transformed to the fitted domain. Other datasets
+    as they are. All models use the same X."""
     if name == "heart_disease":
         train = Impute()(Continuize()(train))
         test = test.transform(train.domain)
@@ -51,7 +51,7 @@ def prepare(name, train, test):
 
 
 def fit_predict(model, X_train, y_train, X_test, seed, K, n_classes):
-    """Probabilitas kelas (n_uji, n_classes), float64."""
+    """Class probabilities (n_test, n_classes), float64."""
     if model == "zest":
         trees = build_forest(X_train, y_train.reshape(-1, 1), np.ones(len(y_train)),
                              n_trees=M, K=K, n_min=N_MIN, score=score_entropy, seed=seed)
@@ -65,12 +65,12 @@ def fit_predict(model, X_train, y_train, X_test, seed, K, n_classes):
 
 
 def run_repetition(name, r, models):
-    """Satu repetisi: tiap baris diuji tepat sekali. Kembalian: {model: {metrik: nilai}}."""
+    """One repetition: each row is tested exactly once. Returns {model: {metric: value}}."""
     data = load_table(name)
     n_classes = len(data.domain.class_var.values)
     cv = CrossValidation(k=FOLDS, stratified=True, random_state=r)
     splits = cv.get_indices(data)
-    assert not cv.warnings, cv.warnings  # tidak jatuh ke sampling non-stratified
+    assert not cv.warnings, cv.warnings  # does not fall back to non-stratified sampling
     proba = np.full((len(models), len(data), n_classes), np.nan)
     for fold, (train_idx, test_idx) in enumerate(splits):
         train, test = prepare(name, data[train_idx], data[test_idx])
@@ -82,9 +82,9 @@ def run_repetition(name, r, models):
 
 
 def scores(data, models, proba):
-    """CA, AUC, LogLoss lewat scorer Orange pada Results buatan tangan dengan
-    score_by_folds=False (default konstruktor True). Brier = rata-rata
-    sum_k (p_k - y_k)^2, tanpa clipping."""
+    """CA, AUC, LogLoss through Orange's scorers on a hand-built Results with
+    score_by_folds=False (the constructor default is True). Brier = mean of
+    sum_k (p_k - y_k)^2, without clipping."""
     actual = data.Y.astype(int)
     results = Results(data=data, nmethods=len(models), row_indices=np.arange(len(data)),
                       actual=data.Y, predicted=proba.argmax(axis=2).astype(float),
@@ -97,9 +97,9 @@ def scores(data, models, proba):
 
 
 def tost(diffs, delta):
-    """CI 90% selisih rata-rata: d_bar +- t(0.95; n-1) * s / sqrt(n), s dengan ddof=1.
-    Status: equivalent bila CI di dalam [-delta, delta], different bila CI seluruhnya
-    di luar, not informative bila CI memotong +-delta."""
+    """90% CI of the mean difference: d_bar +- t(0.95; n-1) * s / sqrt(n), s with ddof=1.
+    Status: equivalent if the CI is inside [-delta, delta], different if the CI is
+    entirely outside, not informative if the CI crosses +-delta."""
     n = len(diffs)
     mean, sd = float(np.mean(diffs)), float(np.std(diffs, ddof=1))
     half = float(stats.t.ppf(0.95, n - 1)) * sd / np.sqrt(n)
@@ -130,7 +130,7 @@ def summarize(rows, comparisons):
                     mean, sd, lo, hi, status = tost(diffs, DELTA[metric])
                     rec |= {"mean_diff": mean, "sd_diff": sd, "ci90_low": lo,
                             "ci90_high": hi, "delta": DELTA[metric], "status": status}
-                else:  # metrik sekunder: hanya dilaporkan, tanpa uji
+                else:  # secondary metric: reported only, not tested
                     rec |= {"mean_diff": float(diffs.mean()),
                             "sd_diff": float(diffs.std(ddof=1)), "status": "reported only"}
                 out.append(rec)
@@ -138,7 +138,7 @@ def summarize(rows, comparisons):
 
 
 def outcome(summary):
-    """Hasil ADR 0004: pass / fail / not informative."""
+    """ADR 0004 outcome: pass / fail / not informative."""
     tested = [s for s in summary if s["metric"] in DELTA]
     control = [s["status"] for s in tested if s["comparison"] == "control"]
     main = [s["status"] for s in tested if s["comparison"] == "zest_vs_sklearn"]
@@ -199,5 +199,5 @@ def main(mode):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in MODELS:
-        sys.exit("pakai: extra_trees_3b.py control|full")
+        sys.exit("usage: extra_trees_3b.py control|full")
     main(sys.argv[1])

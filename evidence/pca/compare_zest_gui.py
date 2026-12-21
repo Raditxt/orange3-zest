@@ -1,13 +1,14 @@
-"""Bukti GUI T2a: output widget PCA Orange vs Zest PCA yang disimpan dari GUI.
+"""GUI evidence: Orange PCA widget output vs Zest PCA output saved from the GUI.
 
-Untuk tiap setting, bandingkan file di evidence/pca/:
+For each setting, compare the files in evidence/pca/:
   heart_pca_<setting>_scores.pkl      vs heart_zestpca_<setting>_scores.pkl      (Save Data)
   heart_pca_<setting>_components.npy  vs heart_zestpca_<setting>_components.npy  (Python Script)
-Acuan heart_pca_* = bukti GUI PCA Orange 20 Nov 2026 (setting sama). Dibandingkan
-dengan compare() (aturan uji docs/orange-pca-internals.md, rtol=1e-5 atol=1e-8).
+The heart_pca_* reference is the Orange PCA GUI evidence of 20 Nov 2026 (same settings). Compared
+with compare() (test rules in docs/orange-pca-internals.md, rtol=1e-5 atol=1e-8).
 
-Jalankan dari root repo:  D:\\Orange\\python.exe evidence\\pca\\compare_zest_gui.py
-Keluar 0 bila semua identik dalam toleransi spec, 1 bila ada yang beda/hilang.
+Run from the repo root with Orange's bundled Python:
+    python evidence/pca/compare_zest_gui.py
+Exits 0 if all are identical within the spec tolerance, 1 if any differ or are missing.
 """
 import sys
 from pathlib import Path
@@ -39,24 +40,24 @@ def main():
             ref_c, ref_s = load("pca", setting)
             got_c, got_s = load("zestpca", setting)
         except FileNotFoundError as err:
-            print(f"[{setting}] FILE HILANG: {err.filename}")
+            print(f"[{setting}] FILE MISSING: {err.filename}")
             ok = False
             continue
         if ref_c.shape != got_c.shape or ref_s.shape != got_s.shape:
-            print(f"[{setting}] BENTUK BEDA: komponen {ref_c.shape} vs {got_c.shape}, "
-                  f"skor {ref_s.shape} vs {got_s.shape}")
+            print(f"[{setting}] SHAPES DIFFER: components {ref_c.shape} vs {got_c.shape}, "
+                  f"scores {ref_s.shape} vs {got_s.shape}")
             ok = False
             continue
         rows = compare(ref_c, ref_s, got_c, got_s, n_null)
         bad = [r for r in rows if not r["allclose"]]
         worst = max(r["maks"] for r in rows)
-        status = "IDENTIK" if not bad else "BEDA"
-        print(f"[{setting}] {status}: komponen {ref_c.shape}, skor {ref_s.shape}, "
-              f"selisih maks {worst:.3g}")
+        status = "IDENTICAL" if not bad else "DIFFERENT"
+        print(f"[{setting}] {status}: components {ref_c.shape}, scores {ref_s.shape}, "
+              f"max difference {worst:.3g}")
         for r in bad:
-            print(f"    {r['jenis']} PC{r['pc']}: maks {r['maks']:.3g}")
+            print(f"    {r['jenis']} PC{r['pc']}: max {r['maks']:.3g}")
         ok = ok and not bad
-    print("SEMUA IDENTIK dalam toleransi spec" if ok else "ADA YANG GAGAL")
+    print("ALL IDENTICAL within the spec tolerance" if ok else "SOME FAILED")
     return 0 if ok else 1
 
 
