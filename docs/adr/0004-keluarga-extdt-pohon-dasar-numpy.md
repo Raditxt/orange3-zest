@@ -15,7 +15,7 @@ zestcore, then an Orange adapter, then a thin widget; for ExtDT the adapter is a
 `Learner`/`Model` pair).
 
 Facts that bind all the options below. Paths relative to
-`D:\Orange\Lib\site-packages\`.
+Orange's `Lib\site-packages\`.
 
 - **Orange's Tree is not sklearn.** The Tree widget uses Orange's `TreeLearner`:
   information gain in bits, threshold = the largest data value on the left side, NaN is

@@ -96,7 +96,9 @@ is covered with a white box. In `heart_zestpca_warning.png` white boxes cover th
 above, to the right of, and below the Zest PCA (1) window (the top-right and bottom-right
 corners of the image). Those areas contained windows of other applications that were
 captured by accident and are not part of Orange. The contents of the Orange windows are
-unchanged.
+unchanged. This screenshot was taken before the GUI text was translated, so the warning
+and the widget description appear in Indonesian; the current English text is the
+`ShapeWarning` message in `zestcore/pca.py`.
 
 The Python Scripts in these `.ows` files build the `np.save` path from the location of
 `orangecontrib.zest`, so they write into this repo when the add-on is installed with
@@ -108,8 +110,7 @@ The Python Scripts in these `.ows` files build the `np.save` path from the locat
 - **bank-full is not stored in the repo** (see `docs/orange-pca-internals.md`, scope
   limits). The File widget reads `bank-full.csv` with `y` as the target, so the 16
   attributes become 51 columns. Tests and notebooks read it through `tests/datasets.py`
-  (`../magang-datamining/datasets/bank-full.csv` or the `ZEST_BANK_FULL` environment
-  variable).
+  (see the repo README, "bank-full data").
 - **Save Data fails to write `.pkl` for the Components output.** The resulting file is
   0 bytes. Full-precision components were therefore taken through the Python Script
   widget:
