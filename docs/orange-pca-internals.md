@@ -221,7 +221,10 @@ Accepted behaviours of the sparse check (Raditya, 1 Dec 2026; no extra code):
    `too_few_rows` check before the fit guards the widget (test). A direct adapter call
    with Normalize still raises it.
 3. `preprocessors=()`: only the type of X decides. csr without flags is rejected; dense X
-   flagged sparse is accepted.
+   flagged sparse is accepted. With the default preprocessors, csr without flags matches
+   the OWPCA projector (test; iris, 4 components, rtol=1e-5, atol=1e-8): maximum
+   difference 0 for components and variance ratio; for scores 5.6e-17 (Normalize ON) and
+   2.8e-17 (OFF).
 4. Sparse with extreme values, Normalize ON: `Normalize` can raise `OverflowError` before
    `fit` is reached, shown as `value_too_large`; `to_sparse()` data showed `sparse_data`
    before. Dense data with the same values overflows too, so the message names the real
@@ -233,9 +236,12 @@ Accepted behaviours of the sparse check (Raditya, 1 Dec 2026; no extra code):
 Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the widget polish 2 list):
 
 - Very large values, Normalize OFF: one 1e200 column next to a normal one sends non-finite
-  Transformed Data without a message (OWPCA too). Columns scaled 1e154 and 1e-200, or
-  1e308 with n = 2, show `trivial_components` although the data is not constant (OWPCA
-  too).
+  Transformed Data without a message (OWPCA too). Columns scaled 1e154 and 1e-200
+  show `trivial_components` although the data is not constant (OWPCA too). 1e308 with
+  n = 2 depends on the data (corrected 26 Dec 2026): 2x3 tables from
+  `np.random.default_rng(seed).uniform(-1, 1, size=(2, 3)) * 1e308`, seeds 0-29, gave
+  `trivial_components` 18 times, `not_converged` 11 and `no_usable_attributes` 1. OWPCA
+  was not rechecked for this case.
 - 1e308 with n = 2, Normalize ON: `value_too_large`, not `no_usable_attributes`.
 - `ShapeWarning` stays visible next to `not_converged`, although there is no result
   (fixed 26 Dec 2026, see widget polish 2).
@@ -246,13 +252,14 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the widget po
 
 - Install ruff officially and run `ruff check .` in CI (done 26 Dec 2026: `dev` group in
   `pyproject.toml`, Lint step in CI). It was not run on the part 1 commits.
-- Test duplication in `tests/test_owzestpca.py`: the `compare` block, the output pair, the
-  send/wait/compare-state loop (`assert_sequence_like_owpca` and the constant data test),
-  the active-text + outputs-`None` block of `assert_only_error` repeated in the
-  `not_converged` and `fit_failed` tests, the overlap of
+- Test duplication in `tests/test_owzestpca.py` (done 26 Dec 2026): the `compare` block,
+  the output pair, the send/wait/compare-state loop (`assert_sequence_like_owpca` and
+  the constant data test), the active-text + outputs-`None` block of `assert_only_error`
+  repeated in the `not_converged` and `fit_failed` tests, the overlap of
   `test_error_clears_previous_outputs` with the n < 2 test, and the Msg text and loop of
   `test_sparse_data_shown_as_error` repeated in
-  `test_dense_flagged_sparse_shown_as_error`.
+  `test_dense_flagged_sparse_shown_as_error`. The dataset loop stays in both sparse
+  tests: they vary different settings.
 - Review notes on readability (judgement calls; the widget is the template):
   `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
   `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
