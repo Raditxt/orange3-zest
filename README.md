@@ -185,7 +185,8 @@ $env:ZEST_BANK_FULL = "C:\path\to\bank-full.csv"
 Lint (rules in `pyproject.toml`, `[tool.ruff.lint]`):
 
 ```powershell
-ruff check .
+python -m pip install --group dev   # needs pip >= 25.1
+python -m ruff check .
 ```
 
 How to re-run the notebooks is described in

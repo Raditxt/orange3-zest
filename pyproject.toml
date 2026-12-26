@@ -17,6 +17,11 @@ dependencies = ["numpy>=2.1"]
 [project.optional-dependencies]
 orange = ["Orange3>=3.40"]
 
+# Development tools, not part of the published package. Needs pip >= 25.1:
+# pip install --group dev
+[dependency-groups]
+dev = ["ruff==0.17.6"]
+
 [project.entry-points."orange3.addon"]
 zest = "orangecontrib.zest"
 
