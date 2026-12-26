@@ -27,6 +27,10 @@ from orangecontrib.zest.widgets import owzestpca
 from orangecontrib.zest.widgets.owzestpca import OWZestPCA
 
 
+SPARSE_TEXT = "Zest PCA does not support sparse data yet. Convert it to dense data first."
+TOO_LARGE_TEXT = "Data values are too large to compute. Scale the data down."
+
+
 def names(domain):
     """(attributes, class, metas) as names."""
     return tuple([v.name for v in part]
@@ -44,41 +48,53 @@ class TestOWZestPCA(WidgetTest):
         # export, Msg base classes)
         self.widget = self.create_widget(OWZestPCA)
 
-    def run_owpca(self, data, settings):
-        ref = self.create_widget(OWPCA, stored_settings=settings)
-        self.send_signal(ref.Inputs.data, data, widget=ref)
-        self.wait_until_finished(widget=ref)
-        return (self.get_output(ref.Outputs.transformed_data, widget=ref),
-                self.get_output(ref.Outputs.components, widget=ref))
+    def send(self, w, data):
+        """Send data and wait for the outputs: OWPCA fits in a thread."""
+        self.send_signal(w.Inputs.data, data, widget=w)
+        self.wait_until_finished(widget=w)
 
-    def run_zest(self, data, settings):
-        got = self.create_widget(OWZestPCA, stored_settings=settings)
-        self.send_signal(got.Inputs.data, data, widget=got)
-        return (self.get_output(got.Outputs.transformed_data, widget=got),
-                self.get_output(got.Outputs.components, widget=got))
+    def outputs(self, w):
+        """(Transformed Data, Components); both widgets use the same output names."""
+        return (self.get_output(w.Outputs.transformed_data, widget=w),
+                self.get_output(w.Outputs.components, widget=w))
+
+    def run_widget(self, widget_class, data, settings):
+        w = self.create_widget(widget_class, stored_settings=settings)
+        self.send(w, data)
+        return self.outputs(w)
+
+    @staticmethod
+    def spin_state(w):
+        """(setting, spin value, spin upper limit)."""
+        spin = w.controls.ncomponents
+        return w.ncomponents, spin.value(), spin.maximum()
+
+    @staticmethod
+    def eigh_fails():
+        """Simulated: whether real data triggers LinAlgError depends on LAPACK."""
+        return patch("numpy.linalg.eigh", side_effect=np.linalg.LinAlgError("x"))
+
+    @staticmethod
+    def projection_fails():
+        """The fit succeeds but model(data) fails."""
+        return patch.object(ZestPCAModel, "__call__", side_effect=ValueError("x"))
 
     def test_iris_output_equals_owpca(self):
         data = Table("iris")
-        n_null = zero_variance_count(data)
         for settings in ({"ncomponents": 2, "normalize": True},
                          {"ncomponents": 4, "normalize": False}):
             with self.subTest(**settings):
-                ref_t, ref_c = self.run_owpca(data, settings)
-                got_t, got_c = self.run_zest(data, settings)
+                ref_t, ref_c = ref = self.run_widget(OWPCA, data, settings)
+                got_t, got_c = got = self.run_widget(OWZestPCA, data, settings)
 
-                # Structure: PC names, original class/metas, "variance" per PC, Components
-                # columns (names only: Variable.__eq__ also compares compute_value)
-                self.assertEqual(names(got_t.domain), names(ref_t.domain))
+                # Structure: "variance" per PC, Components columns (names only:
+                # Variable.__eq__ also compares compute_value)
                 self.assertEqual(
                     [a.attributes["variance"] for a in got_t.domain.attributes],
                     [a.attributes["variance"] for a in ref_t.domain.attributes])
                 self.assertEqual(names(got_c.domain), names(ref_c.domain))
                 self.assertEqual(list(got_c.metas[:, 0]), list(ref_c.metas[:, 0]))
-
-                rows = compare(ref_c.X, ref_t.X, got_c.X, got_t.X, n_null)
-                rows += compare_variance(ref_c.metas[:, 1].astype(float),
-                                         got_c.metas[:, 1].astype(float), n_null)
-                self.assertEqual([r for r in rows if not r["allclose"]], [])
+                self.assert_outputs_match(got, ref, data)
 
     def test_component_limit_equals_owpca(self):
         """The spin's upper limit (what the user sees) = OWPCA's MAX_COMPONENTS."""
@@ -91,6 +107,7 @@ class TestOWZestPCA(WidgetTest):
         return patch.object(ZestPCA, "fit", autospec=True, wraps=ZestPCA.fit)
 
     def assert_outputs_match(self, got, ref, data):
+        """Same PC names and original class/metas, and equal numbers."""
         (got_t, got_c), (ref_t, ref_c) = got, ref
         self.assertEqual(names(got_t.domain), names(ref_t.domain))
         n_null = zero_variance_count(data)
@@ -107,10 +124,10 @@ class TestOWZestPCA(WidgetTest):
                 with self.count_fits() as fit:
                     w.controls.ncomponents.setValue(k)
                 self.assertEqual(fit.call_count, 0)
-                got = (self.get_output(w.Outputs.transformed_data),
-                       self.get_output(w.Outputs.components))
+                got = self.outputs(w)
                 self.assertEqual(len(got[0].domain.attributes), k)
-                ref = self.run_owpca(data, {"ncomponents": k, "normalize": True})
+                ref = self.run_widget(
+                    OWPCA, data, {"ncomponents": k, "normalize": True})
                 self.assert_outputs_match(got, ref, data)
 
     def test_toggle_normalize_refits(self):
@@ -122,24 +139,30 @@ class TestOWZestPCA(WidgetTest):
                     w.controls.normalize.click()
                 self.assertEqual(w.normalize, normalize)
                 self.assertEqual(fit.call_count, 1)
-                got = (self.get_output(w.Outputs.transformed_data),
-                       self.get_output(w.Outputs.components))
-                ref = self.run_owpca(data, {"ncomponents": 2, "normalize": normalize})
+                got = self.outputs(w)
+                ref = self.run_widget(
+                    OWPCA, data, {"ncomponents": 2, "normalize": normalize})
                 self.assert_outputs_match(got, ref, data)
 
-    def assert_only_error(self, data, name, text, settings=None):
-        """Only Error `name` is active, with the exact text, and the outputs are empty;
-        then iris clears it. [:]: see test_constant_data_warning_text."""
-        w = self.create_widget(OWZestPCA, stored_settings=settings)
-        self.send_signal(w.Inputs.data, data, widget=w)
+    def assert_error(self, w, name, text):
+        """Only Error `name` is active, with the exact text, and the outputs are empty.
+        [:]: see test_constant_data_warning_text."""
         self.assertEqual([str(m)[:] for m in w.Error.active], [text])
         self.assertTrue(getattr(w.Error, name).is_shown())
-        self.assertIsNone(self.get_output(w.Outputs.transformed_data, widget=w))
-        self.assertIsNone(self.get_output(w.Outputs.components, widget=w))
+        self.assertEqual(self.outputs(w), (None, None))
 
-        self.send_signal(w.Inputs.data, Table("iris"), widget=w)
+    def assert_only_error(self, data, name, text, settings=None):
+        """iris, then data: the error replaces the outputs of iris. Then iris again
+        clears the error."""
+        w = self.create_widget(OWZestPCA, stored_settings=settings)
+        iris = Table("iris")
+        self.send(w, iris)
+        self.assertNotIn(None, self.outputs(w))
+        self.send(w, data)
+        self.assert_error(w, name, text)
+        self.send(w, iris)
         self.assertEqual(list(w.Error.active), [])
-        self.assertIsNotNone(self.get_output(w.Outputs.transformed_data, widget=w))
+        self.assertNotIn(None, self.outputs(w))
 
     def assert_sequence_like_owpca(self, sequence):
         """Send a sequence of data to both widgets; the setting, the number of columns,
@@ -151,14 +174,11 @@ class TestOWZestPCA(WidgetTest):
         got = self.create_widget(OWZestPCA, stored_settings=settings)
         for i, data in enumerate(sequence):
             with self.subTest(step=i):
-                self.send_signal(ref.Inputs.data, data, widget=ref)
-                self.wait_until_finished(widget=ref)
-                self.send_signal(got.Inputs.data, data, widget=got)
                 states = []
                 for w in (ref, got):
-                    out = self.get_output(w.Outputs.transformed_data, widget=w)
-                    states.append((w.ncomponents, w.controls.ncomponents.value(),
-                                   w.controls.ncomponents.maximum(),
+                    self.send(w, data)
+                    out, _ = self.outputs(w)
+                    states.append((self.spin_state(w),
                                    None if out is None else len(out.domain.attributes)))
                 self.assertEqual(states[1], states[0])
                 self.assertEqual(got.controls.ncomponents.minimum(), 1)
@@ -192,20 +212,14 @@ class TestOWZestPCA(WidgetTest):
                 ref = self.create_widget(OWPCA, stored_settings=settings)
                 got = self.create_widget(OWZestPCA, stored_settings=settings)
                 for data, trivial in ((constant_table(value), True), (iris, False)):
-                    self.send_signal(ref.Inputs.data, data, widget=ref)
-                    self.wait_until_finished(widget=ref)
-                    self.send_signal(got.Inputs.data, data, widget=got)
                     outputs = []
                     for w in (got, ref):
+                        self.send(w, data)
                         self.assertEqual(w.Warning.trivial_components.is_shown(), trivial)
-                        out = (self.get_output(w.Outputs.transformed_data, widget=w),
-                               self.get_output(w.Outputs.components, widget=w))
+                        out = self.outputs(w)
                         self.assertEqual([o is None for o in out], [trivial, trivial])
                         outputs.append(out)
-                    self.assertEqual((got.ncomponents, got.controls.ncomponents.value()),
-                                     (ref.ncomponents, ref.controls.ncomponents.value()))
-                    self.assertEqual(got.controls.ncomponents.maximum(),
-                                     ref.controls.ncomponents.maximum())
+                    self.assertEqual(self.spin_state(got), self.spin_state(ref))
                 self.assert_outputs_match(*outputs, iris)
 
     def test_constant_data_warning_text(self):
@@ -237,8 +251,7 @@ class TestOWZestPCA(WidgetTest):
         self.assertIsNotNone(self.get_output(w.Outputs.transformed_data))
 
         self.send_signal(w.Inputs.data, None)
-        self.assertIsNone(self.get_output(w.Outputs.transformed_data))
-        self.assertIsNone(self.get_output(w.Outputs.components))
+        self.assertEqual(self.outputs(w), (None, None))
 
     def test_shape_outside_spec_shown_as_warning(self):
         """heart_disease[:100]: 100x25 after Continuize, n < 10p (ADR 0001)."""
@@ -253,22 +266,19 @@ class TestOWZestPCA(WidgetTest):
 
     def test_shape_outside_spec_hidden_without_result(self):
         """The text says the results are approximate, so it must not appear when there
-        are none. Every table here has n < 10p; the two failures are simulated."""
+        are none. Every table here has n < 10p."""
         w = self.widget
         heart = Table("heart_disease")[:100]
         constant = Table.from_numpy(None, np.full((20, 3), 3.0))
-        eigh_fails = patch("numpy.linalg.eigh", side_effect=np.linalg.LinAlgError("x"))
-        projection_fails = patch.object(
-            ZestPCAModel, "__call__", side_effect=ValueError("x"))
         for case, data, context, message in (
-                ("eigh", heart, eigh_fails, w.Error.not_converged),
-                ("projection", heart, projection_fails, w.Error.fit_failed),
+                ("eigh", heart, self.eigh_fails(), w.Error.not_converged),
+                ("projection", heart, self.projection_fails(), w.Error.fit_failed),
                 ("constant", constant, nullcontext(), w.Warning.trivial_components)):
             with self.subTest(case=case):
                 with context:
                     self.send_signal(w.Inputs.data, data)
                 self.assertTrue(message.is_shown())
-                self.assertIsNone(self.get_output(w.Outputs.transformed_data))
+                self.assertEqual(self.outputs(w), (None, None))
                 self.assertFalse(w.Warning.shape_outside_spec.is_shown())
 
     def test_fewer_than_two_rows_shown_as_error(self):
@@ -277,21 +287,6 @@ class TestOWZestPCA(WidgetTest):
                 self.assert_only_error(
                     Table("iris")[:n], "too_few_rows",
                     f"PCA needs at least 2 rows; this data has {n}.")
-
-    def test_error_clears_previous_outputs(self):
-        """iris[:1] after iris: the error is shown and the previous outputs are cleared."""
-        w = self.widget
-        iris = Table("iris")
-        self.send_signal(w.Inputs.data, iris)
-        self.send_signal(w.Inputs.data, iris[:1])
-        self.assertTrue(w.Error.too_few_rows.is_shown())
-        self.assertIn("at least 2 rows", str(w.Error.too_few_rows))
-        self.assertIsNone(self.get_output(w.Outputs.transformed_data))
-        self.assertIsNone(self.get_output(w.Outputs.components))
-
-        self.send_signal(w.Inputs.data, iris)
-        self.assertFalse(w.Error.too_few_rows.is_shown())
-        self.assertIsNotNone(self.get_output(w.Outputs.transformed_data))
 
     def test_no_attributes_shown_as_error(self):
         """Only a class or only metas; n = 0 without attributes is still this case."""
@@ -309,9 +304,7 @@ class TestOWZestPCA(WidgetTest):
         for name in ("iris", "heart_disease"):
             with self.subTest(name=name):
                 self.assert_only_error(
-                    Table(name).to_sparse(), "sparse_data",
-                    "Zest PCA does not support sparse data yet. Convert it to dense "
-                    "data first.")
+                    Table(name).to_sparse(), "sparse_data", SPARSE_TEXT)
 
     def test_dense_flagged_sparse_shown_as_error(self):
         """X comes in dense but becomes sparse in Continuize."""
@@ -319,9 +312,7 @@ class TestOWZestPCA(WidgetTest):
             for normalize in (True, False):
                 with self.subTest(name=name, normalize=normalize):
                     self.assert_only_error(
-                        sparse_flagged(Table(name)), "sparse_data",
-                        "Zest PCA does not support sparse data yet. Convert it to dense "
-                        "data first.",
+                        sparse_flagged(Table(name)), "sparse_data", SPARSE_TEXT,
                         {"normalize": normalize})
 
     def test_csr_without_sparse_flag_equals_owpca(self):
@@ -330,8 +321,8 @@ class TestOWZestPCA(WidgetTest):
         for normalize in (True, False):
             with self.subTest(normalize=normalize):
                 settings = {"ncomponents": 4, "normalize": normalize}
-                self.assert_outputs_match(self.run_zest(data, settings),
-                                          self.run_owpca(data, settings), data)
+                self.assert_outputs_match(self.run_widget(OWZestPCA, data, settings),
+                                          self.run_widget(OWPCA, data, settings), data)
 
     def test_sparse_single_row_shown_as_row_count_error(self):
         """Normalize raises a raw ValueError on a 1-row sparse table, before the sparse
@@ -360,24 +351,18 @@ class TestOWZestPCA(WidgetTest):
                         "values too large).", {"normalize": normalize})
 
     def test_eigen_not_converged_shown_as_error(self):
-        """LinAlgError is simulated: whether real data triggers it depends on LAPACK."""
-        w = self.widget
-        with patch("numpy.linalg.eigh", side_effect=np.linalg.LinAlgError("x")):
-            self.send_signal(w.Inputs.data, Table("iris"))
-        self.assertEqual(
-            [str(m)[:] for m in w.Error.active],
-            ["PCA computation failed (eigenvalues did not converge). "
-             "Check for very large values."])
-        self.assertTrue(w.Error.not_converged.is_shown())
-        self.assertIsNone(self.get_output(w.Outputs.transformed_data))
-        self.assertIsNone(self.get_output(w.Outputs.components))
+        with self.eigh_fails():
+            self.send(self.widget, Table("iris"))
+        self.assert_error(
+            self.widget, "not_converged",
+            "PCA computation failed (eigenvalues did not converge). "
+            "Check for very large values.")
 
     def test_value_too_large_shown_as_error(self):
         """1e200 with Normalize ON: Normalize raises OverflowError (OWPCA too)."""
         big = np.random.default_rng(0).normal(size=(100, 3)) * 1e200
         self.assert_only_error(
-            Table.from_numpy(None, big), "value_too_large",
-            "Data values are too large to compute. Scale the data down.",
+            Table.from_numpy(None, big), "value_too_large", TOO_LARGE_TEXT,
             {"normalize": True})
 
     def test_sparse_extreme_values_shown_as_value_too_large_error(self):
@@ -386,23 +371,18 @@ class TestOWZestPCA(WidgetTest):
         for make_sparse in (Table.to_sparse, sparse_flagged):
             with self.subTest(make_sparse=make_sparse.__name__):
                 self.assert_only_error(
-                    make_sparse(extreme), "value_too_large",
-                    "Data values are too large to compute. Scale the data down.",
+                    make_sparse(extreme), "value_too_large", TOO_LARGE_TEXT,
                     {"normalize": True})
 
     def test_other_value_error_shown_with_original_text(self):
         """Text that looks like an sklearn message is still fit_failed: cases are not
         recognized by their text."""
-        w = self.widget
         for text in ("Found array with 0 feature(s)", "value {odd}"):
             with self.subTest(text=text):
                 with patch.object(ZestPCA, "fit", side_effect=ValueError(text)):
-                    self.send_signal(w.Inputs.data, Table("iris"))
-                self.assertEqual([str(m)[:] for m in w.Error.active],
-                                 [f"PCA could not be computed. Details: {text}"])
-                self.assertTrue(w.Error.fit_failed.is_shown())
-                self.assertIsNone(self.get_output(w.Outputs.transformed_data))
-                self.assertIsNone(self.get_output(w.Outputs.components))
+                    self.send(self.widget, Table("iris"))
+                self.assert_error(self.widget, "fit_failed",
+                                  f"PCA could not be computed. Details: {text}")
 
     def test_other_exception_not_caught(self):
         """A program bug (as opposed to a data problem) must not be disguised as an
@@ -412,14 +392,12 @@ class TestOWZestPCA(WidgetTest):
                 self.send_signal(self.widget.Inputs.data, Table("iris"))
 
     def test_failed_projection_clears_outputs(self):
-        """Fit succeeds but model(data) fails: there must be no half-finished result."""
+        """There must be no half-finished result."""
         w = self.widget
-        self.send_signal(w.Inputs.data, Table("iris"))
-        with patch.object(ZestPCAModel, "__call__", side_effect=ValueError("x")):
-            self.send_signal(w.Inputs.data, Table("heart_disease"))
-        self.assertTrue(w.Error.fit_failed.is_shown())
-        self.assertIsNone(self.get_output(w.Outputs.transformed_data))
-        self.assertIsNone(self.get_output(w.Outputs.components))
+        self.send(w, Table("iris"))
+        with self.projection_fails():
+            self.send(w, Table("heart_disease"))
+        self.assert_error(w, "fit_failed", "PCA could not be computed. Details: x")
         self.assertEqual(w.controls.ncomponents.maximum(), 4)
 
     def test_two_rows_accepted(self):
@@ -435,8 +413,7 @@ class TestOWZestPCA(WidgetTest):
         w = self.widget
         w.ncomponents = 3
         w.commit()
-        self.assertIsNone(self.get_output(w.Outputs.transformed_data))
-        self.assertIsNone(self.get_output(w.Outputs.components))
+        self.assertEqual(self.outputs(w), (None, None))
 
         self.send_signal(w.Inputs.data, Table("iris"))
         self.assertEqual(len(self.get_output(w.Outputs.transformed_data).domain.attributes), 3)
@@ -448,8 +425,8 @@ class TestOWZestPCA(WidgetTest):
         iris = Table("iris")
         train, test = iris[::2], iris[1::2]
         settings = {"ncomponents": 4, "normalize": True}
-        ref_t, ref_c = self.run_owpca(train, settings)
-        got_t, got_c = self.run_zest(train, settings)
+        ref_t, ref_c = self.run_widget(OWPCA, train, settings)
+        got_t, got_c = self.run_widget(OWZestPCA, train, settings)
 
         ref_new = test.transform(ref_t.domain).X
         got_new = test.transform(got_t.domain).X
