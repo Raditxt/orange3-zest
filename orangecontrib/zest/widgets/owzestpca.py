@@ -115,6 +115,8 @@ class OWZestPCA(OWWidget):
         if model is not None and not self._has_finite_ratio(model):
             self.Warning.trivial_components()
             model = transformed = None
+        if model is None:  # no result, so nothing to call approximate
+            self.Warning.shape_outside_spec.clear()
         self._model, self._transformed = model, transformed
         if model is not None:
             self._limit_components(len(model.components_))

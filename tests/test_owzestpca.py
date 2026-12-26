@@ -5,6 +5,7 @@ are compared with compare() (tie/sign and null-space rules, spec tolerance rtol=
 atol=1e-8); the variance ratio with compare_variance().
 """
 import ast
+from contextlib import nullcontext
 from importlib.metadata import entry_points
 from pathlib import Path
 from unittest.mock import patch
@@ -249,6 +250,26 @@ class TestOWZestPCA(WidgetTest):
 
         self.send_signal(w.Inputs.data, Table("iris"))
         self.assertFalse(w.Warning.shape_outside_spec.is_shown())
+
+    def test_shape_outside_spec_hidden_without_result(self):
+        """The text says the results are approximate, so it must not appear when there
+        are none. Every table here has n < 10p; the two failures are simulated."""
+        w = self.widget
+        heart = Table("heart_disease")[:100]
+        constant = Table.from_numpy(None, np.full((20, 3), 3.0))
+        eigh_fails = patch("numpy.linalg.eigh", side_effect=np.linalg.LinAlgError("x"))
+        projection_fails = patch.object(
+            ZestPCAModel, "__call__", side_effect=ValueError("x"))
+        for case, data, context, message in (
+                ("eigh", heart, eigh_fails, w.Error.not_converged),
+                ("projection", heart, projection_fails, w.Error.fit_failed),
+                ("constant", constant, nullcontext(), w.Warning.trivial_components)):
+            with self.subTest(case=case):
+                with context:
+                    self.send_signal(w.Inputs.data, data)
+                self.assertTrue(message.is_shown())
+                self.assertIsNone(self.get_output(w.Outputs.transformed_data))
+                self.assertFalse(w.Warning.shape_outside_spec.is_shown())
 
     def test_fewer_than_two_rows_shown_as_error(self):
         for n in (0, 1):

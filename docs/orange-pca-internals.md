@@ -237,14 +237,15 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the widget po
   1e308 with n = 2, show `trivial_components` although the data is not constant (OWPCA
   too).
 - 1e308 with n = 2, Normalize ON: `value_too_large`, not `no_usable_attributes`.
-- `ShapeWarning` stays visible next to `not_converged`, although there is no result.
+- `ShapeWarning` stays visible next to `not_converged`, although there is no result
+  (fixed 26 Dec 2026, see widget polish 2).
 - `ZestPCA(preprocessors=())` on 0 attributes still raises a plain `ValueError`. The
   widget cannot reach this.
 
 ### Widget polish 2: open list
 
-- Install ruff officially and run `ruff check .` in CI. It was not run on the part 1
-  commits.
+- Install ruff officially and run `ruff check .` in CI (done 26 Dec 2026: `dev` group in
+  `pyproject.toml`, Lint step in CI). It was not run on the part 1 commits.
 - Test duplication in `tests/test_owzestpca.py`: the `compare` block, the output pair, the
   send/wait/compare-state loop (`assert_sequence_like_owpca` and the constant data test),
   the active-text + outputs-`None` block of `assert_only_error` repeated in the
@@ -255,7 +256,7 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the widget po
 - Review notes on readability (judgement calls; the widget is the template):
   `OWZestPCA.fit` mixes checks, warning capture, the error map, and the spin limit, with
   `fitted` and `model` naming one object; `_check_data` hides that it shows errors.
-- Known gaps of item 4, decided by Raditya 30 Nov 2026 (2 and 3 not implemented yet):
+- Known gaps of item 4, decided by Raditya 30 Nov 2026:
   1. **Sparse, must be done before the golden rule guide (done 1 Dec 2026, `07927f6`):**
      check `sp.issparse(X)` in the adapter after preprocessing and raise a typed
      exception, which the widget maps to the `sparse_data` Msg. This revises "check
@@ -264,7 +265,9 @@ Known gaps, not changed in part 1 (probe 30 Nov 2026; decisions in the widget po
      sparse). Scheduling note: the golden rule is dated 1 Dec and widget polish 2 4 Dec in
      Notion (PM's schedule).
   2. **Extreme values, Normalize OFF:** known limitation, OWPCA behaves the same. No code.
-  3. **`ShapeWarning`:** clear it when the fit fails.
+  3. **`ShapeWarning`:** clear it when the fit fails (done 26 Dec 2026). It is cleared
+     whenever there is no result: failed fit, failed projection, and constant data next
+     to `trivial_components`.
 
 Backlog, outside widget polish 2: sparse support.
 
@@ -510,6 +513,8 @@ Raditya's decisions (25 Nov 2026):
    message on as is through `Warning.shape_outside_spec = Msg("{}")`. The alternative
    (filtering `UserWarning` by message text) was rejected because it breaks if the text
    changes.
+   **Revised 26 Dec 2026 (widget polish 2):** the message is cleared when there is no
+   result (failed fit, failed projection, constant data).
 2. **`Error.fit_failed = Msg("{}")`** catches `ValueError` (for example zestcore
    rejecting n < 2) and clears the outputs. It does not mirror OWPCA's
    `no_features`/`no_instances`.

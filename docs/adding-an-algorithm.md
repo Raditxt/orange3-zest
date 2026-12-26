@@ -128,7 +128,8 @@ Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
    `LinAlgError`) are `ValueError` subclasses. Do not catch `Exception`.
 3. Checks that only need the input table (no attributes, too few rows) run in the widget
    before fitting. Checks that depend on the preprocessed data run in the adapter.
-4. Warnings raised by the core are shown as widget warnings.
+4. Warnings raised by the core are shown as widget warnings. A warning that describes the
+   result (such as `ShapeWarning`) is cleared when there is no result.
 5. When fitting fails, the widget clears its outputs.
 
 The widget never parses error text from NumPy, scikit-learn or Orange.
