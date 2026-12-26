@@ -75,6 +75,8 @@ outputs.
   after Orange preprocessing (for example `Table.to_sparse()`, or all attributes flagged
   sparse) show an error. A csr X without sparse flags is accepted, because Continuize
   makes it dense.
+- With Normalize OFF, extreme values (for example one column around 1e200) can give
+  non-finite results without a message, as in Orange's PCA widget.
 - The fit runs synchronously (no thread), which is fast enough for data the size of
   bank-full (45211 × 51).
 
@@ -175,8 +177,7 @@ QT_QPA_PLATFORM=offscreen pytest tests -q
 The [Bank Marketing (UCI)](https://archive.ics.uci.edu/dataset/222/bank+marketing)
 dataset is not stored in the repo. Tests that use it read `bank-full.csv` from the path
 in the `ZEST_BANK_FULL` environment variable and are skipped automatically if the file is
-missing. In CI these tests are always skipped (62 passed, 9 skipped); with the data, all
-71 tests pass.
+missing. In CI these tests are always skipped.
 
 ```powershell
 $env:ZEST_BANK_FULL = "C:\path\to\bank-full.csv"
