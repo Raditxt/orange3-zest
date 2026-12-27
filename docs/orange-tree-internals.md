@@ -118,9 +118,10 @@ brute-force NumPy recomputation in the proof script, not by reading the code.
 - Why only one column: `petal length` and `petal width` are tied at the iris root
   (Claim 2). Orange always takes the smallest index, but sklearn visits the features in
   an order drawn from `random_state`, so with all four columns its root is either
-  `petal length` at 2.45 or `petal width` at 0.8 (102 and 98 of the seeds 0-199). The
-  proof therefore compares the threshold convention on one attribute; it does **not**
-  show that sklearn picks the same root attribute as Orange.
+  `petal length` at 2.45 or `petal width` at 0.8 (102 and 98 of the seeds 0-199,
+  printed by `check_claim4`). The proof therefore compares the threshold convention on
+  one attribute; it does **not** show that sklearn picks the same root attribute as
+  Orange.
 - Numeric scores are multiplied by the fraction of non-NaN rows
   (`classification/tree.py:157`, `regression/tree.py:117`), see Claim 5.
 

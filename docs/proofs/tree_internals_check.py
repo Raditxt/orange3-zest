@@ -10,6 +10,8 @@ heart_disease (classification with mixed discrete/numeric attributes and NaN; al
 used for regression with the target "max HR").
 """
 
+from collections import Counter
+
 import numpy as np
 
 import Orange
@@ -282,14 +284,26 @@ def check_claim4():
     assert branches == [0, 1]
     assert [c.description for c in r.children] == ["≤ 1.9", "> 1.9"]
 
-    # sklearn reference: same partition, midpoint threshold. Fitted on petal length only:
-    # petal width ties with it at the iris root (Claim 2), and sklearn breaks the tie by
-    # random_state (2.45 on petal length or 0.8 on petal width).
+    # sklearn on all four columns: petal length and petal width tie at the iris root
+    # (Claim 2), and sklearn breaks the tie by random_state.
     from Orange.classification import SklTreeLearner
+    roots = Counter()
+    for seed in range(200):
+        tree = SklTreeLearner(criterion="entropy", random_state=seed)(IRIS).skl_model.tree_
+        roots[IRIS.domain.attributes[tree.feature[0]].name,
+              round(float(tree.threshold[0]), 4)] += 1
+    print("sklearn (entropy, all columns) root over random_state 0-199:")
+    for (name, threshold), count in sorted(roots.items()):
+        print(f"  {name} threshold {threshold:.2f}: {count} seeds")
+    assert set(roots) == {("petal length", 2.45), ("petal width", 0.8)}
+
+    # sklearn reference: same partition, midpoint threshold. Fitted on petal length only,
+    # so that the tie cannot change the root.
     petal_length = IRIS.transform(
         Domain([IRIS.domain["petal length"]], IRIS.domain.class_var))
     skl = SklTreeLearner(criterion="entropy", random_state=0)(petal_length).skl_model
-    print(f"sklearn (entropy, petal length only) root: feature {skl.tree_.feature[0]} "
+    root_name = petal_length.domain.attributes[skl.tree_.feature[0]].name
+    print(f"sklearn (entropy, petal length only) root: {root_name} "
           f"threshold {skl.tree_.threshold[0]:.2f} = (1.9 + 3.0) / 2")
     assert np.isclose(skl.tree_.threshold[0], (1.9 + 3.0) / 2)
 

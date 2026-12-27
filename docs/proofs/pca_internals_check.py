@@ -252,11 +252,11 @@ def check_claim6():
         print("sklearn n_components=100 on iris: ValueError:", str(e)[:70], "...")
 
     # (d) The number of components chosen in the widget (ncomponents) does not change the fit
-    class FakeWidgetFive:
+    class FakeWidgetFiveComponents:
         normalize = True
         ncomponents = 5
     a = _widget_projector()(Table("heart_disease")).proj
-    b = OWPCA._create_projector(FakeWidgetFive())(Table("heart_disease")).proj
+    b = OWPCA._create_projector(FakeWidgetFiveComponents())(Table("heart_disease")).proj
     print("ncomponents 2 vs 5: n_components_ =", a.n_components_, b.n_components_,
           "| components_ exactly equal =", np.array_equal(a.components_, b.components_))
 
