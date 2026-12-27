@@ -33,9 +33,9 @@ def main():
             print(f"    {name:<17} CA {ca:.3f}  AUC {auc:.3f}")
         rows = ev.compare(gui, ev.rerun(load_table(dataset)))
         for r in rows:
-            same = r["allclose"] and r["prediksi_sama"]
+            same = r["allclose"] and r["same_predictions"]
             print(f"    script vs GUI {r['learner']:<17} "
-                  f"{'IDENTICAL' if same else 'DIFFERENT'}, max difference {r['maks']:.3g}")
+                  f"{'IDENTICAL' if same else 'DIFFERENT'}, max difference {r['max_diff']:.3g}")
             ok = ok and same
     print("ALL IDENTICAL" if ok else "SOME FAILED")
     return 0 if ok else 1

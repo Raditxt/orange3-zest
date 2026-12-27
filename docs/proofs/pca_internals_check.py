@@ -3,7 +3,7 @@
 Run with Orange's bundled Python:
     python docs/proofs/pca_internals_check.py
 
-Each claim has one check_klaimN() function. The resulting specification is in
+Each claim has one check_claimN() function. The resulting specification is in
 docs/orange-pca-internals.md.
 """
 import Orange
@@ -13,7 +13,7 @@ from Orange.projection import PCA
 from Orange.widgets.unsupervised.owpca import OWPCA
 
 
-def check_klaim1():
+def check_claim1():
     print("=== Claim 1: PCA default preprocessors and what the widget adds ===")
     print("Orange version:", Orange.version.version)
 
@@ -23,22 +23,22 @@ def check_klaim1():
     # (b) The projector the widget builds, without opening the GUI.
     #     _create_projector() only reads self.normalize and self.ncomponents,
     #     so a mock object with those two attributes is enough.
-    class Palsu:
+    class FakeWidget:
         normalize = True     # widget default: Setting(True)
         ncomponents = 2
 
-    proj = OWPCA._create_projector(Palsu())
+    proj = OWPCA._create_projector(FakeWidget())
     print("widget, normalize=True :", [type(p).__name__ for p in proj.preprocessors])
     norm = proj.preprocessors[-1]
     print("  last Normalize       : center =", norm.center,
           "| norm_type =", norm.norm_type)
 
-    Palsu.normalize = False
-    proj = OWPCA._create_projector(Palsu())
+    FakeWidget.normalize = False
+    proj = OWPCA._create_projector(FakeWidget())
     print("widget, normalize=False:", [type(p).__name__ for p in proj.preprocessors])
 
 
-def check_klaim2():
+def check_claim2():
     import numpy as np
     from Orange.data import Domain, ContinuousVariable, DiscreteVariable
 
@@ -69,7 +69,7 @@ def check_klaim2():
     print(out.X)
 
 
-def check_klaim3():
+def check_claim3():
     import numpy as np
 
     print("=== Claim 3: Normalize uses ddof=0, PCA covariance uses ddof=1 ===")
@@ -116,24 +116,24 @@ def check_klaim3():
 
 def _widget_projector():
     """A projector exactly like the PCA widget's with default settings."""
-    class Palsu:
+    class FakeWidget:
         normalize = True
         ncomponents = 2
-    return OWPCA._create_projector(Palsu())
+    return OWPCA._create_projector(FakeWidget())
 
 
-def check_klaim4():
+def check_claim4():
     import numpy as np
 
     print("=== Claim 4: the solver chosen by svd_solver='auto' ===")
     import sklearn
     print("scikit-learn version:", sklearn.__version__)
-    for nama in ["iris", "heart_disease"]:
-        data = Table(nama)
+    for name in ["iris", "heart_disease"]:
+        data = Table(name)
         model = _widget_projector()(data)       # widget path, Normalize ON
         skl = model.proj                        # the fitted sklearn PCA object
         n, p = skl.n_samples_, skl.n_features_in_
-        print(f"{nama:14s} X after preprocessing = {n} x {p} | "
+        print(f"{name:14s} X after preprocessing = {n} x {p} | "
               f"n >= 10p? {n >= 10 * p} (10p = {10 * p}) | "
               f"n_components = {skl.n_components_} | "
               f"_fit_svd_solver = {skl._fit_svd_solver}")
@@ -149,7 +149,7 @@ def check_klaim4():
           "| smallest value =", ev.min())
 
 
-def check_klaim5():
+def check_claim5():
     import numpy as np
 
     print("=== Claim 5: component sign through svd_flip(u_based_decision=False) ===")
@@ -158,15 +158,15 @@ def check_klaim5():
     # (a) Each row of components_: the element with the largest |value| must be
     #     positive. |largest| - |second largest| is printed to see whether any row is
     #     nearly tied (argmax picks the first index on a tie).
-    for nama in ["iris", "heart_disease"]:
-        C = _widget_projector()(Table(nama)).proj.components_
+    for name in ["iris", "heart_disease"]:
+        C = _widget_projector()(Table(name)).proj.components_
         idx = np.abs(C).argmax(axis=1)
-        tanda = C[np.arange(len(C)), idx]
-        urut = np.sort(np.abs(C), axis=1)
-        jarak = urut[:, -1] - urut[:, -2]
-        print(f"{nama:14s} rows = {len(C)} | rows with |largest| element > 0: "
-              f"{int((tanda > 0).sum())} | minimum gap |largest|-|second| = "
-              f"{jarak.min():.3e} (row {jarak.argmin() + 1})")
+        signs = C[np.arange(len(C)), idx]
+        sorted_abs = np.sort(np.abs(C), axis=1)
+        margins = sorted_abs[:, -1] - sorted_abs[:, -2]
+        print(f"{name:14s} rows = {len(C)} | rows with |largest| element > 0: "
+              f"{int((signs > 0).sum())} | minimum gap |largest|-|second| = "
+              f"{margins.min():.3e} (row {margins.argmin() + 1})")
 
     # (b) heart_disease: gaps between consecutive eigenvalues. Repeated eigenvalues
     #     mean their eigenvectors are not unique (free to rotate within that space).
@@ -201,27 +201,27 @@ def check_klaim5():
     pre = data
     for pp in proj.preprocessors:
         pre = pp(pre)
-    nama_kolom = [v.name for v in pre.domain.attributes]
+    column_names = [v.name for v in pre.domain.attributes]
     C0 = proj(data).proj.components_
-    urut = np.sort(np.abs(C0), axis=1)
-    jarak = urut[:, -1] - urut[:, -2]
-    for k in np.where(jarak < 1e-10)[0]:
+    sorted_abs = np.sort(np.abs(C0), axis=1)
+    margins = sorted_abs[:, -1] - sorted_abs[:, -2]
+    for k in np.where(margins < 1e-10)[0]:
         i, j = np.argsort(-np.abs(C0[k]))[:2]
-        print(f"tied row {k + 1:2d} (gap {jarak[k]:.1e}): "
-              f"{nama_kolom[i]} = {C0[k, i]:+.15f}, {nama_kolom[j]} = {C0[k, j]:+.15f}")
+        print(f"tied row {k + 1:2d} (gap {margins[k]:.1e}): "
+              f"{column_names[i]} = {C0[k, i]:+.15f}, {column_names[j]} = {C0[k, j]:+.15f}")
 
     # (e) Same data, row order shuffled (20 times): which of components 1-18 flip
     #     sign compared with the original order?
     rng = np.random.default_rng(0)
-    balik = np.zeros(18, dtype=int)
+    flips = np.zeros(18, dtype=int)
     for _ in range(20):
         C = _widget_projector()(data[rng.permutation(len(data))]).proj.components_
-        balik += np.array([C[k] @ C0[k] < 0 for k in range(18)])
+        flips += np.array([C[k] @ C0[k] < 0 for k in range(18)])
     print("rows shuffled 20x, components 1-18 whose sign flipped at least once:",
-          {k + 1: int(balik[k]) for k in range(18) if balik[k] > 0})
+          {k + 1: int(flips[k]) for k in range(18) if flips[k] > 0})
 
 
-def check_klaim6():
+def check_claim6():
     import numpy as np
     from sklearn.decomposition import PCA as SkPCA
 
@@ -236,10 +236,10 @@ def check_klaim6():
 
     # (b) Truncation min(min(X.shape), 100). X = the data AFTER preprocessing.
     iris = Table("iris")
-    for nama, data in [("iris", iris), ("heart_disease", Table("heart_disease")),
+    for name, data in [("iris", iris), ("heart_disease", Table("heart_disease")),
                        ("iris 3 rows", iris[:3])]:
         skl = _widget_projector()(data).proj
-        print(f"{nama:14s} X = {skl.n_samples_} x {skl.n_features_in_} | "
+        print(f"{name:14s} X = {skl.n_samples_} x {skl.n_features_in_} | "
               f"n_components_ = {skl.n_components_} | "
               f"components_.shape = {skl.components_.shape} | "
               f"sum(ratio) = {skl.explained_variance_ratio_.sum():.15f}")
@@ -252,11 +252,11 @@ def check_klaim6():
         print("sklearn n_components=100 on iris: ValueError:", str(e)[:70], "...")
 
     # (d) The number of components chosen in the widget (ncomponents) does not change the fit
-    class Lima:
+    class FakeWidgetFiveComponents:
         normalize = True
         ncomponents = 5
     a = _widget_projector()(Table("heart_disease")).proj
-    b = OWPCA._create_projector(Lima())(Table("heart_disease")).proj
+    b = OWPCA._create_projector(FakeWidgetFiveComponents())(Table("heart_disease")).proj
     print("ncomponents 2 vs 5: n_components_ =", a.n_components_, b.n_components_,
           "| components_ exactly equal =", np.array_equal(a.components_, b.components_))
 
@@ -282,7 +282,7 @@ def check_klaim6():
               f"n_components_ = {skl.n_components_}")
 
 
-def check_klaim7():
+def check_claim7():
     import numpy as np
 
     print("=== Claim 7: heart_disease, NaN, discrete variables, 7 directions with ~0 variance ===")
@@ -293,60 +293,60 @@ def check_klaim7():
     attrs = data.domain.attributes
     print("raw X =", data.X.shape, "| target =", data.domain.class_var.name)
     for i, v in enumerate(attrs):
-        jenis = f"discrete, {len(v.values)} values" if v.is_discrete else "continuous"
-        print(f"  {v.name:26s} {jenis:18s} NaN = {int(np.isnan(data.X[:, i]).sum())}")
-    diskrit = [v for v in attrs if v.is_discrete]
+        kind = f"discrete, {len(v.values)} values" if v.is_discrete else "continuous"
+        print(f"  {v.name:26s} {kind:18s} NaN = {int(np.isnan(data.X[:, i]).sum())}")
+    discrete = [v for v in attrs if v.is_discrete]
     print("total NaN =", int(np.isnan(data.X).sum()),
           "| rows with NaN =", int(np.isnan(data.X).any(axis=1).sum()),
-          "| discrete variables =", len(diskrit),
-          "| continuous =", len(attrs) - len(diskrit))
+          "| discrete variables =", len(discrete),
+          "| continuous =", len(attrs) - len(discrete))
 
     # (b) Columns before/after Continuize: a continuous variable stays 1 column,
     #     a discrete one becomes 1 column per value
     con = Continuize()(data)
-    harap = (len(attrs) - len(diskrit)) + sum(len(v.values) for v in diskrit)
+    expected = (len(attrs) - len(discrete)) + sum(len(v.values) for v in discrete)
     print("columns: before =", len(attrs), "| after Continuize =",
-          len(con.domain.attributes), "| expected 6 + sum(number of values) =", harap)
+          len(con.domain.attributes), "| expected 6 + sum(number of values) =", expected)
 
     # (c) SklImpute: NaN is replaced with the column mean. thal indicators in the
     #     missing rows become fractions, and the indicators of one variable still sum to 1.
     imp = SklImpute()(con)
-    nama = [v.name for v in imp.domain.attributes]
-    print("columns after SklImpute =", len(nama), "| NaN left =",
+    names = [v.name for v in imp.domain.attributes]
+    print("columns after SklImpute =", len(names), "| NaN left =",
           int(np.isnan(imp.X).sum()))
-    kosong = np.where(np.isnan(data.X[:, attrs.index(data.domain["thal"])]))[0]
-    kol_thal = [j for j, s in enumerate(nama) if s.startswith("thal=")]
-    print("rows with thal missing:", kosong + 1, "| columns:", [nama[j] for j in kol_thal])
-    print(imp.X[np.ix_(kosong, kol_thal)])
+    missing_rows = np.where(np.isnan(data.X[:, attrs.index(data.domain["thal"])]))[0]
+    thal_cols = [j for j, s in enumerate(names) if s.startswith("thal=")]
+    print("rows with thal missing:", missing_rows + 1, "| columns:", [names[j] for j in thal_cols])
+    print(imp.X[np.ix_(missing_rows, thal_cols)])
     print("thal column means (complete data):",
-          np.nanmean(con.X[:, kol_thal], axis=0))
+          np.nanmean(con.X[:, thal_cols], axis=0))
     # sum of indicator columns per discrete variable, all rows
-    grup = {v.name: [j for j, s in enumerate(nama) if s.startswith(v.name + "=")]
-            for v in diskrit}
-    jml = np.array([imp.X[:, g].sum(axis=1) for g in grup.values()])
+    groups = {v.name: [j for j, s in enumerate(names) if s.startswith(v.name + "=")]
+              for v in discrete}
+    sums = np.array([imp.X[:, g].sum(axis=1) for g in groups.values()])
     print("indicators per variable sum to 1 in all rows:",
-          np.allclose(jml, 1), "| max|sum - 1| =", f"{np.abs(jml - 1).max():.1e}")
+          np.allclose(sums, 1), "| max|sum - 1| =", f"{np.abs(sums - 1).max():.1e}")
 
     # (d) Match with Claim 4. After Normalize, column z_j = x_j / sd_j.
     #     Since sum_j x_j = 1 for each group, the vector w (w_j = sd_j on the group's
     #     columns, 0 elsewhere) gives a constant z @ w = 1, so the variance along w = 0.
     model = _widget_projector()(data)
     ev, C = model.proj.explained_variance_, model.proj.components_
-    nol = ev < 1e-10
-    print("components with explained_variance_ < 1e-10:", int(nol.sum()),
-          "| numbers:", np.where(nol)[0] + 1)
+    null = ev < 1e-10
+    print("components with explained_variance_ < 1e-10:", int(null.sum()),
+          "| numbers:", np.where(null)[0] + 1)
     sd = imp.X.std(axis=0, ddof=0)                  # the SD that Normalize uses
-    W = np.zeros((len(grup), len(nama)))
-    for r, g in enumerate(grup.values()):
+    W = np.zeros((len(groups), len(names)))
+    for r, g in enumerate(groups.values()):
         W[r, g] = sd[g]
     W /= np.linalg.norm(W, axis=1, keepdims=True)   # length 1
     # The projection of each w onto the 18 components with variance > 0 must be ~0,
     # and the remainder of w after projecting onto the 7 ~0 components must be ~0.
-    ke_besar = np.abs(W @ C[~nol].T).max()
-    Cn = C[nol]
-    sisa = np.abs(W - (W @ Cn.T) @ Cn).max()
-    print("max|w . components 1-18|        =", f"{ke_besar:.2e}")
-    print("max|w - projection onto 19-25|  =", f"{sisa:.2e}")
+    onto_nonnull = np.abs(W @ C[~null].T).max()
+    Cn = C[null]
+    remainder = np.abs(W - (W @ Cn.T) @ Cn).max()
+    print("max|w . components 1-18|        =", f"{onto_nonnull:.2e}")
+    print("max|w - projection onto 19-25|  =", f"{remainder:.2e}")
     print("rank W =", np.linalg.matrix_rank(W),
           "| data variance along w (ddof=1):",
           np.var(_preprocessed(data) @ W.T, axis=0, ddof=1))
@@ -358,11 +358,11 @@ def check_klaim7():
     from Orange.data import Domain, ContinuousVariable, DiscreteVariable
     rng = np.random.default_rng(0)
     n = 50
-    kolom = {
+    columns = {
         # name: (variable, column values, original formula prediction, corrected prediction)
         "k1": (ContinuousVariable("k1"), rng.normal(size=n), 0, 0),
         "k2": (ContinuousVariable("k2"), rng.normal(size=n), 0, 0),
-        "konst": (ContinuousVariable("konst"), np.full(n, 7.0), 1, 1),
+        "const": (ContinuousVariable("const"), np.full(n, 7.0), 1, 1),
         # A: 3 values, all occur, 3 NaN
         "A": (DiscreteVariable("A", values=("a", "b", "c")),
               np.r_[rng.integers(0, 3, n - 3), [np.nan] * 3], 1, 1),
@@ -376,16 +376,16 @@ def check_klaim7():
         # E: 1 value -> dropped by Continuize, 0
         "E": (DiscreteVariable("E", values=("a",)), np.zeros(n), 0, 0),
     }
-    sint = Table.from_numpy(Domain([v for v, *_ in kolom.values()]),
-                            np.column_stack([x for _, x, *_ in kolom.values()]))
-    ev = _widget_projector()(sint).proj.explained_variance_
+    synthetic = Table.from_numpy(Domain([v for v, *_ in columns.values()]),
+                                 np.column_stack([x for _, x, *_ in columns.values()]))
+    ev = _widget_projector()(synthetic).proj.explained_variance_
     print(f"synthetic {n} rows: columns after preprocessing =",
-          _preprocessed(sint).shape[1], "| components =", len(ev),
+          _preprocessed(synthetic).shape[1], "| components =", len(ev),
           "| explained_variance_ < 1e-10 =", int((ev < 1e-10).sum()))
     print("  original formula prediction (discrete >=2 values, not entirely NaN, + constant continuous) =",
-          sum(a for *_, a, _ in kolom.values()))
+          sum(a for *_, a, _ in columns.values()))
     print("  corrected prediction (per discrete: declared values - values that occur + 1) =",
-          sum(b for *_, b in kolom.values()))
+          sum(b for *_, b in columns.values()))
 
 
 def _preprocessed(data):
@@ -396,16 +396,16 @@ def _preprocessed(data):
 
 
 if __name__ == "__main__":
-    check_klaim1()
+    check_claim1()
     print()
-    check_klaim2()
+    check_claim2()
     print()
-    check_klaim3()
+    check_claim3()
     print()
-    check_klaim4()
+    check_claim4()
     print()
-    check_klaim5()
+    check_claim5()
     print()
-    check_klaim6()
+    check_claim6()
     print()
-    check_klaim7()
+    check_claim7()

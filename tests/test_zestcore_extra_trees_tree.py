@@ -72,9 +72,9 @@ def test_every_leaf_meets_stopping_rule(seed, n_min):
     rows = _rows_per_node(tree, X_IRIS)
     for node in np.flatnonzero(tree.left < 0):
         r = rows[node]
-        murni = len(np.unique(Y_IRIS[r])) == 1
-        konstan = np.all(X_IRIS[r].max(axis=0) == X_IRIS[r].min(axis=0))
-        assert murni or len(r) < n_min or konstan
+        pure = len(np.unique(Y_IRIS[r])) == 1
+        constant = np.all(X_IRIS[r].max(axis=0) == X_IRIS[r].min(axis=0))
+        assert pure or len(r) < n_min or constant
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -90,17 +90,17 @@ def test_internal_node_does_not_meet_stopping_rule(seed):
 
 # At the iris root, entropy picks (0, 5.8) and paper picks (2, 5.1), so this test also
 # checks that the score argument is really used.
-@pytest.mark.parametrize("score, pemenang", [(score_entropy, (0, 5.8)),
-                                             (score_paper, (2, 5.1))])
-def test_chosen_split_has_highest_score(score, pemenang):
-    kandidat = [(0, 5.8), (2, 5.1), (1, 3.0)]
+@pytest.mark.parametrize("score, winner", [(score_entropy, (0, 5.8)),
+                                           (score_paper, (2, 5.1))])
+def test_chosen_split_has_highest_score(score, winner):
+    candidates = [(0, 5.8), (2, 5.1), (1, 3.0)]
     tree = build_tree(X_IRIS, Y2, W1, score=score,
-                      propose_splits=lambda X, y, w, rng: kandidat,
+                      propose_splits=lambda X, y, w, rng: candidates,
                       should_stop=stop_extra_trees(N),   # only the root is split
                       rng=np.random.default_rng(0))
-    skor = [score(Y2, W1, X_IRIS[:, f] <= t) for f, t in kandidat]
-    assert kandidat[int(np.argmax(skor))] == pemenang
-    assert (tree.feature[0], tree.threshold[0]) == pemenang
+    scores = [score(Y2, W1, X_IRIS[:, f] <= t) for f, t in candidates]
+    assert candidates[int(np.argmax(scores))] == winner
+    assert (tree.feature[0], tree.threshold[0]) == winner
     assert len(tree.feature) == 3
 
 
@@ -109,15 +109,15 @@ def test_propose_only_non_constant_attributes_without_replacement():
     # K = 2 < 3 non-constant attributes: two distinct attributes, column 1 never takes
     # part, and over 10 seeds all three non-constant attributes get picked.
     propose = propose_extra_trees(2)
-    pernah = set()
+    seen = set()
     for seed in SEEDS:
-        fitur = [f for f, _ in propose(X, Y2, W1, np.random.default_rng(seed))]
-        assert len(fitur) == 2 and len(set(fitur)) == 2 and 1 not in fitur
-        pernah.update(fitur)
-    assert pernah == {0, 2, 3}
+        features = [f for f, _ in propose(X, Y2, W1, np.random.default_rng(seed))]
+        assert len(features) == 2 and len(set(features)) == 2 and 1 not in features
+        seen.update(features)
+    assert seen == {0, 2, 3}
     # K larger than the number of non-constant attributes: use all of them.
-    kandidat = propose_extra_trees(4)(X, Y2, W1, np.random.default_rng(0))
-    assert sorted(f for f, _ in kandidat) == [0, 2, 3]
+    candidates = propose_extra_trees(4)(X, Y2, W1, np.random.default_rng(0))
+    assert sorted(f for f, _ in candidates) == [0, 2, 3]
 
 
 def test_predict_proba_hand_built_tree():
@@ -141,8 +141,8 @@ def test_full_tree_predicts_training_data(seed):
     assert proba.shape == (N, 3)
     assert_close(proba.sum(axis=1), np.ones(N))
     _, idx, counts = np.unique(X_IRIS, axis=0, return_inverse=True, return_counts=True)
-    unik = counts[idx.ravel()] == 1
-    assert np.all(proba[unik].argmax(axis=1) == Y_IRIS[unik])
+    unique = counts[idx.ravel()] == 1
+    assert np.all(proba[unique].argmax(axis=1) == Y_IRIS[unique])
 
 
 def test_same_seed_same_tree():
@@ -170,11 +170,11 @@ def test_tree_deeper_than_python_recursion_limit():
     X = np.arange(float(n)).reshape(-1, 1)
     y = (np.arange(n) % 2).astype(float).reshape(-1, 1)
 
-    def lepas_terbesar(X, y, w, rng):
+    def split_off_largest(X, y, w, rng):
         return [(0, float(np.sort(X[:, 0])[-2]))]
 
     tree = build_tree(X, y, np.ones(n), score=score_entropy,
-                      propose_splits=lepas_terbesar, should_stop=stop_extra_trees(2),
+                      propose_splits=split_off_largest, should_stop=stop_extra_trees(2),
                       rng=np.random.default_rng(0))
     m = len(tree.feature)
     assert m == 2 * n - 1

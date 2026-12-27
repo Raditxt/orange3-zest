@@ -48,4 +48,4 @@ def test_gui_variance_ratio_csv_vs_script(dataset, prefix):
     rows = compare_ratio(gui_ratio, proj.explained_variance_ratio_,
                          zero_variance_count(table))
     assert [r for r in rows if not r["allclose"]] == []
-    assert rows[0]["maks_rel"] <= 5e-6                  # non-null PCs: the %g bound
+    assert rows[0]["max_rel_diff"] <= 5e-6                  # non-null PCs: the %g bound

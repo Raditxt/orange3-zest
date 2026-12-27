@@ -87,7 +87,7 @@ def compare(gui, ref):
         rows.append({
             "learner": name,
             "allclose": bool(np.allclose(p_gui, p_ref, rtol=1e-5, atol=1e-8)),
-            "maks": float(np.max(np.abs(p_gui - p_ref))),
-            "prediksi_sama": bool(np.array_equal(gui.predicted[i], ref.predicted[j])),
+            "max_diff": float(np.max(np.abs(p_gui - p_ref))),
+            "same_predictions": bool(np.array_equal(gui.predicted[i], ref.predicted[j])),
         })
     return rows

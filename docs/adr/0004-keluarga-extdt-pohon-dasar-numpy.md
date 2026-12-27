@@ -297,7 +297,7 @@ forgets to name that parameter.
 ### 5b. Own `Fitter`, both learners must accept `preprocessors` + a marker test
 
 Both `__init__` methods name `preprocessors` explicitly. The test mirrors
-`check_klaim1`: the marker must reach the classification learner **and** the regression
+`check_claim1`: the marker must reach the classification learner **and** the regression
 learner.
 
 - One widget can serve both target types, like the Tree widget, and the default

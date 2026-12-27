@@ -22,7 +22,7 @@ W1 = np.ones(len(Y_IRIS))
 N = len(Y_IRIS)
 
 
-def _entropi_brute(y, w):
+def _entropy_brute(y, w):
     """Weighted class entropy in bits, with a plain Python loop."""
     total = sum(w)
     h = 0.0
@@ -32,14 +32,14 @@ def _entropi_brute(y, w):
     return h
 
 
-def _skor_brute(y, w, left):
+def _score_brute(y, w, left):
     """Weighted (I, 2I/(Hs+Hc)), the Appendix A formula of Geurts 2006."""
     w_l, w_r = w[left], w[~left]
     total = w.sum()
-    hc = _entropi_brute(y, w)
-    i = (hc - w_l.sum() / total * _entropi_brute(y[left], w_l)
-         - w_r.sum() / total * _entropi_brute(y[~left], w_r))
-    hs = _entropi_brute(left.astype(int), w)
+    hc = _entropy_brute(y, w)
+    i = (hc - w_l.sum() / total * _entropy_brute(y[left], w_l)
+         - w_r.sum() / total * _entropy_brute(y[~left], w_r))
+    hs = _entropy_brute(left.astype(int), w)
     return i, 2 * i / (hs + hc)
 
 
@@ -54,7 +54,7 @@ SPLITS = {
 def test_score_equals_brute_force(name):
     left = SPLITS[name]
     assert_close([score_entropy(Y2, W1, left), score_paper(Y2, W1, left)],
-                 _skor_brute(Y_IRIS, W1, left))
+                 _score_brute(Y_IRIS, W1, left))
 
 
 @pytest.mark.parametrize("name", SPLITS)
@@ -62,7 +62,7 @@ def test_weighted_score_equals_brute_force(name):
     left = SPLITS[name]
     w = np.random.default_rng(0).uniform(0.1, 3.0, N)
     assert_close([score_entropy(Y2, w, left), score_paper(Y2, w, left)],
-                 _skor_brute(Y_IRIS, w, left))
+                 _score_brute(Y_IRIS, w, left))
 
 
 def test_perfect_iris_split():

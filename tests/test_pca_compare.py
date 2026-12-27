@@ -30,10 +30,10 @@ def test_zero_variance_count_all_formula_branches():
     # equal to the number of explained_variance_ < 1e-10 measured there.
     rng = np.random.default_rng(0)
     n = 50
-    kolom = [
+    columns = [
         (ContinuousVariable("k1"), rng.normal(size=n)),
         (ContinuousVariable("k2"), rng.normal(size=n)),
-        (ContinuousVariable("konst"), np.full(n, 7.0)),                    # 1
+        (ContinuousVariable("const"), np.full(n, 7.0)),                    # 1
         (DiscreteVariable("A", values=("a", "b", "c")),
          np.r_[rng.integers(0, 3, n - 3), [np.nan] * 3]),                  # 1
         (DiscreteVariable("B", values=("a", "b", "c")),
@@ -42,9 +42,9 @@ def test_zero_variance_count_all_formula_branches():
         (DiscreteVariable("D", values=("a", "b")), np.full(n, np.nan)),    # 0
         (DiscreteVariable("E", values=("a",)), np.zeros(n)),               # 0
     ]
-    sint = Table.from_numpy(Domain([v for v, _ in kolom]),
-                            np.column_stack([x for _, x in kolom]))
-    assert zero_variance_count(sint) == 6
+    synthetic = Table.from_numpy(Domain([v for v, _ in columns]),
+                                 np.column_stack([x for _, x in columns]))
+    assert zero_variance_count(synthetic) == 6
 
 
 def test_tied_components_only_from_binary_variables():
@@ -67,8 +67,8 @@ def heart_ref():
     return proj.components_, scores, zero_variance_count(heart)
 
 
-def _find(rows, jenis, pc):
-    [r] = [r for r in rows if r["jenis"] == jenis and r["pc"] == pc]
+def _find(rows, kind, pc):
+    [r] = [r for r in rows if r["kind"] == kind and r["pc"] == pc]
     return r
 
 
@@ -76,10 +76,10 @@ def test_compare_identical_all_pass_and_difference_recorded(heart_ref):
     comp, scores, n_null = heart_ref
     rows = compare(comp, scores, comp.copy(), scores.copy(), n_null)
     assert all(r["allclose"] for r in rows)
-    assert all(r["maks"] == 0.0 for r in rows)
+    assert all(r["max_diff"] == 0.0 for r in rows)
     # 18 components + 25 scores; null-space components (PC19-25) are not compared.
     assert len(rows) == 18 + 25
-    assert _find(rows, "skor", 19)["rtol"] == 0 and _find(rows, "skor", 19)["atol"] == 1e-8
+    assert _find(rows, "scores", 19)["rtol"] == 0 and _find(rows, "scores", 19)["atol"] == 1e-8
 
 
 def test_compare_flipped_sign_on_untied_component_fails(heart_ref):
@@ -87,8 +87,8 @@ def test_compare_flipped_sign_on_untied_component_fails(heart_ref):
     c, x = comp.copy(), scores.copy()
     c[0], x[:, 0] = -c[0], -x[:, 0]                       # PC1 is not tied
     rows = compare(comp, scores, c, x, n_null)
-    assert not _find(rows, "komponen", 1)["allclose"]
-    assert not _find(rows, "skor", 1)["allclose"]
+    assert not _find(rows, "components", 1)["allclose"]
+    assert not _find(rows, "scores", 1)["allclose"]
 
 
 def test_compare_flipped_sign_on_tied_component_passes_with_s(heart_ref):
@@ -97,7 +97,7 @@ def test_compare_flipped_sign_on_tied_component_passes_with_s(heart_ref):
     c[1], x[:, 1] = -c[1], -x[:, 1]                       # PC2 is tied
     rows = compare(comp, scores, c, x, n_null)
     assert all(r["allclose"] for r in rows)
-    assert _find(rows, "komponen", 2)["s"] == -1 and _find(rows, "skor", 2)["s"] == -1
+    assert _find(rows, "components", 2)["s"] == -1 and _find(rows, "scores", 2)["s"] == -1
 
 
 def test_compare_s_from_component_also_used_for_scores(heart_ref):
@@ -106,8 +106,8 @@ def test_compare_s_from_component_also_used_for_scores(heart_ref):
     c = comp.copy()
     c[1] = -c[1]
     rows = compare(comp, scores, c, scores.copy(), n_null)
-    assert _find(rows, "komponen", 2)["allclose"]
-    assert not _find(rows, "skor", 2)["allclose"]
+    assert _find(rows, "components", 2)["allclose"]
+    assert not _find(rows, "scores", 2)["allclose"]
 
 
 def test_compare_null_space_only_scores_with_atol(heart_ref):
@@ -118,7 +118,7 @@ def test_compare_null_space_only_scores_with_atol(heart_ref):
     assert all(r["allclose"] for r in compare(comp, scores, c, x, n_null))
     x[:, 18:] += 1e-8                                      # total 1.5e-8 > atol
     rows = compare(comp, scores, c, x, n_null)
-    assert not any(_find(rows, "skor", k)["allclose"] for k in range(19, 26))
+    assert not any(_find(rows, "scores", k)["allclose"] for k in range(19, 26))
 
 
 def test_compare_ratio_non_null_relative_null_space_absolute():

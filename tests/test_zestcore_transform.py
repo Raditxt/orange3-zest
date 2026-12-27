@@ -34,8 +34,8 @@ def test_transform_new_data_equals_apply_domain(name):
     got = transform(X_new, model.proj.mean_, model.proj.components_)
 
     assert got.shape == ref.shape
-    maks = float(np.max(np.abs(got - ref)))
-    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"max {maks:.3g}"
+    max_diff = float(np.max(np.abs(got - ref)))
+    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"max {max_diff:.3g}"
 
 
 @pytest.mark.parametrize("name", ["iris", "heart_disease"])
@@ -50,5 +50,5 @@ def test_transform_single_new_row(name):
     got = transform(X_new, model.proj.mean_, model.proj.components_)
 
     assert got.shape == ref.shape == (1, len(model.proj.components_))
-    maks = float(np.max(np.abs(got - ref)))
-    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"max {maks:.3g}"
+    max_diff = float(np.max(np.abs(got - ref)))
+    assert np.allclose(got, ref, rtol=RTOL, atol=ATOL), f"max {max_diff:.3g}"

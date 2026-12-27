@@ -24,7 +24,7 @@ def test_gui_results_identical_to_script(data):
     ref = ev.rerun(load_table(ev.DATASETS[data]))
     assert sorted(gui.learner_names) == sorted(ref.learner_names)
     rows = ev.compare(gui, ref)
-    assert [r for r in rows if not (r["allclose"] and r["prediksi_sama"])] == []
+    assert [r for r in rows if not (r["allclose"] and r["same_predictions"])] == []
 
 
 def test_merged_results_scores_equal_per_learner_scores():

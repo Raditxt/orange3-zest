@@ -50,12 +50,12 @@ def main():
             continue
         rows = compare(ref_c, ref_s, got_c, got_s, n_null)
         bad = [r for r in rows if not r["allclose"]]
-        worst = max(r["maks"] for r in rows)
+        worst = max(r["max_diff"] for r in rows)
         status = "IDENTICAL" if not bad else "DIFFERENT"
         print(f"[{setting}] {status}: components {ref_c.shape}, scores {ref_s.shape}, "
               f"max difference {worst:.3g}")
         for r in bad:
-            print(f"    {r['jenis']} PC{r['pc']}: max {r['maks']:.3g}")
+            print(f"    {r['kind']} PC{r['pc']}: max {r['max_diff']:.3g}")
         ok = ok and not bad
     print("ALL IDENTICAL within the spec tolerance" if ok else "SOME FAILED")
     return 0 if ok else 1

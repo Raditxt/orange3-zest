@@ -17,7 +17,7 @@ def test_compare_csv_passes_6_digit_rounding():
     csv = np.array([float(f"{v:g}") for v in exact])      # 1.23456, ...
     r = compare_csv(csv, exact)
     assert r["allclose"] and (r["rtol"], r["atol"]) == (1e-5, 0)
-    assert r["maks_rel"] <= 5e-6
+    assert r["max_rel_diff"] <= 5e-6
 
 
 def test_compare_csv_zero_atol_catches_error_in_small_values():
@@ -35,7 +35,7 @@ def test_scores_csv_vs_pkl(prefix):
     exact = read_scores_pkl(f"{prefix}_scores.pkl")
     assert csv.shape == exact.shape
     r = compare_csv(csv, exact)
-    assert r["allclose"] and r["maks_rel"] <= 5e-6     # the %g bound, in addition to rtol
+    assert r["allclose"] and r["max_rel_diff"] <= 5e-6     # the %g bound, in addition to rtol
 
 
 @pytest.mark.parametrize("prefix", PREFIXES)
@@ -44,4 +44,4 @@ def test_components_csv_vs_npy(prefix):
     exact = read_components_npy(f"{prefix}_components.npy")
     assert csv.shape == exact.shape
     r = compare_csv(csv, exact)
-    assert r["allclose"] and r["maks_rel"] <= 5e-6     # the %g bound, in addition to rtol
+    assert r["allclose"] and r["max_rel_diff"] <= 5e-6     # the %g bound, in addition to rtol

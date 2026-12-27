@@ -6,7 +6,7 @@ code for trees yet; this document only dissects the reference.
 Environment: Orange's bundled Python (Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2,
 NumPy 2.1.3). Every `file:line` refers to the code installed in
 Orange's `Lib\site-packages\Orange\`, not GitHub master. Proof script:
-`docs/proofs/tree_internals_check.py` (one `check_klaimN()` function per claim, using
+`docs/proofs/tree_internals_check.py` (one `check_claimN()` function per claim, using
 `assert`, exit 0 = all claims proven). Data: iris (150 rows, 4 numeric, 3 classes) and
 heart_disease (303 rows, 13 mixed attributes, NaN in `major vessels colored` (4) and
 `thal` (2)). For regression, heart_disease is used with `max HR` as the target.
@@ -110,11 +110,18 @@ brute-force NumPy recomputation in the proof script, not by reading the code.
 - Evidence: 106 `NumericNode`s in the iris, heart_disease (classification) and
   heart_disease (regression) trees, all satisfying `threshold ∈ data` and
   `threshold == max(left side)`.
-- sklearn reference (`criterion="entropy"`): the iris root splits the same feature with
-  the same partition, but its threshold is **2.45 = (1.9 + 3.0)/2** (the midpoint),
-  while Orange's is **1.9**. Predictions on training data are the same; predictions on
-  new data between 1.9 and 3.0 can differ. An ExtDT that wants to be identical to
-  Orange must use the "left value" convention.
+- sklearn reference (`criterion="entropy"`, fitted on `petal length` only): the root
+  partition of the training rows is the same, but the threshold is
+  **2.45 = (1.9 + 3.0)/2** (the midpoint), while Orange's is **1.9**. New rows with
+  `petal length` between 1.9 and 2.45 therefore go to different branches. An ExtDT that
+  wants to be identical to Orange must use the "left value" convention.
+- Why only one column: `petal length` and `petal width` are tied at the iris root
+  (Claim 2). Orange always takes the smallest index, but sklearn visits the features in
+  an order drawn from `random_state`, so with all four columns its root is either
+  `petal length` at 2.45 or `petal width` at 0.8 (102 and 98 of the seeds 0-199,
+  printed by `check_claim4`). The proof therefore compares the threshold convention on
+  one attribute; it does **not** show that sklearn picks the same root attribute as
+  Orange.
 - Numeric scores are multiplied by the fraction of non-NaN rows
   (`classification/tree.py:157`, `regression/tree.py:117`), see Claim 5.
 
@@ -189,13 +196,13 @@ Evidence with the widget's default settings:
 
 | No | Short claim | Main evidence |
 |---|---|---|
-| 1 | Widget → `Fitter` → `classification`/`regression.tree.TreeLearner`; not sklearn | `check_klaim1` |
-| 2 | Info gain (bits) / MSE reduction; tie → smallest attribute index | `check_klaim2`, brute force |
-| 3 | Discrete: multiway or exhaustive 2-group (≤ 16 values) | `check_klaim3` |
-| 4 | Threshold = max of left side (a data value), x ≤ t goes left | `check_klaim4`, 106 nodes |
-| 5 | NaN target dropped; NaN attribute does not go down to a child, score × known fraction, prediction stops | `check_klaim5` |
-| 6 | Stop order: leaf → split → majority → depth | `check_klaim6` |
-| 7 | `TreeModel`, value = class counts / [mean, var], prob without smoothing | `check_klaim7` |
+| 1 | Widget → `Fitter` → `classification`/`regression.tree.TreeLearner`; not sklearn | `check_claim1` |
+| 2 | Info gain (bits) / MSE reduction; tie → smallest attribute index | `check_claim2`, brute force |
+| 3 | Discrete: multiway or exhaustive 2-group (≤ 16 values) | `check_claim3` |
+| 4 | Threshold = max of left side (a data value), x ≤ t goes left | `check_claim4`, 106 nodes |
+| 5 | NaN target dropped; NaN attribute does not go down to a child, score × known fraction, prediction stops | `check_claim5` |
+| 6 | Stop order: leaf → split → majority → depth | `check_claim6` |
+| 7 | `TreeModel`, value = class counts / [mean, var], prob without smoothing | `check_claim7` |
 
 ## Status
 
