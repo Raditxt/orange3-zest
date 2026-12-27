@@ -11,5 +11,5 @@ ATOL = 1e-12
 def assert_close(got, expected):
     """np.allclose with rtol=0, atol=ATOL; the failure message holds the maximum difference."""
     got, expected = np.asarray(got, float), np.asarray(expected, float)
-    maks = float(np.max(np.abs(got - expected)))
-    assert np.allclose(got, expected, rtol=0, atol=ATOL), f"max {maks:.3g}"
+    max_diff = float(np.max(np.abs(got - expected)))
+    assert np.allclose(got, expected, rtol=0, atol=ATOL), f"max {max_diff:.3g}"

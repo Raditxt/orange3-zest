@@ -60,14 +60,14 @@ def zero_variance_count(table):
     return count
 
 
-def _row(jenis, k, seri, s, a, b, rtol, atol):
-    return {"jenis": jenis, "pc": k + 1, "seri": seri, "s": s, "rtol": rtol,
+def _row(kind, k, tied, s, a, b, rtol, atol):
+    return {"kind": kind, "pc": k + 1, "tied": tied, "s": s, "rtol": rtol,
             "atol": atol, "allclose": bool(np.allclose(a, b, rtol=rtol, atol=atol)),
-            "maks": float(np.max(np.abs(a - b)))}
+            "max_diff": float(np.max(np.abs(a - b)))}
 
 
 def compare(ref_comp, ref_scores, got_comp, got_scores, n_null):
-    """One row per component per kind ("komponen" = components, "skor" = scores),
+    """One row per component per kind ("components" or "scores"),
     test rules 1-3.
 
     - n_null is taken as the exact number of null directions. zero_variance_count is
@@ -86,17 +86,17 @@ def compare(ref_comp, ref_scores, got_comp, got_scores, n_null):
     rows = []
     for k in range(k_all):
         if k >= n_nonnull:
-            rows.append(_row("skor", k, False, 1, ref_scores[:, k],
+            rows.append(_row("scores", k, False, 1, ref_scores[:, k],
                              got_scores[:, k], 0, ATOL))
             continue
-        seri = k in tied
-        s = int(np.sign(ref_comp[k] @ got_comp[k])) if seri else 1
+        is_tied = k in tied
+        s = int(np.sign(ref_comp[k] @ got_comp[k])) if is_tied else 1
         if s == 0:
             raise ValueError(f"PC{k + 1} is tied and a_k . b_k = 0: sign s cannot be "
                              "determined (the compared component is orthogonal or zero)")
-        rows.append(_row("komponen", k, seri, s, ref_comp[k], s * got_comp[k],
+        rows.append(_row("components", k, is_tied, s, ref_comp[k], s * got_comp[k],
                          RTOL, ATOL))
-        rows.append(_row("skor", k, seri, s, ref_scores[:, k],
+        rows.append(_row("scores", k, is_tied, s, ref_scores[:, k],
                          s * got_scores[:, k], RTOL, ATOL))
     return rows
 
@@ -112,7 +112,7 @@ def compare_variance(ref, got, n_null):
         if a.size:
             rows.append({"pc": pc, "rtol": rtol, "atol": ATOL,
                          "allclose": bool(np.allclose(a, b, rtol=rtol, atol=ATOL)),
-                         "maks": float(np.max(np.abs(a - b)))})
+                         "max_diff": float(np.max(np.abs(a - b)))})
     return rows
 
 
@@ -123,8 +123,8 @@ def compare_csv(csv, exact):
     nonzero = exact != 0
     return {"rtol": RTOL, "atol": 0,
             "allclose": bool(np.allclose(csv, exact, rtol=RTOL, atol=0)),
-            "maks": float(diff.max()),
-            "maks_rel": float((diff[nonzero] / np.abs(exact[nonzero])).max())}
+            "max_diff": float(diff.max()),
+            "max_rel_diff": float((diff[nonzero] / np.abs(exact[nonzero])).max())}
 
 
 def compare_ratio(csv_ratio, ref_ratio, n_null):
@@ -138,5 +138,5 @@ def compare_ratio(csv_ratio, ref_ratio, n_null):
         a, b = csv_ratio[k:], ref_ratio[k:]
         rows.append({"pc": f"PC{k + 1}-{len(ref_ratio)}", "rtol": 0, "atol": ATOL,
                      "allclose": bool(np.allclose(a, b, rtol=0, atol=ATOL)),
-                     "maks": float(np.max(np.abs(a - b))), "maks_rel": None})
+                     "max_diff": float(np.max(np.abs(a - b))), "max_rel_diff": None})
     return rows

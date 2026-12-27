@@ -28,8 +28,8 @@ def case(request):
 def test_X_equals_what_sklearn_sees(case):
     proj, _, X, _, got = case
     for a, b in [(proj.mean_, X.mean(axis=0)), (proj.mean_, got.mean)]:
-        maks = float(np.max(np.abs(a - b)))
-        assert np.allclose(a, b, rtol=RTOL, atol=ATOL), f"max {maks:.3g}"
+        max_diff = float(np.max(np.abs(a - b)))
+        assert np.allclose(a, b, rtol=RTOL, atol=ATOL), f"max {max_diff:.3g}"
 
 
 def test_components_and_scores_identical(case):

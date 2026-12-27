@@ -3,7 +3,7 @@
 Run with Orange's bundled Python:
     python docs/proofs/tree_internals_check.py
 
-Each claim has one check_klaimN() function that prints numbers and uses assert,
+Each claim has one check_claimN() function that prints numbers and uses assert,
 so exit code 0 means all seven claims hold. The specification is in
 docs/orange-tree-internals.md. Data: iris (classification, purely numeric) and
 heart_disease (classification with mixed discrete/numeric attributes and NaN; also
@@ -24,24 +24,24 @@ IRIS = Table("iris")
 HD = Table("heart_disease")
 
 
-def _widget_kwargs(**ubah):
+def _widget_kwargs(**overrides):
     """The Tree widget's learner_kwargs() without opening the GUI.
 
     learner_kwargs() only reads the Setting attributes and self.preprocessors,
     so a mock object holding the Setting defaults is enough (they can be changed).
     """
-    class Palsu:
+    class FakeWidget:
         preprocessors = None          # no Preprocessor signal connected
-    for nama in ("binary_trees", "limit_min_leaf", "min_leaf",
+    for name in ("binary_trees", "limit_min_leaf", "min_leaf",
                  "limit_min_internal", "min_internal", "limit_depth",
                  "max_depth", "limit_majority", "sufficient_majority"):
-        setattr(Palsu, nama, getattr(OWTreeLearner, nama).default)
-    for nama, nilai in ubah.items():
-        setattr(Palsu, nama, nilai)
-    return OWTreeLearner.learner_kwargs(Palsu())
+        setattr(FakeWidget, name, getattr(OWTreeLearner, name).default)
+    for name, value in overrides.items():
+        setattr(FakeWidget, name, value)
+    return OWTreeLearner.learner_kwargs(FakeWidget())
 
 
-def _hd_regresi():
+def _hd_regression():
     """heart_disease with the numeric target "max HR" (other attributes unchanged)."""
     t = HD.domain["max HR"]
     dom = Domain([a for a in HD.domain.attributes if a is not t], t)
@@ -83,16 +83,16 @@ def _gain_reg(y, groups):
     return v
 
 
-def _brute_root(data, binarize, min_leaf, regresi=False):
+def _brute_root(data, binarize, min_leaf, regression=False):
     """The best score of each attribute at the root, recomputed with NumPy.
 
     Returns a list of (score, split description) per attribute, in domain order.
     """
     y_all = data.Y
-    n_cls = 0 if regresi else len(data.domain.class_var.values)
-    gain = (lambda y, g: _gain_reg(y, g)) if regresi else \
+    n_cls = 0 if regression else len(data.domain.class_var.values)
+    gain = (lambda y, g: _gain_reg(y, g)) if regression else \
         (lambda y, g: _gain_cls(y, g, n_cls))
-    hasil = []
+    result = []
     for j, attr in enumerate(data.domain.attributes):
         x = data.X[:, j]
         known = ~np.isnan(x)
@@ -122,13 +122,13 @@ def _brute_root(data, binarize, min_leaf, regresi=False):
                 m = ok[xk.astype(int)]
                 s = gain(yk[m], xk[m]) * m.sum() / len(x)
                 best = (s, "multiway")
-        hasil.append(best)
-    return hasil
+        result.append(best)
+    return result
 
 
 # ------------------------------- claims -------------------------------
 
-def check_klaim1():
+def check_claim1():
     print("=== Claim 1: the Tree widget uses Orange's TreeLearner, not sklearn ===")
     print("Orange version:", Orange.version.version)
     assert Orange.version.version.startswith("3.40.0")
@@ -157,7 +157,7 @@ def check_klaim1():
     assert tuple(cls_l.preprocessors) == () and tuple(reg_l.preprocessors) == ()
 
     m_iris = f(IRIS)
-    m_reg = f(_hd_regresi())
+    m_reg = f(_hd_regression())
     print("model iris / regression:", type(m_iris).__name__, "/", type(m_reg).__name__)
     assert type(m_iris) is TreeModel and type(m_reg) is TreeModel
 
@@ -171,26 +171,26 @@ def check_klaim1():
     assert tuple(pc) == ("MARKER",) and tuple(pr) == ()
 
 
-def check_klaim2():
+def check_claim2():
     print("=== Claim 2: split criterion = information gain (classification), "
           "MSE reduction (regression) ===")
     kw = _widget_kwargs()
-    for nama, data, regresi in (("iris", IRIS, False),
-                                ("heart_disease", HD, False),
-                                ("heart_disease reg (max HR)", _hd_regresi(), True)):
+    for name, data, regression in (("iris", IRIS, False),
+                                   ("heart_disease", HD, False),
+                                   ("heart_disease reg (max HR)", _hd_regression(), True)):
         model = TreeLearner(**kw)(data)
-        skor = _brute_root(data, True, kw["min_samples_leaf"], regresi)
-        s = np.array([b[0] for b in skor])
-        pemenang = int(np.flatnonzero(s >= s.max() - 1e-12)[0])  # tie -> first index
-        print(f"{nama}: Orange root = {model.root.attr.name!r}, "
-              f"brute-force = {data.domain.attributes[pemenang].name!r}, "
-              f"score = {s[pemenang]:.10f}")
-        assert model.root.attr_idx == pemenang
-        if not regresi and nama == "iris":
-            seri = [data.domain.attributes[i].name
+        scores = _brute_root(data, True, kw["min_samples_leaf"], regression)
+        s = np.array([b[0] for b in scores])
+        winner = int(np.flatnonzero(s >= s.max() - 1e-12)[0])  # tie -> first index
+        print(f"{name}: Orange root = {model.root.attr.name!r}, "
+              f"brute-force = {data.domain.attributes[winner].name!r}, "
+              f"score = {s[winner]:.10f}")
+        assert model.root.attr_idx == winner
+        if not regression and name == "iris":
+            tied = [data.domain.attributes[i].name
                     for i in np.flatnonzero(np.isclose(s, s.max(), rtol=0, atol=1e-12))]
-            print("  tied scores at the iris root:", seri, "-> the first index is chosen")
-            assert seri == ["petal length", "petal width"]
+            print("  tied scores at the iris root:", tied, "-> the first index is chosen")
+            assert tied == ["petal length", "petal width"]
 
     # The Cython scorer's score = the NumPy formula (not Gini, not gain ratio)
     from Orange.classification import _tree_scorers as ts
@@ -200,7 +200,7 @@ def check_klaim2():
     print(f"iris sepal length: Cython {sc:.12f} vs IG NumPy {ig:.12f} "
           f"(diff {abs(sc - ig):.1e})")
     assert np.isclose(sc, ig, rtol=0, atol=1e-10)
-    r = _hd_regresi()
+    r = _hd_regression()
     j = [a.name for a in r.domain.attributes].index("age")
     x = np.ascontiguousarray(r.X[:, j])
     sc, cut = ts.find_threshold_MSE(x, r.Y, np.argsort(x), 2)
@@ -210,7 +210,7 @@ def check_klaim2():
     assert np.isclose(sc, dm, rtol=0, atol=1e-8)
 
 
-def check_klaim3():
+def check_claim3():
     print("=== Claim 3: discrete attribute = multiway (binarize=False) or "
           "optimal 2-grouping (binarize=True) ===")
     base = _widget_kwargs()
@@ -227,23 +227,23 @@ def check_klaim3():
     assert type(r) is MappedDiscreteNode and len(r.children) == 2
 
     # mapping = the best grouping from brute force over all 2^(k-1)-1 groupings
-    skor = _brute_root(HD, True, base["min_samples_leaf"])
-    _, mask = skor[r.attr_idx]
+    scores = _brute_root(HD, True, base["min_samples_leaf"])
+    _, mask = scores[r.attr_idx]
     mapping_bf = [(mask >> v) & 1 for v in range(len(r.attr.values))]
     print("  brute-force mapping:", mapping_bf)
     assert r.mapping.tolist() == mapping_bf
 
     # Binary attributes stay DiscreteNode even with binarize=True
-    tipe = {(type(n).__name__, len(n.attr.values))
-            for n in _nodes(m_bin.root) if n.attr is not None and n.attr.is_discrete}
-    print("  discrete (node type, number of values) in the binarize=True tree:", sorted(tipe))
-    assert all(t == "DiscreteNode" for t, k in tipe if k == 2)
-    assert all(t == "MappedDiscreteNode" for t, k in tipe if k > 2)
+    node_types = {(type(n).__name__, len(n.attr.values))
+                  for n in _nodes(m_bin.root) if n.attr is not None and n.attr.is_discrete}
+    print("  discrete (node type, number of values) in the binarize=True tree:", sorted(node_types))
+    assert all(t == "DiscreteNode" for t, k in node_types if k == 2)
+    assert all(t == "MappedDiscreteNode" for t, k in node_types if k > 2)
 
     # Limit of exhaustive binarization: > 16 values is rejected
     print("  MAX_BINARIZATION =", ClsTreeLearner.MAX_BINARIZATION)
-    banyak = DiscreteVariable("v17", values=tuple(f"n{i}" for i in range(17)))
-    dom = Domain([banyak], IRIS.domain.class_var)
+    many_values = DiscreteVariable("v17", values=tuple(f"n{i}" for i in range(17)))
+    dom = Domain([many_values], IRIS.domain.class_var)
     data = Table.from_numpy(dom, (np.arange(150) % 17)[:, None].astype(float), IRIS.Y)
     try:
         TreeLearner(**base)(data)
@@ -253,22 +253,22 @@ def check_klaim3():
     TreeLearner(**{**base, "binarize": False})(data)   # multiway still runs
 
 
-def check_klaim4():
+def check_claim4():
     print("=== Claim 4: numeric threshold = a data value (max of the left side), "
           "not the midpoint ===")
     kw = _widget_kwargs()
     total = 0
-    for nama, data in (("iris", IRIS), ("heart_disease", HD),
-                       ("heart_disease reg", _hd_regresi())):
+    for name, data in (("iris", IRIS), ("heart_disease", HD),
+                       ("heart_disease reg", _hd_regression())):
         model = TreeLearner(**kw)(data)
         for n in _nodes(model.root):
             if not isinstance(n, NumericNode):
                 continue
             col = data.X[n.subset, n.attr_idx]
             col = col[~np.isnan(col)]
-            kiri = col[col <= n.threshold]
+            left = col[col <= n.threshold]
             assert n.threshold in col                  # a value present in the data
-            assert n.threshold == kiri.max()           # = max of the left side
+            assert n.threshold == left.max()           # = max of the left side
             total += 1
     print(f"{total} NumericNode (iris + heart_disease class./reg.): "
           "threshold is always a data value = max of the left side")
@@ -276,10 +276,10 @@ def check_klaim4():
     # Direction: x <= t goes to branch 0, x > t to branch 1
     model = TreeLearner(**kw)(IRIS)
     r = model.root
-    arah = [r.descend(np.array([0, 0, v, 0])) for v in (1.9, 1.9001)]
+    branches = [r.descend(np.array([0, 0, v, 0])) for v in (1.9, 1.9001)]
     print(f"iris root: {r.attr.name} threshold {r.threshold}; "
-          f"x=1.9 -> branch {arah[0]}, x=1.9001 -> branch {arah[1]}")
-    assert arah == [0, 1]
+          f"x=1.9 -> branch {branches[0]}, x=1.9001 -> branch {branches[1]}")
+    assert branches == [0, 1]
     assert [c.description for c in r.children] == ["≤ 1.9", "> 1.9"]
 
     # sklearn reference: same partition, midpoint threshold. Fitted on petal length only:
@@ -294,7 +294,7 @@ def check_klaim4():
     assert np.isclose(skl.tree_.threshold[0], (1.9 + 3.0) / 2)
 
 
-def check_klaim5():
+def check_claim5():
     print("=== Claim 5: missing values ===")
     kw = _widget_kwargs()
 
@@ -310,10 +310,10 @@ def check_klaim5():
     m = TreeLearner(**kw)(HD)
     r = m.root
     n_nan = int(np.isnan(HD.X[r.subset, r.attr_idx]).sum())
-    anak = sum(len(c.subset) for c in r.children if c is not None)
+    in_children = sum(len(c.subset) for c in r.children if c is not None)
     print(f"(b) heart_disease root {r.attr.name!r}: {len(r.subset)} rows, "
-          f"{n_nan} NaN, children hold {anak}")
-    assert n_nan > 0 and anak == len(r.subset) - n_nan
+          f"{n_nan} NaN, children hold {in_children}")
+    assert n_nan > 0 and in_children == len(r.subset) - n_nan
 
     # (c) The score is multiplied by the fraction of known rows: 60% NaN in petal
     #     length (score tied with petal width) moves the root to petal width
@@ -337,22 +337,22 @@ def check_klaim5():
     assert np.allclose(p, m.root.value / m.root.value.sum(), rtol=0, atol=1e-12)
 
 
-def check_klaim6():
+def check_claim6():
     print("=== Claim 6: stopping parameters ===")
     kw = _widget_kwargs()
-    for nama, data, regresi in (("iris", IRIS, False), ("heart_disease", HD, False),
-                                ("heart_disease reg", _hd_regresi(), True)):
+    for name, data, regression in (("iris", IRIS, False), ("heart_disease", HD, False),
+                                   ("heart_disease reg", _hd_regression(), True)):
         m = TreeLearner(**kw)(data)
-        semua = list(_nodes(m.root))
-        internal = [n for n in semua if n.children]
-        min_node = min(len(n.subset) for n in semua)
+        all_nodes = list(_nodes(m.root))
+        internal = [n for n in all_nodes if n.children]
+        min_node = min(len(n.subset) for n in all_nodes)
         min_int = min(len(n.subset) for n in internal)
-        print(f"{nama}: {len(semua)} nodes, depth {m.depth()}, "
+        print(f"{name}: {len(all_nodes)} nodes, depth {m.depth()}, "
               f"min |node| = {min_node} (>= min_samples_leaf 2), "
               f"min |internal| = {min_int} (>= min_samples_split 5)")
         assert min_node >= kw["min_samples_leaf"]
         assert min_int >= kw["min_samples_split"]
-        if not regresi:
+        if not regression:
             maj = max(np.max(np.asarray(n.value)) / np.sum(n.value) for n in internal)
             print(f"  max majority at an internal node = {maj:.4f} (< 0.95)")
             assert maj < kw["sufficient_majority"]
@@ -372,38 +372,38 @@ def check_klaim6():
             off["sufficient_majority"]) == (None, 2, 1, 1)
     # sufficient_majority=1: only pure nodes stop because of the majority
     m = TreeLearner(**off)(IRIS)
-    murni = all(np.max(np.asarray(n.value)) == np.sum(n.value) for n in _nodes(m.root) if not n.children)
-    print("  iris without limits: all leaves pure =", murni, "| depth", m.depth())
-    assert murni
+    pure = all(np.max(np.asarray(n.value)) == np.sum(n.value) for n in _nodes(m.root) if not n.children)
+    print("  iris without limits: all leaves pure =", pure, "| depth", m.depth())
+    assert pure
 
 
-def check_klaim7():
+def check_claim7():
     print("=== Claim 7: model form and output ===")
     kw = _widget_kwargs()
     m = TreeLearner(**kw)(IRIS)
-    tipe = sorted({type(n).__name__ for n in _nodes(m.root)})
-    print("iris: node types =", tipe, "| nodes", m.node_count(),
+    node_types = sorted({type(n).__name__ for n in _nodes(m.root)})
+    print("iris: node types =", node_types, "| nodes", m.node_count(),
           "| leaves", m.leaf_count(), "| depth", m.depth())
-    assert set(tipe) <= {"Node", "DiscreteNode", "MappedDiscreteNode", "NumericNode"}
+    assert set(node_types) <= {"Node", "DiscreteNode", "MappedDiscreteNode", "NumericNode"}
     print("  root.value (count per class, not proportions):", m.root.value)
     assert np.array_equal(m.root.value, [50, 50, 50])
 
     # Probability = relative frequency in the leaf, no smoothing; class = argmax
-    for nama, data in (("iris", IRIS), ("heart_disease (with NaN)", HD)):
+    for name, data in (("iris", IRIS), ("heart_disease (with NaN)", HD)):
         m = TreeLearner(**kw)(data)
         counts = m.get_values_by_nodes(data.X)        # pure Python traversal
         p_ref = counts / counts.sum(axis=1, keepdims=True)
         p = m(data, ret=m.Probs)
         y = m(data)
         d = np.abs(p - p_ref).max()
-        print(f"{nama}: model prob vs leaf value/sum, max diff {d:.1e}; "
+        print(f"{name}: model prob vs leaf value/sum, max diff {d:.1e}; "
               f"class = argmax: {np.array_equal(y, p.argmax(axis=1))}")
         assert np.allclose(p, p_ref, rtol=0, atol=1e-12)
         assert np.array_equal(y, p.argmax(axis=1))
         assert np.array_equal(m.get_values(data.X), counts)   # compiled code
 
     # Regression: value = [mean, var ddof=0], prediction = leaf mean
-    r = _hd_regresi()
+    r = _hd_regression()
     m = TreeLearner(**kw)(r)
     v = m.root.value
     print(f"regression root.value = {v.round(4)} vs mean {r.Y.mean():.4f}, "
@@ -416,8 +416,8 @@ def check_klaim7():
 
 
 if __name__ == "__main__":
-    for f in (check_klaim1, check_klaim2, check_klaim3, check_klaim4,
-              check_klaim5, check_klaim6, check_klaim7):
+    for f in (check_claim1, check_claim2, check_claim3, check_claim4,
+              check_claim5, check_claim6, check_claim7):
         f()
         print()
     print("ALL CLAIMS HOLD")
