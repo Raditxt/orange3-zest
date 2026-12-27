@@ -110,11 +110,17 @@ brute-force NumPy recomputation in the proof script, not by reading the code.
 - Evidence: 106 `NumericNode`s in the iris, heart_disease (classification) and
   heart_disease (regression) trees, all satisfying `threshold ∈ data` and
   `threshold == max(left side)`.
-- sklearn reference (`criterion="entropy"`): the iris root splits the same feature with
-  the same partition, but its threshold is **2.45 = (1.9 + 3.0)/2** (the midpoint),
-  while Orange's is **1.9**. Predictions on training data are the same; predictions on
-  new data between 1.9 and 3.0 can differ. An ExtDT that wants to be identical to
-  Orange must use the "left value" convention.
+- sklearn reference (`criterion="entropy"`, fitted on `petal length` only): the root
+  partition of the training rows is the same, but the threshold is
+  **2.45 = (1.9 + 3.0)/2** (the midpoint), while Orange's is **1.9**. New rows with
+  `petal length` between 1.9 and 2.45 therefore go to different branches. An ExtDT that
+  wants to be identical to Orange must use the "left value" convention.
+- Why only one column: `petal length` and `petal width` are tied at the iris root
+  (Claim 2). Orange always takes the smallest index, but sklearn visits the features in
+  an order drawn from `random_state`, so with all four columns its root is either
+  `petal length` at 2.45 or `petal width` at 0.8 (102 and 98 of the seeds 0-199). The
+  proof therefore compares the threshold convention on one attribute; it does **not**
+  show that sklearn picks the same root attribute as Orange.
 - Numeric scores are multiplied by the fraction of non-NaN rows
   (`classification/tree.py:157`, `regression/tree.py:117`), see Claim 5.
 

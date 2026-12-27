@@ -282,10 +282,14 @@ def check_klaim4():
     assert arah == [0, 1]
     assert [c.description for c in r.children] == ["≤ 1.9", "> 1.9"]
 
-    # sklearn reference: same partition, midpoint threshold
+    # sklearn reference: same partition, midpoint threshold. Fitted on petal length only:
+    # petal width ties with it at the iris root (Claim 2), and sklearn breaks the tie by
+    # random_state (2.45 on petal length or 0.8 on petal width).
     from Orange.classification import SklTreeLearner
-    skl = SklTreeLearner(criterion="entropy")(IRIS).skl_model
-    print(f"sklearn (entropy) root: feature {skl.tree_.feature[0]} "
+    petal_length = IRIS.transform(
+        Domain([IRIS.domain["petal length"]], IRIS.domain.class_var))
+    skl = SklTreeLearner(criterion="entropy", random_state=0)(petal_length).skl_model
+    print(f"sklearn (entropy, petal length only) root: feature {skl.tree_.feature[0]} "
           f"threshold {skl.tree_.threshold[0]:.2f} = (1.9 + 3.0) / 2")
     assert np.isclose(skl.tree_.threshold[0], (1.9 + 3.0) / 2)
 
