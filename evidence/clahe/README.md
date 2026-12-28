@@ -71,4 +71,27 @@ Without the variable the test is skipped, as in CI.
 
 ## GUI evidence
 
-Not recorded yet.
+Tested by hand in Orange 3.40.0 on 28 Dec 2026 with original APTOS 2019 photos (not resized),
+clip limit 2.0 and grid 8 × 8. Workflow: [`clahe_gui.ows`](clahe_gui.ows), Import Images →
+Zest CLAHE → Image Viewer, with a second Image Viewer on the input ("Sebelum" = before,
+"Sesudah" = after).
+
+| Test | Input rows | Output rows | PNG files written | Message | Screenshot |
+|---|---|---|---|---|---|
+| Normal run, 2 class folders | 10 | 10 | 10, class subfolders kept | none | [`gui_success.png`](gui_success.png) |
+| One file deleted after the import | 10 | 9 | 9, in a new folder ending in `_2`; the first folder still has 10 | warning that names the skipped file | [`gui_warning_skipped.png`](gui_warning_skipped.png) |
+| Cancel during the run, first time | 100 | no output | 21 | warning that names the incomplete folder | [`gui_cancelled.png`](gui_cancelled.png) (one of the two cancelled runs) |
+| Cancel during the run, second time | 100 | no output | 16 | same warning | see above |
+
+No `.tmp` files were left after the cancelled runs.
+
+- The gray boxes in the screenshots were added afterwards to hide local folder paths. They
+  are not part of the widget.
+- The folder in `clahe_gui.ows` is a placeholder (`C:/path/to/clahe-data/aptos-gui-test`):
+  select your own folder in Import Images, then press Apply in Zest CLAHE.
+- The photos and the resulting PNG files are not in the repo.
+- These runs check the widget's behaviour. The pixels are compared in the tables at the top.
+
+Not tested in the GUI, only by automated tests (`tests/test_owzestclahe.py`): Cancel before
+any image is finished, and closing Orange during a run (the test calls `onDeleteWidget`, as
+Orange does when it closes).

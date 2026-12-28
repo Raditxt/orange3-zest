@@ -134,6 +134,11 @@ Based on [ADR 0005](adr/0005-zest-clahe-widget.md), `orangecontrib/zest/clahe.py
   `shutdown()` in `onDeleteWidget`. An exception raised in `on_exception` leaves the widget
   busy, so show unexpected errors as a message there and log them.
 - Compare with the reference on arrays, so that decoder versions do not matter.
+- GUI evidence is the `.ows` and screenshots of a normal run, a run with a skipped image and a
+  cancelled run, with the row and file counts in the README (`evidence/clahe/`). There is no
+  `.pkl`: the output table only points to files. Do not commit dataset images, and replace
+  local folder paths in the `.ows`, including Import Images' list of recent folders, with a
+  placeholder.
 
 ## 5. Rejecting bad input
 
@@ -174,8 +179,8 @@ The widget never parses error text from NumPy, scikit-learn or Orange.
 - If results differ, report the difference and its cause. Do not loosen the tolerance
   to pass.
 - Store GUI evidence in `evidence/<model>/`: the `.ows` workflow, screenshots, and
-  outputs as `.pkl`. CSV exported by Orange is rounded to about six significant digits
-  and cannot prove identity.
+  outputs as `.pkl` (image processing differs, see section 4). CSV exported by Orange is
+  rounded to about six significant digits and cannot prove identity.
 
 ## 8. Tests
 

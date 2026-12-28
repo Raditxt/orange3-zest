@@ -98,7 +98,8 @@ Import Images widget provides the input.
 
 **Claim:** the grayscale conversion and CLAHE are identical to OpenCV 5.1.0 (maximum pixel
 difference 0) on synthetic images and on 20 real images from each of four datasets (plus 5 that were not resized), see
-[`evidence/clahe/`](evidence/clahe/README.md). The accuracy figures in
+[`evidence/clahe/`](evidence/clahe/README.md), which also has the
+[GUI tests](evidence/clahe/README.md#gui-evidence). The accuracy figures in
 [`experiments/`](experiments/README.md) were obtained with CLAHE on colour images, so they
 do not describe this widget ([ADR 0005](docs/adr/0005-zest-clahe-widget.md)).
 
@@ -132,6 +133,7 @@ Two layers, with a strictly enforced boundary:
 | `tests/` | pytest. Orange and scikit-learn are used here as references. |
 | `notebooks/` | Evidence notebooks: `01_pca_gui_evidence` (GUI vs script), `02_pca_perbandingan` (zestcore, scikit-learn, GUI vs Orange). |
 | `evidence/pca/` | Output of the PCA and Zest PCA widgets recorded from the Orange GUI (`.pkl`, `.npy`, CSV, `.ows`, screenshots). See its [README](evidence/pca/README.md). |
+| `evidence/clahe/` | Zest CLAHE compared with OpenCV on real images, and its GUI tests (CSV, `.ows`, screenshots). See its [README](evidence/clahe/README.md). |
 | `docs/` | Orange PCA specification and design decisions (ADRs). |
 
 ### Documentation
