@@ -546,7 +546,7 @@ Not decisions.
 
 ## 10. Session 2 findings
 
-28 Dec 2026. Two follow-ups to session 1. The hypotheses and pass criteria below were committed before anything was run and have not been changed.
+28 Dec 2026. Two follow-ups to session 1. The hypotheses and pass criteria below were committed before anything was run and have not been changed. One comparison, marked *post hoc*, was added after the results were known.
 
 - **A.** Does the author's own MATLAB code also get worse when the optimum is shifted? Session 1 only tested a prototype with the author's step formula.
 - **B.** Is the parthenogenesis radius 0.1 (p. 5) better than 0.5 (p. 12 and the code)? Session 1 saw this after its results were known, on 10 seeds, so it still needs a test on new seeds.
@@ -578,8 +578,8 @@ B1, B2 and B4 were suggested by session 1's numbers, so only the new seeds count
 
 ### Short answers
 
-- **A: yes.** The author's code gets much worse when the optimum is shifted. At the origin all 20 runs reach an error of exactly 0. Shifted, none of the 20 runs solves the problem, although each used the whole budget. It still searches: on shifted Sphere the median error is about 1e-3 in a range of [-100, 100].
-- **B: the radius matters, but not everywhere.** With 0.1, phase 1 beats random search in 3 of 4 problems (paper step) and 4 of 4 (author step). With 0.5 it beats random search in none. On Rastrigin 10D the two radii do not differ measurably.
+- **A: yes.** The author's code gets much worse when the optimum is shifted. At the origin all 20 runs reach an error of exactly 0. Shifted, none of the 20 runs solves the problem, although each used the whole budget. It still searches: a comparison added afterwards shows that it clearly beats random search on both shifted problems.
+- **B: in the phase 1 prototype, which does not represent full KMA, the radius matters, but not everywhere.** With 0.1, it beats random search in 3 of 4 problems (paper step) and 4 of 4 (author step). With 0.5 it beats random search in none. On Rastrigin 10D the two radii do not differ measurably.
 - **Two hypotheses failed:** B1 (0.1 is better for *both* steps) and B4 (the author step is better on Rastrigin).
 
 ### A. Results of the author's code
@@ -605,6 +605,31 @@ The differences in A1 are lower limits, because errors at the origin are cut off
 - **The undercounting inferred in 4.6 is confirmed:** the code performs about 20% more evaluations than it counts, up to 30 304 in a run with a budget of 25 000.
 
 What A does **not** show is *why* the code depends on the position of the optimum. The mlipir step is one candidate. Two others also favour the origin or the centre of the range: the start near corners that lie symmetrically around the origin (4.6) and, in phase 2, the zero rows in `AllHQ` (4.2). Session 1 isolated the mlipir step, but only in the prototype.
+
+### A, post hoc: the author's code against random search
+
+**This analysis was added after the results of A and B were known.** It has no hypothesis and no pass criterion, and the p-values are descriptive only. Script: `experiments/kma_random_baseline.py`.
+
+Random search ran on the same shifted 10-dimensional problems, with 30 new seeds (200-229). Its budget is the number of evaluations `KMA2D.m` really performed, not the smaller number it counts: each of the 10 KMA runs gave its number to three random search runs (29 520 to 30 304 evaluations).
+
+| Problem, shifted | Method | Runs | Median | Best | Worst |
+|---|---|---|---|---|---|
+| Sphere 10D | `KMA2D.m` | 10 | 1.186e-03 | 1.841e-04 | 2.628e-02 |
+| | random | 30 | 3.923e+03 | 2.344e+03 | 5.675e+03 |
+| Rastrigin 10D | `KMA2D.m` | 10 | 1.443e+01 | 9.962e+00 | 2.189e+01 |
+| | random | 30 | 7.082e+01 | 5.075e+01 | 7.797e+01 |
+
+**Full KMA clearly beats random search on both shifted problems.** Its median error is about 3.3 million times lower on Sphere and 4.9 times lower on Rastrigin. On both, the worst KMA run is better than the best random search run (two-sided rank-sum p = 3e-06 each, unadjusted). So the code loses its exact zeros when the optimum is shifted, but it does not lose its ability to search.
+
+**The phase 1 prototype does not represent full KMA.** With the author's step and radius (0.5), the prototype was not measurably better than random search at its own budget on these two problems: median ratios 1.13 and 1.15 in the table of part B, against 3.3 million and 4.9 here. The failed sanity check H0 of session 1, and B3, are therefore findings about the prototype and not about KMA as released.
+
+Possible causes, all **untested**:
+
+- **Phase 2:** up to 200 individuals in small swarms, population adaptation and a lower mlipir rate. The prototype has none of this.
+- **Starting positions:** near the corners in the code, uniform in the prototype.
+- **Mating probability:** the female almost always mates in the code (4.7), and half of the time in the prototype.
+
+There are more differences, such as which dimensions parthenogenesis changes, how many big males are followed, and a budget about three times larger. Nothing here separates their effects.
 
 ### B. Results for the radius
 
@@ -659,7 +684,7 @@ Each cell gives the median of the second method divided by the median of the fir
 
 - **Time limit of A.** The committed text counts 20 minutes from the start of the installation. Raditya changed this, after the commit and before the installation, to 20 minutes from its end. It made no difference: installation and all runs took about 7 minutes together.
 - **A runs in Octave, not MATLAB.** Random numbers differ from MATLAB for the same seed. One technical check (F1, seed 999, both optima) ran first and is not in the results.
-- A covers two functions, 10 dimensions, one shift and 10 seeds, and has no random search baseline. The paper uses 50 dimensions or more, so its tables were not reproduced.
+- A covers two functions, 10 dimensions, one shift and 10 seeds. Its random search baseline was added afterwards. The paper uses 50 dimensions or more, so its tables were not reproduced.
 - A and B must not be compared by error size: they differ in budget, phase 2, starting positions and mating rule.
 - B covers phase 1 only, two radii, one shift, and the prototype with all assumptions of section 9. In that prototype parthenogenesis happens half of the time. In the author's code it almost never does (4.7), so B says little about the best radius *there*.
 - Runs with the same seed share their first five points across all methods in B. The rank-sum test treats them as independent.
@@ -668,6 +693,7 @@ Each cell gives the median of the second method divided by the median of the fir
 
 - **B:** `D:\Orange\python.exe experiments/kma_radius.py`, about 3 minutes. Python 3.12.12, NumPy 2.1.3, SciPy 1.13.1. All 600 errors were recomputed in a second run: maximum difference 0. Raw data: `experiments/results/kma_radius_raw.csv`.
 - **A:** the code stays outside this repository. `KMA2D.m`, `GetFunction.m` and `levy.m` were unchanged. In `Evaluation.m`, two statements were added before the `switch`: subtract the shift from `x`, and add 1 to a counter. A small runner replaced `Main2D.m`: same settings, no plots, and `rand('twister', seed)` and `randn('twister', seed)` before each run. Seed 1 was repeated for all four cases with identical results. Raw data: `experiments/results/kma_octave_raw.csv`.
+- **Post hoc baseline:** `D:\Orange\python.exe experiments/kma_random_baseline.py`, about 20 seconds. It reads the raw data of A. Raw data: `experiments/results/kma_random_baseline_raw.csv`.
 
 ### What this adds to the spike questions
 
