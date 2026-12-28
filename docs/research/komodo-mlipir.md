@@ -770,7 +770,7 @@ The measurements above were made with short scripts that were not saved. The see
 | Baseline | Orange's default SVM: C = 1, gamma `auto` |
 | Folds | 5 outer folds for the score, 5 inner folds for tuning, identical for all methods within a seed |
 | Seeds | 10. **No seeds are added after results are visible.** |
-| Measure | AUC on the outer folds, as a difference paired by seed |
+| Measure | AUC on the outer folds, as a difference paired by seed. AUC per seed = mean of the AUCs of the 5 outer folds |
 
 Iris and heart_disease are excluded because their scores were seen while choosing the objective. Zoo has a class with only 4 rows, too few for 5 folds. Titanic has only 3 features and took about 1.8 s per evaluation.
 
@@ -796,6 +796,25 @@ The margin of 0.005 is larger than the shift of about 0.003 that the seed alone 
 **Verdict on the tuner form.** It counts as useful if at least one tuning method is better than the default SVM on at least 2 datasets, by the same interval rule. This is judged separately from KMA.
 
 Every outcome is reported as it is, including a tie or a loss.
+
+### Additions before the main run
+
+28 Dec 2026. Written **before any score of a method was seen**. The checks print only differences and counts. Approved by Raditya: 1 and 2. The rest records choices in the script that the rules above leave open.
+
+1. **Rounding.** log10 of C and gamma is rounded to 9 decimals before it goes into the SVM, for all methods. Positions inside KMA are not rounded.
+   - *Reason:* the first shift test failed in 11 of 12 combinations of dataset and method. The positions agreed to 4e-15, but the SVM's AUC sometimes changes when C or gamma change by that little, by up to 0.011. Computing AUC from `decision_function` did not remove this on brown-selected.
+   - *Effect:* C and gamma change by about one part in a billion. The tolerance of the shift test (1e-9) is unchanged.
+2. **AUC.** Both the AUC during tuning and the AUC per seed are the mean of the AUCs of 5 folds. Orange's `CrossValidation` pools the predictions of all folds before computing AUC, so the numbers can differ from those in Test and Score. At one setting of C and gamma the difference was up to 0.003.
+3. **Seeds** are 0 to 9. One seed is used for the outer folds, the inner folds, the search and `SVC`. KMA and random search therefore share their first 5 points, and a method starts from the same random numbers in all 5 outer folds.
+4. **Equal scores:** the first one found wins, for every method. The grid goes from small to large C and, within that, from small to large gamma. Both ends of the range are grid points.
+5. **Preprocessing** in the inner folds is done once per training fold instead of once per evaluation. It does not depend on C or gamma, and the check compares the result with `CrossValidation`.
+6. **Time measurement** uses seed 0, and its rows are kept for the comparison.
+7. **Data.** Neither file is stored in this repository. No replacement was needed: both have the expected number of rows and columns and no missing values.
+
+| Dataset | Rows x features | Source | SHA-256 of the data file |
+|---|---|---|---|
+| sonar | 208 x 60 | [UCI 151](https://archive.ics.uci.edu/dataset/151/connectionist+bench+sonar+mines+vs+rocks), `sonar.all-data` | `e90434cdbf00fcf93ffa911fe447ae25606979658e60f1d32e155c3b5240234d` |
+| ionosphere | 351 x 34 | [UCI 52](https://archive.ics.uci.edu/dataset/52/ionosphere), `ionosphere.data` | `46d52186b84e20be52918adb93e8fb9926b34795ff7504c24350ae0616a04bbd` |
 
 ### Limits
 
