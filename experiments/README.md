@@ -1,0 +1,60 @@
+# Experiments
+
+- `extra_trees_3b.py`: Zest Extra Trees vs scikit-learn, claim 3b of
+  [ADR 0004](../docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md). Results in
+  `results/3b_*`.
+- `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
+
+## CLAHE
+
+Does CLAHE, or plain histogram equalization (HE), change classification accuracy on
+retinal images compared with the original images? Results:
+[`results/clahe_summary.md`](results/clahe_summary.md) (also as CSV).
+
+**The experiment results use OpenCV's `cv2.createCLAHE`**, called from the Python Script
+widget (`clahe_orange_script.py`), not the NumPy prototype. The prototype
+(`clahe_numpy_prototype.py`) gives output identical to OpenCV 5.1.0 (maximum pixel
+difference 0) on 36 combinations of synthetic grayscale input: 3 images × 4 clip limits ×
+3 tile grids. It has not been compared on the dataset images.
+
+### Setup
+
+- Images: black borders cropped, longest side reduced to 512 pixels, saved as PNG (APTOS
+  2019, DDR, Messidor-2).
+- Enhancement: L channel of LAB; CLAHE with clip limit 2.0 and an 8 × 8 tile grid.
+- Classification: SqueezeNet embedding, Logistic Regression (ridge, C=1), stratified
+  10-fold cross-validation, `random_state=42`.
+- 5 classes: the original grades. 2 classes: grade 0 vs grades 1-4.
+
+### Files
+
+| File | Purpose |
+|---|---|
+| `clahe_numpy_prototype.py` | CLAHE in pure NumPy; run it to compare with OpenCV |
+| `clahe_orange_script.py` | Python Script widget code: CLAHE or HE, plus image quality metrics |
+| `clahe_prepare_aptos.py`, `clahe_prepare_ddr.py`, `clahe_prepare_messidor.py` | Crop, resize and sort the images into class folders |
+| `clahe_significance.py` | Repeats the classification and writes the per-image answers |
+| `clahe_summary.py` | Turns the per-image answers into the summary and McNemar tests |
+| `clahe_kvasir.ows`, `clahe_aptos.ows`, `clahe_ddr.ows`, `clahe_messidor.ows` | Orange workflows |
+
+The workflows need the Image Analytics add-on and `opencv-python-headless`. Their folder
+paths are placeholders (`C:/path/to/clahe-data/...`): select your own folder in each
+Import Images widget.
+
+### Limitations
+
+- The raw result table for Kvasir is not available, so no Kvasir numbers are reported
+  here. Only the workflow is included; it uses a subset of 50 images per class.
+- The per-image answers are not included, because their file names contain the class label.
+- The p-values are not corrected for multiple comparisons.
+
+### Data
+
+The datasets are not stored in this repo.
+
+| Dataset | Source |
+|---|---|
+| Kvasir v2 | <https://datasets.simula.no/kvasir/> |
+| APTOS 2019 | <https://www.kaggle.com/c/aptos2019-blindness-detection> |
+| DDR | Another copy on Kaggle, not the original release: <https://www.kaggle.com/datasets/mariaherrerot/ddrdataset>. The 12522 images listed in `DR_grading.csv` are used; 2 images not listed there are skipped. |
+| Messidor-2 | Images and labels (`messidor_data.csv`) from another copy on Kaggle, not the original release: <https://www.kaggle.com/datasets/mariaherrerot/messidor2preprocess> (1744 images) |

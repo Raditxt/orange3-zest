@@ -43,3 +43,6 @@ select = ["E4", "E7", "E9", "F"]
 [tool.ruff.lint.per-file-ignores]
 # Notebooks import the tests/ helpers after sys.path.insert, so E402 is intended.
 "notebooks/*.ipynb" = ["E402"]
+# Runs inside Orange's Python Script widget, which provides in_data (F821). Kept identical
+# to the code stored in the clahe_*.ows workflows, so style is not fixed here (E731, E741).
+"experiments/clahe_orange_script.py" = ["F821", "E731", "E741"]
