@@ -6,7 +6,8 @@ import os
 import pytest
 
 from clahe_real import (
-    DATASETS, ORIGINALS, SAMPLE, SAMPLE_ORIGINALS, VARIABLE, compare, dataset_folder)
+    DATASETS, ORIGINALS, SAMPLE, SAMPLE_MPO, SAMPLE_ORIGINALS, VARIABLE, compare, compare_mpo,
+    dataset_folder)
 
 
 pytestmark = pytest.mark.skipif(
@@ -29,3 +30,12 @@ def test_equals_opencv_at_original_size(dataset):
     result = compare(dataset, ORIGINALS, SAMPLE_ORIGINALS)
     assert result.images == SAMPLE_ORIGINALS
     assert (result.max_diff_gray, result.max_diff_clahe) == (0, 0)
+
+
+def test_mpo_files_equal_opencv():
+    """Reading as well: the first picture, as cv2.imread reads it."""
+    if dataset_folder(ORIGINALS["DDR"]) is None:
+        pytest.skip(f"{ORIGINALS['DDR']} not found in {VARIABLE}")
+    result, read_diff = compare_mpo()
+    assert result.images == SAMPLE_MPO
+    assert (read_diff, result.max_diff_gray, result.max_diff_clahe) == (0, 0, 0)

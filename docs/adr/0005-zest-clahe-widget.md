@@ -99,7 +99,9 @@ In this order:
 1. Accept only PNG, JPEG, BMP and TIFF, by the format Pillow finds in the file
    (`im.format`), not by the extension. Every other format is rejected, naming the format in
    the reason. A list of accepted formats is safer than a list of rejected ones: Pillow
-   reduces 16-bit images to 8 bits in many formats, and each needs its own check.
+   reduces 16-bit images to 8 bits in many formats, and each needs its own check. MPO counts
+   as JPEG: it is a JPEG file with more pictures after the first, written by some cameras.
+   Only the first picture is used, as `cv2.imread` does.
 2. Reject more than 8 bits per channel, naming the bit depth. For PNG it is read from the
    IHDR chunk, for TIFF from the tag BitsPerSample (258), where the highest value counts.
    JPEG and BMP need no check, because Pillow reads at most 8 bits per channel from them.
@@ -138,8 +140,12 @@ run stops as in section 5, with an error that names memory as the cause.
   reason and names the incomplete folder.
 - Any other error while saving is a failed row, for example a result name of more than 255
   characters.
-- Empty folders are removed at the end of every run, so a run without a single result leaves
-  no folder.
+- A run without a single result leaves no folder. At the end of every run, also after an error
+  or a cancel, the output folder and the subfolders are removed if the run made them itself
+  **and** they are empty. Nothing else is removed: not an empty folder that someone else put
+  there, and not a folder with any file in it.
+- If the output folder is deleted during the run, the run stops. It is not made again, because
+  the earlier results would be missing without a message.
 
 ### 6. Output table
 
@@ -157,7 +163,10 @@ run stops as in section 5, with an error that names memory as the cause.
 - **Error** with no output when every image failed, when there is no image column or no
   `origin` folder, when the output folder cannot be created, or when the run stops because of
   the disk, the output folder or too little memory.
-- Messages mention finished images only if there are any.
+- After a cancel or an error, the message names the output folder only if it has finished
+  images. Otherwise the folder has been removed, and the message says that no image was
+  finished. If Cancel is pressed during the first image, that is not known yet: the message
+  first says that this image is completed, and is updated when the worker has ended.
 
 ### 8. Settings, running, progress and cancel
 
@@ -169,7 +178,7 @@ run stops as in section 5, with an error that names memory as the cause.
   does, and reports progress per image.
 - While running, Apply becomes **Cancel**. The task checks for cancellation between
   images. Finished PNGs stay, the output is cleared, and the widget names the incomplete
-  folder. There is no resume in v1; the next Apply starts a new folder.
+  folder (section 7). There is no resume in v1; the next Apply starts a new folder.
 - New input data cancels a running task.
 - `onDeleteWidget` calls `shutdown()`, which requests cancellation and waits for the current
   image. This covers removing the widget and closing Orange.
@@ -219,9 +228,11 @@ Decided while implementing (28 Dec 2026):
 
 - **Section 4 was changed after the review.** The first version accepted every format and
   looked for 16-bit raw modes in `im.tile`, which missed the three cases in "Measured facts".
-- **MPO is rejected** as a consequence of the list of formats. It is a JPEG file with a second
-  picture, written by some cameras, usually with the extension `.jpg`. In the original DDR
-  images 119 of 12,524 files are MPO.
+- **MPO matters in practice.** In the original DDR images 119 of 12,524 `.jpg` files are MPO.
+  Ten of them were compared with OpenCV, including reading (`cv2.imread`): maximum
+  difference 0.
+- **A run that is cancelled before its worker starts** never reaches the adapter, because
+  Orange drops the task. The widget removes the empty output folder in that case.
 - **A PNG whose first chunk is not IHDR** is a failed row; the PNG standard does not allow it.
 - **Paths outside the source folder** (absolute, or through `..`) are failed rows. Their
   result would be written outside the output folder.

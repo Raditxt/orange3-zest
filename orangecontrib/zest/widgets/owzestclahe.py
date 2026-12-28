@@ -11,7 +11,7 @@ from Orange.widgets.widget import Input, Msg, Output, OWWidget
 
 from orangecontrib.zest.clahe import (
     NoImageColumnError, NoSourceFolderError, OutputFolderError, WriteError,
-    create_output_folder, has_finished_images, image_column, process_images)
+    create_output_folder, has_finished_images, image_column, process_images, remove_empty)
 
 MAX_CLIP_LIMIT = 40
 MAX_TILES = 64
@@ -33,7 +33,8 @@ def _describe(failures):
 
 
 def _describe_folder(folder):
-    """What an ended run left behind."""
+    """What an ended run left behind. Without results its folder has been removed, so the
+    folder is not named then."""
     if has_finished_images(folder):
         return f"The finished images are in an incomplete folder: {folder}"
     return "No image was finished."
@@ -79,6 +80,7 @@ class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
         ConcurrentWidgetMixin.__init__(self)
         self.data = None
         self._folder = None  # output folder of the current or last run
+        self._ending = None  # Future of a cancelled run whose worker has not ended yet
 
         box = gui.widgetBox(self.controlArea, "CLAHE")
         gui.doubleSpin(box, self, "clip_limit", 0, MAX_CLIP_LIMIT, step=0.1,
@@ -143,13 +145,24 @@ class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
         """The worker stops after the current image; its result is ignored."""
         if self.task is None:
             return
+        task, folder = self.task, self._folder
         self.cancel()
-        if has_finished_images(self._folder):
-            self.Warning.cancelled(_describe_folder(self._folder))
-        else:  # the worker still finishes the current image
-            self.Warning.cancelled("No image was finished yet. The one in progress may still "
-                                   f"be saved in: {self._folder}")
+        self._ending = None
+        if task.future.cancelled():  # the worker had not started, so it removes nothing
+            remove_empty([folder])
+        if task.future.done() or has_finished_images(folder):
+            self.Warning.cancelled(_describe_folder(folder))
+        else:  # the folder stays only if the current image is saved, so do not name it yet
+            self.Warning.cancelled("The image in progress is completed first.")
+            self._ending = task.future
+            task.watcher.done.connect(
+                lambda future: self._on_cancelled_run_ended(future, folder))
         self._show_idle()
+
+    def _on_cancelled_run_ended(self, future, folder):
+        """Complete the message, unless it is gone or belongs to a later run."""
+        if future is self._ending and self.Warning.cancelled.is_shown():
+            self.Warning.cancelled(_describe_folder(folder))
 
     def on_done(self, result):
         self._show_idle()
@@ -179,5 +192,7 @@ class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
 
     def onDeleteWidget(self):
         """Also called when Orange closes: cancel and wait for the current image."""
+        self._cancel_run()
+        self._ending = None
         self.shutdown()
         super().onDeleteWidget()

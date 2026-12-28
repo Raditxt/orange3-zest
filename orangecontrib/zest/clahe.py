@@ -95,15 +95,17 @@ def process_images(data, folder, clip_limit, grid,
     """Apply CLAHE to every image of data and write the results to folder.
 
     An unusable image is recorded in failures and skipped. Raises WriteError if no result
-    can be written any more, and MemoryError. Finished PNGs stay after an error or a cancel;
-    the folder is removed if there are none."""
+    can be written any more, and MemoryError. Finished PNGs stay after an error or a cancel.
+    folder comes from create_output_folder(); it and the subfolders made here are removed if
+    they are empty at the end."""
+    created = [folder]
     try:
-        return _process(data, folder, clip_limit, grid, progress, is_cancelled)
+        return _process(data, folder, clip_limit, grid, progress, is_cancelled, created)
     finally:
-        _remove_empty(folder)
+        remove_empty(created)
 
 
-def _process(data, folder, clip_limit, grid, progress, is_cancelled):
+def _process(data, folder, clip_limit, grid, progress, is_cancelled, created):
     column, source = image_column(data)
     names = ["" if value is None else str(value) for value in data.get_column(column)]
     unique = list(dict.fromkeys(names))  # a file listed twice is processed once
@@ -115,7 +117,7 @@ def _process(data, folder, clip_limit, grid, progress, is_cancelled):
         try:
             rgb = read_rgb(_source_path(source, name))
             result = clahe(to_gray(rgb), clip_limit, grid)
-            size = write_png(folder, targets[name], result)
+            size = write_png(folder, targets[name], result, created)
         except UnreadableImageError as err:
             reasons[name] = str(err)
         else:
@@ -201,13 +203,15 @@ def _check_kind(image, path):
 
     image.mode is not enough: 16-bit RGB images also have mode RGB. So the bit depth is read
     from the file's own header."""
-    if image.format not in ACCEPTED_FORMATS:
+    # MPO is a JPEG file with more pictures after the first, which is the one Pillow opens
+    kind = "JPEG" if image.format == "MPO" else image.format
+    if kind not in ACCEPTED_FORMATS:
         raise UnreadableImageError(
-            f"{image.format} images are not supported, only {', '.join(ACCEPTED_FORMATS)}")
+            f"{kind} images are not supported, only {', '.join(ACCEPTED_FORMATS)}")
     bits = 8
-    if image.format == "PNG":
+    if kind == "PNG":
         bits = _png_bit_depth(path)
-    elif image.format == "TIFF":
+    elif kind == "TIFF":
         bits = max(image.tag_v2.get(TIFF_BITS_PER_SAMPLE, (1,)))  # one value per channel
     if bits > 8:
         raise UnreadableImageError(f"{bits}-bit images are not supported")
@@ -225,9 +229,9 @@ def _png_bit_depth(path):
     return header[24]
 
 
-def write_png(folder, name, gray):
+def write_png(folder, name, gray, created):
     """Write gray to folder/name and return the file size. It is written through a temporary
-    file, so the PNG is either complete or absent.
+    file, so the PNG is either complete or absent. New subfolders are added to created.
 
     Raises WriteError if the next image would fail too (full disk, folder not writable), and
     UnreadableImageError if only this one cannot be saved."""
@@ -235,7 +239,7 @@ def write_png(folder, name, gray):
     # A short name of its own: name + ".tmp" can be too long, or be an existing folder
     temporary = path.with_name(f"{uuid.uuid4().hex[:8]}.tmp")
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        _make_subfolders(folder, name, created)
         Image.fromarray(gray).save(temporary, format="PNG")
         os.replace(temporary, path)
         return path.stat().st_size
@@ -248,6 +252,17 @@ def write_png(folder, name, gray):
         raise UnreadableImageError(f"could not be saved ({reason})") from err
     finally:
         _remove_file(temporary)
+
+
+def _make_subfolders(folder, name, created):
+    """Make the folders of name inside folder, and add the new ones to created. folder itself
+    is not made again if it is gone: the earlier results went with it."""
+    for parent in reversed(PurePosixPath(name).parents[:-1]):  # the last one is "."
+        try:
+            (folder / parent).mkdir()
+        except FileExistsError:
+            continue
+        created.append(folder / parent)
 
 
 def _is_writable(folder):
@@ -270,11 +285,12 @@ def _remove_file(path):
         pass  # an earlier error is the one to report
 
 
-def _remove_empty(folder):
-    """Remove empty folders inside folder, and folder itself if nothing is left."""
-    for path, _, _ in os.walk(folder, topdown=False):
+def remove_empty(folders):
+    """Remove those of the folders that are empty, the last one first. Only pass folders that
+    the run made itself."""
+    for folder in reversed(folders):
         try:
-            os.rmdir(path)  # refuses a folder that is not empty
+            folder.rmdir()  # refuses a folder that is not empty
         except OSError:
             pass
 

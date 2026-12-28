@@ -178,10 +178,10 @@ class TestOWZestCLAHE(WidgetTest):
         self.assertIsNotNone(self.apply())
         write = adapter.write_png
 
-        def full_disk(folder, name, gray):
+        def full_disk(folder, name, gray, created):
             if name == "cat/b.png":
                 raise adapter.WriteError("b.png: No space left on device")
-            return write(folder, name, gray)
+            return write(folder, name, gray, created)
 
         with patch.object(adapter, "write_png", full_disk):
             self.assertIsNone(self.apply())  # the earlier output is cleared as well
@@ -231,8 +231,7 @@ class TestOWZestCLAHE(WidgetTest):
         self.assertEqual(self.button(), ("Apply", True))
         text = str(self.widget.Warning.cancelled)
         self.assertNotIn("finished images", text)  # there are none yet
-        self.assertIn("No image was finished yet", text)
-        self.assertIn(str(self.folder()), text)
+        self.assertNotIn(str(self.folder()), text)  # it may still be removed
         release.set()
         out = self.apply()  # waits for the cancelled worker, then runs in a new folder
         self.assertEqual(self.pngs(self.folder()), ["a.png"])  # only the image in progress
@@ -248,6 +247,56 @@ class TestOWZestCLAHE(WidgetTest):
         self.assertEqual(
             str(self.widget.Warning.cancelled),
             f"Cancelled. The finished images are in an incomplete folder: {self.folder()}")
+
+    def cancelled_text(self, release):
+        """The message once the worker of a cancelled run has ended."""
+        first = str(self.widget.Warning.cancelled)
+        release.set()
+        self.process_events(lambda: str(self.widget.Warning.cancelled) != first)
+        return str(self.widget.Warning.cancelled)
+
+    def test_cancel_during_the_first_image_that_is_saved(self):
+        self.send(self.data)
+        release = self.paused_run()
+        self.click()
+        self.assertEqual(
+            self.cancelled_text(release),
+            f"Cancelled. The finished images are in an incomplete folder: {self.folder()}")
+        self.assertEqual(self.pngs(self.folder()), ["a.png"])
+
+    def test_cancel_during_the_first_image_that_fails(self):
+        self.send(self.data)
+        release = self.paused_run()
+        self.click()
+        (self.source / "cat/a.png").write_text("damaged")
+        self.assertEqual(self.cancelled_text(release), "Cancelled. No image was finished.")
+        self.assertFalse(self.folder().exists())
+
+    def test_cancel_before_the_worker_starts(self):
+        """The first run still occupies the only worker thread, so the second never starts."""
+        self.send(self.data)
+        release = self.paused_run()
+        self.click()
+        self.click()
+        self.assertTrue(self.folder(2).exists())
+        self.click()
+        text = "Cancelled. No image was finished."
+        self.assertEqual(str(self.widget.Warning.cancelled), text)
+        self.assertFalse(self.folder(2).exists())
+        release.set()
+        self.widget.shutdown()
+        self.process_events()  # the end of the first run does not change the message
+        self.assertEqual(self.pngs(self.folder()), ["a.png"])
+        self.assertEqual(str(self.widget.Warning.cancelled), text)
+
+    def test_deleting_the_widget_before_the_worker_starts(self):
+        self.send(self.data)
+        release = self.paused_run()
+        self.click()
+        self.click()
+        threading.Timer(0.2, release.set).start()
+        self.widget.onDeleteWidget()
+        self.assertFalse(self.folder(2).exists())
 
     def test_new_data_cancels(self):
         self.send(self.data)

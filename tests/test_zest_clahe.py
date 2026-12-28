@@ -2,6 +2,7 @@
 import errno
 import os
 import pickle
+import shutil
 import struct
 from pathlib import Path
 
@@ -116,17 +117,31 @@ def test_other_formats_are_rejected_by_name(source):
     image.save(source / "ppm.png", format="PPM")
     image.save(source / "gif.png", format="GIF")
     image.save(source / "webp.png", format="WEBP")
-    image.save(source / "mpo.png", format="MPO", save_all=True, append_images=[image])
     assert cv2.imwrite(str(source / "16.png"), RGB.astype(np.uint16) * 257)
     content = (source / "16.png").read_bytes()
     (source / "ico.png").write_bytes(
         struct.pack("<3H4B2H2I", 0, 1, 1, 60, 40, 0, 0, 1, 48, len(content), 22) + content)
-    for name in ("SGI", "PPM", "GIF", "WEBP", "MPO", "ICO"):
+    for name in ("SGI", "PPM", "GIF", "WEBP", "ICO"):
         path = source / f"{name.lower()}.png"
         with Image.open(path) as opened:
             assert opened.format == name
         with pytest.raises(UnreadableImageError, match=f"^{name} images are not supported"):
             read_rgb(path)
+
+
+@pytest.mark.parametrize("orientation", [1, 3, 6, 8])
+def test_mpo_is_read_as_the_jpeg_of_its_first_picture(source, orientation):
+    exif = Image.Exif()
+    exif[274] = orientation
+    second = Image.fromarray(255 - RGB[:20, :30])
+    Image.fromarray(RGB).save(source / "a.jpg", format="MPO", save_all=True,
+                              append_images=[second], exif=exif)
+    with Image.open(source / "a.jpg") as image:
+        assert (image.format, image.n_frames) == ("MPO", 2)
+    got = read_rgb(source / "a.jpg")
+    assert got.dtype == np.uint8
+    assert got.shape == ((60, 40, 3) if orientation in (6, 8) else (40, 60, 3))
+    np.testing.assert_array_equal(got[..., ::-1], cv2.imread(str(source / "a.jpg")))
 
 
 @pytest.mark.parametrize("extension", ["png", "bmp", "tif"])
@@ -447,6 +462,38 @@ def test_cancel_before_the_first_image_leaves_no_folder(source):
     save_image(source / "a.png", RGB)
     folder, result = run(image_table(source), is_cancelled=lambda: True)
     assert result.table is None
+    assert not folder.exists()
+
+
+def test_only_empty_folders_of_this_run_are_removed(source, monkeypatch):
+    """cat/ and dog/ are made by the run and stay empty. The other folders are not its own,
+    even if they are empty, and note.txt is a file of someone else."""
+    for name in ("cat/a.png", "dog/deep/b.png", "theirs/c.png"):
+        save_image(source / name, RGB)
+    data = image_table(source)
+    folder = create_output_folder(source)
+    (folder / "theirs").mkdir()
+    (folder / "empty").mkdir()
+
+    def refuse(old, new):
+        if Path(new).name == "a.png":
+            (folder / "cat" / "note.txt").write_text("keep")
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(adapter.os, "replace", refuse)
+    assert process_images(data, folder, 2.0, (8, 8)).table is None
+    left = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+    assert left == ["cat", "cat/note.txt", "empty", "theirs"]
+
+
+def test_output_folder_deleted_during_the_run_stops(source):
+    """It is not made again: the finished images would be missing without a message."""
+    for name in ("a.png", "cat/b.png"):
+        save_image(source / name, RGB)
+    data = image_table(source)
+    folder = create_output_folder(source)
+    with pytest.raises(WriteError):
+        process_images(data, folder, 2.0, (8, 8), progress=lambda _: shutil.rmtree(folder))
     assert not folder.exists()
 
 

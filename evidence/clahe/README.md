@@ -23,9 +23,14 @@ The same comparison on images that were not resized
 | APTOS 2019 | 5 | 3216 × 2136 | 4 | 0 | 0 |
 | DDR | 5 | 1380 × 1382 | 1 | 0 | 0 |
 | Messidor-2 | 5 | 512 × 512 | 0 | 0 | 0 |
+| DDR, MPO files | 10 | 2992 × 2000 | 0 | 0 | 0 |
 
 The Messidor-2 files are 512 × 512 as downloaded: the Kaggle copy was already preprocessed, so
 this row does not cover the camera's resolution.
+
+MPO files are JPEG files with more than one picture, of which the first is used; 119 of the
+12,524 original DDR files are MPO. For these 10 files reading was compared too: `read_rgb` and
+`cv2.imread` give the same pixels (maximum difference 0).
 
 ## Settings tested
 
@@ -41,9 +46,8 @@ Other settings have not been compared on real images.
 - Environment: Orange's bundled Python 3.12.12, NumPy 2.1.3, Pillow 12.0.0.
 - Both implementations get the same pixels, decoded by the add-on, so the comparison does
   not depend on the JPEG decoder.
-- Sample: 20 images per dataset (5 for the images that were not resized), drawn at random
-  with seed 0. The Kvasir images come from
-  the subset of 50 images per class. The APTOS, DDR and Messidor-2 images are the cropped
+- Sample: 20 images per dataset (5 for the images that were not resized, 10 for the MPO
+  files), drawn at random with seed 0. The Kvasir images come from the subset of 50 images per class. The APTOS, DDR and Messidor-2 images are the cropped
   copies of at most 512 pixels from the [experiment](../../experiments/README.md); the second
   table uses the downloaded files.
 
