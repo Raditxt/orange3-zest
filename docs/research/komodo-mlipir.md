@@ -827,3 +827,80 @@ Every outcome is reported as it is, including a tie or a loss.
 ### Postponed until KMA passes
 
 The widget itself, with its worker thread, progress display and cancelling. Orange's `OWBaseLearner` trains in the GUI thread, and Test and Score calls learners without a progress callback, so both need work at that point.
+
+## 12. Tuner prototype results
+
+28 Dec 2026. Script: `experiments/kma_tuner_prototype.py`, a throwaway prototype. The script and the rules of section 11 were committed (2b7038a) before the comparison and have not been changed since.
+
+**Question.** With 196 evaluations, is KMA phase 1 better than random search at choosing C and gamma for Orange's SVM?
+
+**Answer: no, not in this test.** KMA was better on none of the 4 datasets: three ties and one unclear result that leans towards random search.
+
+| | Verdict by the rules of section 11 | Why |
+|---|---|---|
+| KMA | **No performance reason to use KMA** | better than random search on 0 of 4 datasets (3 needed), worse on 0 |
+| Tuner form | **Not shown to be useful** | each tuning method beats the default SVM on 1 dataset, sonar (2 needed) |
+
+So the widget described in section 11 is not justified by these results.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Same C and gamma, 4 runs, 4 datasets | spread 0 |
+| Shift test, 3 methods x 4 datasets, compared up to the SVM score | largest difference: positions 4.0e-15, scores 0 (tolerance 1e-9) |
+| Evaluations per tuning | 196 for every method, counted separately from the number in the model |
+| KMA loop against `kma_prototype.py`, 10 seeds on the shifted 2D Sphere | difference 0 |
+| Preprocessing once per fold against `CrossValidation`, one setting | difference 0 |
+
+The shift test failed at first and passed after the rounding described in section 11.
+
+### AUC
+
+Mean over 10 seeds, with the standard deviation in brackets. Each seed gives the mean of 5 outer folds.
+
+| Dataset | KMA | Random search | Grid | Default SVM |
+|---|---|---|---|---|
+| brown-selected | 0.9997 (0.0005) | 0.9996 (0.0007) | 0.9952 (0.0141) | 0.9998 (0.0003) |
+| breast cancer | 0.9954 (0.0011) | 0.9953 (0.0013) | 0.9952 (0.0010) | 0.9952 (0.0006) |
+| sonar | 0.9517 (0.0051) | 0.9510 (0.0045) | 0.9499 (0.0069) | 0.9315 (0.0070) |
+| ionosphere | 0.9798 (0.0040) | 0.9825 (0.0040) | 0.9816 (0.0060) | 0.9808 (0.0016) |
+
+### Results per dataset
+
+Mean difference in AUC, first minus second, with the 95% interval (paired t, 10 seeds) and the result by the rules.
+
+| First / second | brown-selected | breast cancer | sonar | ionosphere |
+|---|---|---|---|---|
+| KMA / random | +0.0001 (-0.0001 to +0.0004), tie | +0.0001 (-0.0004 to +0.0007), tie | +0.0007 (-0.0019 to +0.0033), tie | -0.0027 (-0.0050 to -0.0004), unclear |
+| KMA / grid | +0.0045 (-0.0055 to +0.0145), unclear | +0.0002 (-0.0003 to +0.0006), tie | +0.0018 (-0.0026 to +0.0062), unclear | -0.0018 (-0.0057 to +0.0021), unclear |
+| random / grid | +0.0044 (-0.0054 to +0.0142), unclear | +0.0000 (-0.0006 to +0.0006), tie | +0.0010 (-0.0025 to +0.0046), tie | +0.0009 (-0.0021 to +0.0038), tie |
+| KMA / default | -0.0001 (-0.0006 to +0.0004), tie | +0.0002 (-0.0003 to +0.0007), tie | **+0.0202 (+0.0149 to +0.0255), better** | -0.0010 (-0.0044 to +0.0024), tie |
+| random / default | -0.0002 (-0.0008 to +0.0004), tie | +0.0000 (-0.0008 to +0.0008), tie | **+0.0195 (+0.0146 to +0.0243), better** | +0.0017 (-0.0012 to +0.0047), tie |
+| grid / default | -0.0046 (-0.0147 to +0.0055), unclear | +0.0000 (-0.0005 to +0.0005), tie | **+0.0184 (+0.0124 to +0.0244), better** | +0.0009 (-0.0038 to +0.0055), unclear |
+
+- **Ionosphere, KMA against random search, is a borderline case.** The interval starts at -0.00502, just outside the margin, so the result is "unclear" and not "tie". KMA had the lower AUC on 9 of 10 seeds. The whole interval is below 0, but the difference is not shown to be larger than the margin. The verdict would be the same with a tie.
+- **Tuning helped on sonar only**, by about 0.02, and equally well with random search.
+
+### Looked at after the results
+
+These points explain but do not test anything.
+
+- **KMA hardly found better scores during the search either.** Its mean search score differs from that of random search by at most 0.0004 on any dataset. This fits the expectation in section 11: with two parameters, 196 random points already cover the good region.
+- **The low grid mean on brown-selected comes from one seed.** On seed 3 the grid scored 0.9551, on all others at least 0.9989. There, 4 of 5 folds had a search score of exactly 1, and the grid took the first such point, C = 0.1. The rule for equal scores (section 11) probably matters here, so this is not good evidence against grid search as such.
+- **The search score is optimistic**, by 0.0002 to 0.0058 on average compared with the AUC on the outer folds. It must not be shown as model performance.
+
+### Limits
+
+- Four datasets, and the seeds only reshuffle the same rows. The outer folds overlap in their training data, so the intervals describe this procedure on these datasets, not data in general.
+- On brown-selected and breast cancer the default SVM already has an AUC above 0.995. Hardly any method could be better by 0.005 there. In practice only sonar and ionosphere could show an advantage.
+- 24 intervals were computed without adjusting for their number.
+- One budget (196), two parameters, one kernel. Nothing here says how KMA does with more parameters, where random search covers the space less well. That is *untested*.
+- KMA phase 1 only, with the paper's step, radius 0.1 and the assumptions of section 9. The results do not apply to full KMA or to the author's code (section 10).
+- The numbers can differ from Test and Score, which pools the folds (section 11).
+
+### Reproducing
+
+`D:\Orange\python.exe experiments/kma_tuner_prototype.py` with `check`, `run` and `summary`. Sonar and ionosphere must be in `kma-tuner-data/`, next to the repository folder. The 160 jobs took about 25 minutes with 8 processes. Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2, NumPy 2.1.3.
+
+Eight of the 160 rows, covering all datasets and methods, were run again with identical results. The KMA intervals against random search and grid were recomputed with `scipy.stats.ttest_rel` and agree. Raw data: `experiments/results/kma_tuner_raw.csv`.
