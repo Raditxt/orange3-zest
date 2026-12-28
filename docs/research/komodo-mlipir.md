@@ -703,3 +703,108 @@ Not decisions.
 - For phase 1 as described in the paper, 0.1 is the better supported radius of the two: it was never significantly worse than 0.5, and only 0.1 beat random search.
 - The data give no reason, with a shifted optimum, to prefer the author's mlipir step over the paper's.
 - The Orange adapter question was not part of this session.
+
+## 11. Adapter decision and evidence rules
+
+28 Dec 2026. Decided by Raditya before any tuner code was written and before any method was compared. The rules below must not change once results are visible.
+
+### Decision
+
+The Orange adapter for KMA is a **tuner for the SVM parameters C and gamma**, for classification only.
+
+| Part | Choice |
+|---|---|
+| Form | An Orange `Learner` that tunes every time it is trained |
+| Algorithm | "KMA phase 1", with the paper's mlipir step `r (k_j - k_i)` and radius 0.1 (p. 5) |
+| Coordinates | C and gamma on a logarithmic scale |
+| Budget | 200 evaluations by default, at most 500 |
+| Objective | AUC from an inner 5-fold cross-validation, probabilities on, seed fixed |
+| Stored in the model | C, gamma, number of evaluations and the tuning score, labelled as the score during the search and not as model performance |
+
+Every choice not listed here follows the assumptions in section 9, for example a mating probability of 0.5.
+
+### Reasons
+
+- **The need.** Without code, Orange users cannot tune two parameters together. Parameter Fitter (Orange 3.40.0) varies one parameter, supports only the number of trees in Random Forest and of components in PLS among the built-in learners, and has no output. A tuner returns a learner that goes straight into Test and Score.
+- **The fit.** C and gamma are real numbers, so KMA needs no extra rule to turn positions into choices.
+- **The paper's step has no preferred point.** It uses only differences between positions. With the author's step, small males are pulled towards 0, which on a logarithmic scale means C = 1, Orange's default. KMA could then look good because of the default.
+- **Phase 1 is all that runs at this budget.** The switch is checked at generation 100. With 5 to 6 evaluations per generation that is after 505 evaluations at the earliest and about 555 on average, and phase 2 needs another 195 to fill its population.
+- **AUC is fine enough.** Over 36 combinations of C and gamma, accuracy took 14 different values on both iris and heart_disease, AUC 34 and 36. Without probabilities, Orange computes AUC from predicted labels, which is coarse as well (14 and 18 values).
+- **The seed has to be fixed.** Without one, AUC for the same C and gamma varied from 0.8678 to 0.8705 over 4 runs on heart_disease. `SVMLearner` does not accept `random_state`, but `learner.params["random_state"]` set after construction reaches `SVC` (`Orange/base.py`, `_initialize_wrapped`). With it, 4 runs gave identical values.
+- **Tuning inside training keeps the score honest.** In Test and Score, the test data of a fold never helps to choose C and gamma.
+
+The measurements above were made with short scripts that were not saved. The seed check has to be repeated in the prototype.
+
+### Rejected options
+
+| Option | Why not |
+|---|---|
+| Feature selection | Needs a rule from real numbers to yes or no, which the paper does not give. 79 features have 2^79 subsets for at most 500 evaluations. If 0 means "drop", the author's step favours small subsets. Orange does lack such a search, so the need itself is real. |
+| General optimiser | Users would have to write their own objective, and those who can already have Python Script. The meaning of 0 depends on their function. |
+| Author's mlipir step | Pulls towards 0 in any encoding; changing the coordinates only moves the point. Placing 0 on Orange's defaults on purpose would spoil the comparison. |
+| Full KMA, about 25 000 evaluations | About 11 to 92 minutes per tuning at the measured 0.03 to 0.22 s per evaluation, for two parameters. |
+| A smaller phase 2 | The rules would be ours, not the paper's. |
+| Accuracy or log loss | Accuracy is coarse. Log loss is hard to explain to the intended users and needs a seed too. |
+| Tuning once in the widget | Sending the same data to Test and Score would usually give a score that is too good, without the user noticing. |
+
+### What the prototype must prove
+
+**At the same budget, KMA phase 1 finds C and gamma that give a better AUC on unseen data than random search does.** The expected result is a tie: with 200 random points, the chance that at least one falls in the best 2% of the search area is about 98%.
+
+### Evidence rules
+
+**Checks before the comparison, in this order**
+
+1. *Seed:* on each evidence dataset, the same C and gamma give the same AUC in 4 runs. If this fails, AUC is computed from `decision_function` instead, after deciding how to treat more than two classes.
+2. *Shift test, required:* shifting the coordinates and the bounds, with the same seed, gives the same result within rounding.
+3. *Time:* one seed is run to measure the time, without looking at scores.
+
+**Setup**
+
+| Item | Value |
+|---|---|
+| Datasets | brown-selected, breast cancer (scikit-learn), sonar, ionosphere |
+| Range | C 0.1 to 512, gamma 0.0001 to 10, logarithmic, the same for all methods |
+| Methods | KMA phase 1, random search, 14 x 14 grid |
+| Budget | exactly 196 evaluations for each method |
+| Baseline | Orange's default SVM: C = 1, gamma `auto` |
+| Folds | 5 outer folds for the score, 5 inner folds for tuning, identical for all methods within a seed |
+| Seeds | 10. **No seeds are added after results are visible.** |
+| Measure | AUC on the outer folds, as a difference paired by seed |
+
+Iris and heart_disease are excluded because their scores were seen while choosing the objective. Zoo has a class with only 4 rows, too few for 5 folds. Titanic has only 3 features and took about 1.8 s per evaluation.
+
+**Result per dataset.** For any two methods, take the 95% confidence interval (paired t) of the mean difference over the 10 seeds:
+
+| Result | Condition |
+|---|---|
+| Better | the whole interval is above +0.005 |
+| Worse | the whole interval is below -0.005 |
+| Tie | the whole interval lies between -0.005 and +0.005 |
+| Unclear | anything else |
+
+The margin of 0.005 is larger than the shift of about 0.003 that the seed alone caused.
+
+**Verdict on KMA**
+
+| Verdict | Condition |
+|---|---|
+| Candidate for a widget | better than random search on at least 3 of 4 datasets, worse on none, and not worse than the grid on any |
+| Not recommended for SVM tuning | worse than random search on at least 2 datasets |
+| No performance reason to use KMA | everything else, including unclear results |
+
+**Verdict on the tuner form.** It counts as useful if at least one tuning method is better than the default SVM on at least 2 datasets, by the same interval rule. This is judged separately from KMA.
+
+Every outcome is reported as it is, including a tie or a loss.
+
+### Limits
+
+- **The seeds only reshuffle the same data.** The results hold for these 4 datasets, not for data in general.
+- The full KMA results in section 10 come from the author's code and are **not evidence** for this version. The widget documentation must say that the mlipir step follows the paper and differs from the author's code.
+- Easy datasets with an AUC close to 1 leave little room for a difference, so ties are likely.
+- Sonar and ionosphere still have to be downloaded and checked. If one is unusable, its replacement is chosen and written here before any score is computed.
+- The whole comparison is estimated at about 1.5 hours with 8 parallel processes, from 0.30 to 0.41 s per evaluation on the two datasets already available.
+
+### Postponed until KMA passes
+
+The widget itself, with its worker thread, progress display and cancelling. Orange's `OWBaseLearner` trains in the GUI thread, and Test and Score calls learners without a progress callback, so both need work at that point.
