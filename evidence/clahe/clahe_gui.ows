@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="" description="">
+	<nodes>
+		<node id="0" name="Import Images" qualified_name="orangecontrib.imageanalytics.widgets.owimageimport.OWImportImages" project_name="Orange3-ImageAnalytics" version="" title="Import Images" position="(382.0, 535.0)" />
+		<node id="1" name="Zest CLAHE" qualified_name="orangecontrib.zest.widgets.owzestclahe.OWZestCLAHE" project_name="Orange3-Zest" version="" title="Zest CLAHE" position="(603.0, 536.0)" />
+		<node id="2" name="Image Viewer" qualified_name="orangecontrib.imageanalytics.widgets.owimageviewer.OWImageViewer" project_name="Orange3-ImageAnalytics" version="" title="Sebelum" position="(608.0, 640.0)" />
+		<node id="3" name="Image Viewer" qualified_name="orangecontrib.imageanalytics.widgets.owimageviewer.OWImageViewer" project_name="Orange3-ImageAnalytics" version="" title="Sesudah" position="(732.0, 537.0)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="1" source_node_id="0" sink_node_id="2" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="2" source_node_id="1" sink_node_id="3" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+	</links>
+	<annotations />
+	<thumbnail />
+	<node_properties>
+		<properties node_id="0" format="pickle">gASVOgEAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjCRDOi9wYXRoL3RvL2NsYWhlLWRhdGEvYXB0b3MtZ3VpLXRlc3SUjAZwcmVmaXiUTowHcmVs
+cGF0aJROjAV0aXRsZZSMAJSMBXNoZWV0lGgOjAtmaWxlX2Zvcm1hdJROdWJhjBNzYXZlZFdpZGdl
+dEdlb21ldHJ5lENCAdnQywADAAAAAAT5AAADaAAABkYAAAQJAAAE+gAAA4YAAAZFAAAECAAAAAAA
+AAAADAAAAAT6AAADhgAABkUAAAQIlIwLX192ZXJzaW9uX1+USwF1Lg==
+</properties>
+		<properties node_id="1" format="literal">{'clip_limit': 2.0, 'controlAreaVisible': True, 'grid_columns': 8, 'grid_rows': 8, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="2" format="pickle">gASVsgEAAAAAAAB9lCiMCmF1dG9Db21taXSUiIwSY29udHJvbEFyZWFWaXNpYmxllIiMCWltYWdl
+U2l6ZZRN6QGME3NhdmVkV2lkZ2V0R2VvbWV0cnmUQ0IB2dDLAAMAAAAAA3IAAAJ6AAAGkwAABPAA
+AANzAAACmAAABpIAAATvAAAAAAAAAAAMAAAAA3MAAAKYAAAGkgAABO+UjAtfX3ZlcnNpb25fX5RL
+AowQY29udGV4dF9zZXR0aW5nc5RdlIwVb3Jhbmdld2lkZ2V0LnNldHRpbmdzlIwHQ29udGV4dJST
+lCmBlH2UKIwGdmFsdWVzlH2UKIwKaW1hZ2VfYXR0cpSMBWltYWdllEtnhpSMDnNlbGVjdGVkX2l0
+ZW1zlI+UKIwXa2VsYXMwLzAwMDVjZmM4YWZiNi5wbmeUkEr+////hpSMCnRpdGxlX2F0dHKUjApp
+bWFnZSBuYW1llEtnhpRoBksCdYwKYXR0cmlidXRlc5R9lIwIY2F0ZWdvcnmUSwFzjAVtZXRhc5R9
+lChoGEsDaBFLA4wEc2l6ZZRLAowFd2lkdGiUSwKMBmhlaWdodJRLAnV1YmF1Lg==
+</properties>
+		<properties node_id="3" format="pickle">gASVsgEAAAAAAAB9lCiMCmF1dG9Db21taXSUiIwSY29udHJvbEFyZWFWaXNpYmxllIiMCWltYWdl
+U2l6ZZRN2QGME3NhdmVkV2lkZ2V0R2VvbWV0cnmUQ0IB2dDLAAMAAAAABpUAAAKAAAAJtgAABPYA
+AAaWAAACngAACbUAAAT1AAAAAAAAAAAMAAAABpYAAAKeAAAJtQAABPWUjAtfX3ZlcnNpb25fX5RL
+AowQY29udGV4dF9zZXR0aW5nc5RdlIwVb3Jhbmdld2lkZ2V0LnNldHRpbmdzlIwHQ29udGV4dJST
+lCmBlH2UKIwGdmFsdWVzlH2UKIwKaW1hZ2VfYXR0cpSMBWltYWdllEtnhpSMDnNlbGVjdGVkX2l0
+ZW1zlI+UKIwXa2VsYXMwLzAwMDVjZmM4YWZiNi5wbmeUkEr+////hpSMCnRpdGxlX2F0dHKUjApp
+bWFnZSBuYW1llEtnhpRoBksCdYwKYXR0cmlidXRlc5R9lIwIY2F0ZWdvcnmUSwFzjAVtZXRhc5R9
+lChoGEsDaBFLA4wEc2l6ZZRLAowFd2lkdGiUSwKMBmhlaWdodJRLAnV1YmF1Lg==
+</properties>
+	</node_properties>
+	<session_state>
+		<window_groups />
+	</session_state>
+</scheme>

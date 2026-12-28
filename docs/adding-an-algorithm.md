@@ -16,11 +16,11 @@ unclear, read their code: `zestcore/pca.py`, `orangecontrib/zest/pca.py`,
 | Projector / transform | Zest PCA | Established |
 | Classifier / learner | Zest Extra Trees | Established ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
 | Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
-| Image processing | CLAHE | Open |
+| Image processing | Zest CLAHE | Established ([ADR 0005](adr/0005-zest-clahe-widget.md)) |
 
 Sections 2, 3 and 5-9 apply to every family. Section 4 covers what differs per family.
-For the open families it only lists the questions that need answering, since there is
-no implementation yet to base rules on.
+For the open family it only lists the questions that need answering, since there is no
+implementation yet to base rules on.
 
 ## 2. Before writing code
 
@@ -112,11 +112,33 @@ Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
   reference implementation, or a use-case notebook?
 - Long runs may need progress reporting and cancellation in the widget.
 
-### Image processing (open)
+### Image processing (established)
 
-- Does the widget build on the Orange3-ImageAnalytics add-on or stand alone?
-- What goes in and comes out: image files, paths in a table, extracted features?
-- Which implementation and images serve as the reference?
+Based on [ADR 0005](adr/0005-zest-clahe-widget.md), `orangecontrib/zest/clahe.py` and
+`orangecontrib/zest/widgets/owzestclahe.py`.
+
+- Images go in and out as files, with a table that points to them: a string meta with
+  `attributes["type"] == "image"` and an `origin` folder, as Import Images creates it. The
+  widget relies on this format but does not import Orange3-ImageAnalytics.
+- The adapter is a set of functions, not an Orange base class: nothing is fitted, and new
+  data is processed by running the widget on it.
+- The core works on arrays. Only the adapter reads and writes files, with Pillow.
+- Write to a new folder next to the source and never overwrite. Write each file under a
+  temporary name first, so that an error leaves only complete files.
+- Accept a short list of formats and check the bit depth in the file's own header. Pillow
+  silently reduces 16-bit colour images to 8 bits.
+- One unusable image does not stop the others: it is a reported, removed row. The run stops
+  only if the next image would fail too: full disk, output folder not writable, or too little
+  memory.
+- Run in a worker thread (`ConcurrentWidgetMixin`), started by a button, and call
+  `shutdown()` in `onDeleteWidget`. An exception raised in `on_exception` leaves the widget
+  busy, so show unexpected errors as a message there and log them.
+- Compare with the reference on arrays, so that decoder versions do not matter.
+- GUI evidence is the `.ows` and screenshots of a normal run, a run with a skipped image and a
+  cancelled run, with the row and file counts in the README (`evidence/clahe/`). There is no
+  `.pkl`: the output table only points to files. Do not commit dataset images, and replace
+  local folder paths in the `.ows`, including Import Images' list of recent folders, with a
+  placeholder.
 
 ## 5. Rejecting bad input
 
@@ -157,8 +179,8 @@ The widget never parses error text from NumPy, scikit-learn or Orange.
 - If results differ, report the difference and its cause. Do not loosen the tolerance
   to pass.
 - Store GUI evidence in `evidence/<model>/`: the `.ows` workflow, screenshots, and
-  outputs as `.pkl`. CSV exported by Orange is rounded to about six significant digits
-  and cannot prove identity.
+  outputs as `.pkl` (image processing differs, see section 4). CSV exported by Orange is
+  rounded to about six significant digits and cannot prove identity.
 
 ## 8. Tests
 

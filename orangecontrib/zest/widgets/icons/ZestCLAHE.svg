@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Zest CLAHE widget icon (orange3-zest, GPL-3.0): an image split into tiles, low contrast
+     on the left and high contrast on the right, on an orange slice. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <circle cx="24" cy="24" r="21" fill="#FFF3E0" stroke="#F57C00" stroke-width="2"/>
+  <g>
+    <rect x="12" y="13" width="8" height="8" fill="#BCAAA4"/>
+    <rect x="12" y="21" width="8" height="8" fill="#A1887F"/>
+    <rect x="12" y="29" width="8" height="8" fill="#B09A92"/>
+    <rect x="20" y="13" width="8" height="8" fill="#D7CCC8"/>
+    <rect x="20" y="21" width="8" height="8" fill="#6D4C41"/>
+    <rect x="20" y="29" width="8" height="8" fill="#C3B1AA"/>
+    <rect x="28" y="13" width="8" height="8" fill="#3E2723"/>
+    <rect x="28" y="21" width="8" height="8" fill="#FFFFFF"/>
+    <rect x="28" y="29" width="8" height="8" fill="#4E342E"/>
+  </g>
+  <rect x="12" y="13" width="24" height="24" fill="none" stroke="#E65100" stroke-width="2"/>
+</svg>
