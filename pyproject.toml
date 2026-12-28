@@ -20,7 +20,9 @@ orange = ["Orange3>=3.40"]
 # Development tools, not part of the published package. Needs pip >= 25.1:
 # pip install --group dev
 [dependency-groups]
-dev = ["ruff==0.17.6"]
+# OpenCV is the reference for the CLAHE tests (ADR 0005). Not together with opencv-python:
+# both provide cv2.
+dev = ["ruff==0.17.6", "opencv-python-headless==5.1.0.95"]
 
 [project.entry-points."orange3.addon"]
 zest = "orangecontrib.zest"

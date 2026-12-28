@@ -111,6 +111,8 @@ URLs are not supported in v1. A failed row does not stop the other images.
 - Existing folders and files are never overwritten or deleted. The user removes old result
   folders.
 - Subfolders (the classes) are kept. Each image is saved as `<name>.png`.
+- Each PNG is written to a temporary file in the result folder and renamed when it is
+  complete. If writing fails, the temporary file is deleted, so only complete PNGs remain.
 - Names in one folder can collide, for example `a.jpg` and `a.png`. Collisions are detected
   **case-insensitively**, because Windows file names are. Colliding images are named
   `a_jpg.png` and `a_png.png`; the replacement name must itself be unused, otherwise a
@@ -138,14 +140,15 @@ URLs are not supported in v1. A failed row does not stop the other images.
   `origin` folder, when the output folder cannot be created, or when writing fails during
   the run.
 
-### 8. Running, progress and cancel
+### 8. Settings, running, progress and cancel
 
+- Settings and their limits: clip limit 0-40 (0 = no clipping), and grid columns and rows
+  1-64 each.
 - Processing starts only when the user presses **Apply**, not on every settings change;
   otherwise each change would create a folder.
 - The widget uses Orange's `ConcurrentWidgetMixin` with one worker thread, as Save Images
   does, and reports progress per image.
-- While running, Apply becomes **Cancel**. The task checks for cancellation between images,
-  so no PNG is left half-written. Finished PNGs stay, the output is cleared, and the widget
+- While running, Apply becomes **Cancel**. The task checks for cancellation between images. Finished PNGs stay, the output is cleared, and the widget
   names the incomplete folder. There is no resume in v1; the next Apply starts a new folder.
 - New input data cancels a running task.
 - `onDeleteWidget` calls `shutdown()`, which requests cancellation and waits for the current
