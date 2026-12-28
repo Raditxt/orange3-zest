@@ -1,0 +1,5 @@
+dataset,images,not_divisible,max_diff_gray,max_diff_clahe
+Kvasir v2,20,0,0,0
+APTOS 2019,20,15,0,0
+DDR,20,17,0,0
+Messidor-2,20,20,0,0

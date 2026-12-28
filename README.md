@@ -33,7 +33,8 @@ python -m pip install -e .
 Close and reopen Orange. The widget panel shows a **Zest** category containing **Zest
 PCA** (screenshot: [`evidence/pca/zest_category.png`](evidence/pca/zest_category.png))
 and **Zest Extra Trees**, a classifier that is still a pilot
-([ADR 0004](docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md)).
+([ADR 0004](docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md)). **Zest CLAHE** works on
+images and is described [below](#zest-clahe-widget).
 
 ## Zest PCA widget
 
@@ -80,6 +81,25 @@ outputs.
 - The fit runs synchronously (no thread), which is fast enough for data the size of
   bank-full (45211 × 51).
 
+## Zest CLAHE widget
+
+Improves the local contrast of images with CLAHE. It needs the Image Analytics add-on, whose
+Import Images widget provides the input.
+
+- Input `Data`: a table from Import Images.
+- Output `Data`: the same table, pointing to the new images. They are saved as grayscale PNG
+  in a new folder next to the source, `<source folder>_zest_clahe`. Existing files are never
+  overwritten.
+- Settings: Clip limit (0-40, default 2.0; 0 = no clipping), Grid columns and Grid rows
+  (1-64, default 8). Processing starts with Apply and can be cancelled.
+- Images that cannot be used (damaged, 16-bit, CMYK, from a URL) are skipped and reported.
+
+**Claim:** the grayscale conversion and CLAHE are identical to OpenCV 5.1.0 (maximum pixel
+difference 0) on synthetic images and on 20 real images from each of four datasets, see
+[`evidence/clahe/`](evidence/clahe/README.md). The accuracy figures in
+[`experiments/`](experiments/README.md) were obtained with CLAHE on colour images, so they
+do not describe this widget ([ADR 0005](docs/adr/0005-zest-clahe-widget.md)).
+
 ## Stage 1 results
 
 `zestcore.pca.pca` compared with Orange 3.40.0 PCA (PCA widget, Normalize ON) on three
@@ -106,7 +126,7 @@ Two layers, with a strictly enforced boundary:
 | Folder | Contents |
 |---|---|
 | `zestcore/` | Algorithm core, **pure NumPy**. `import Orange` and `import sklearn` are not allowed, so the algorithm can be inspected and tested without Orange. |
-| `orangecontrib/zest/` | Orange layer that only wraps `zestcore`: the `pca.py` adapter (Orange projector), the `extra_trees.py` adapter (Orange learner) and `widgets/` (Zest PCA, Zest Extra Trees). |
+| `orangecontrib/zest/` | Orange layer that only wraps `zestcore`: the `pca.py` adapter (Orange projector), the `extra_trees.py` adapter (Orange learner), the `clahe.py` adapter (image tables) and `widgets/` (Zest PCA, Zest Extra Trees, Zest CLAHE). |
 | `tests/` | pytest. Orange and scikit-learn are used here as references. |
 | `notebooks/` | Evidence notebooks: `01_pca_gui_evidence` (GUI vs script), `02_pca_perbandingan` (zestcore, scikit-learn, GUI vs Orange). |
 | `evidence/pca/` | Output of the PCA and Zest PCA widgets recorded from the Orange GUI (`.pkl`, `.npy`, CSV, `.ows`, screenshots). See its [README](evidence/pca/README.md). |
@@ -160,15 +180,16 @@ From the repo root, with Orange's bundled Python as `python`:
 
 ```powershell
 python -m pip install -e . --no-deps
-python -m pip install pytest
+python -m pip install pytest opencv-python-headless==5.1.0.95
 python -m pytest tests -q
 ```
 
 Or in a regular Python 3.12 environment, with the same versions as CI:
 
 ```bash
-pip install numpy==2.1.3 scikit-learn==1.5.2 Orange3==3.40.0 PyQt5==5.15.11 PyQtWebEngine==5.15.7 pytest
+pip install numpy==2.1.3 scikit-learn==1.5.2 Orange3==3.40.0 PyQt5==5.15.11 PyQtWebEngine==5.15.7 pytest pillow==12.0.0
 pip install -e . --no-deps
+pip install --group dev
 QT_QPA_PLATFORM=offscreen pytest tests -q
 ```
 

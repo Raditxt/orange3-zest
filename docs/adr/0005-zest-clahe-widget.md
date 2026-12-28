@@ -177,7 +177,7 @@ no tolerance, on both:
    divisible by the grid, and very small images.
 2. **Real images, local only.** At least 20 images per dataset (Kvasir, APTOS 2019, DDR,
    Messidor-2), sampled with a fixed seed, at the default settings. The folder comes from
-   the environment variable `ZEST_CLAHE_DATA`; without it the test is skipped with a
+   the environment variable `ZEST_CLAHE_DATA` (one or more folders); without it the test is skipped with a
    reason. The results are recorded in `evidence/clahe/`. The images are not put in the repo.
 
 The comparison is made on **arrays**: both implementations get the same decoded pixels, so
@@ -191,6 +191,22 @@ and not `opencv-python`. The two must not be installed together, since both prov
 `cv2` module.
 
 The claim covers pixel identity only. It does not say that CLAHE improves classification.
+
+## Implementation notes
+
+Decided while implementing (28 Dec 2026):
+
+- **JPEG 2000 and AVIF are rejected.** Pillow reduces them to 8 bits without showing the
+  original bit depth in `im.tile`, so section 4 step 1 cannot be checked for them.
+- **16-bit PPM** has the raw mode `RGB`; its depth is in the maximum value next to it, which
+  is checked too. `BGR;16` is accepted: it is a BMP with 16 bits per pixel, not per channel.
+- **Paths outside the source folder** (absolute, or through `..`) are failed rows. Their
+  result would be written outside the output folder.
+- **A file listed in several rows** is processed once, and all its rows point to that PNG.
+- **When every image fails**, the new folder is removed, because it is empty.
+- **An unexpected error in the worker** is logged and shown as a widget error. This departs
+  from "do not catch `Exception`" in `docs/adding-an-algorithm.md`: raising it from the
+  worker's callback would leave the widget in its busy state.
 
 ## Consequences
 
