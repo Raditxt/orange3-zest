@@ -543,3 +543,35 @@ Not decisions.
 - A comparison with the paper's tables needs phase 2, the same way of counting evaluations (4.6), and a choice between paper and code. The released code may not be the version behind the tables (5.3).
 - Fixing the criteria beforehand was useful: two of the four hypotheses failed, and both would have been easy to explain away afterwards.
 - The parthenogenesis radius alone changed the Sphere 10D median by a factor of about 17 for the paper step. Any claim has to name the choice made for each assumption.
+
+## 10. Session 2 findings
+
+28 Dec 2026. Two follow-ups to session 1. The hypotheses and pass criteria below were committed before anything was run and have not been changed.
+
+- **A.** Does the author's own MATLAB code also get worse when the optimum is shifted? Session 1 only tested a prototype with the author's step formula.
+- **B.** Is the parthenogenesis radius 0.1 (p. 5) better than 0.5 (p. 12 and the code)? Session 1 saw this after its results were known, on 10 seeds, so it still needs a test on new seeds.
+
+### Hypotheses and pass criteria
+
+Error is the best objective value found; the minimum of every problem is 0. "Solved" means an error of at most 1e-8. `L` is the base-10 logarithm of the median error, with errors below 1e-8 set to 1e-8. The shift is the one from session 1 (`SHIFT` in `experiments/kma_prototype.py`).
+
+**A. The author's code.** `KMA2D.m` runs in GNU Octave on a copy outside this repository, with the settings of `Main2D.m` (population 5, budget 25 000 as the code counts it). Allowed changes: the test function (shift and an evaluation counter), plots and seeds. F1 Sphere and F9 Rastrigin, 10 dimensions, optimum at the origin and shifted, seeds 1-10. Time limit: 20 minutes from the start of the Octave installation. If the code does not run by then, A is "unresolved".
+
+| | Hypothesis | PASS if |
+|---|---|---|
+| A0 | Sanity: at the origin the code solves both functions, as the paper reports | at least 9 of 10 seeds solved on each function. If A0 fails, the setup is suspect and A1-A2 say little |
+| A1 | The code gets worse when the optimum is shifted | `L(shifted) - L(origin) >= 1` on both functions |
+| A2 | With a shifted optimum the code usually does not solve the problem | at most 5 of 10 seeds solved on each function |
+
+**B. The radius.** `experiments/kma_radius.py`, phase 1 only, shifted optimum only. Sphere and Rastrigin in 2 and 10 dimensions, so 4 problems. Paper step and author step, each with radius 0.1 and 0.5, plus random search. Seeds 100-129, 10 000 evaluations.
+
+"Better" means a lower median and p < 0.05 in a two-sided rank-sum (Mann-Whitney) test, Holm-adjusted over all 28 tests: 4 problems times 7 comparisons (0.1 against 0.5 for each step, each step and radius against random search, and author against paper step at 0.1).
+
+| | Hypothesis | PASS if |
+|---|---|---|
+| B1 | Radius 0.1 is better than 0.5 | better in at least 3 of 4 problems, for both steps |
+| B2 | With 0.1, KMA phase 1 is better than random search | better in at least 3 of 4 problems, for both steps |
+| B3 | With 0.5, it is not (repeats the failed H0 of session 1) | better in fewer than 3 of 4 problems, for both steps |
+| B4 | With 0.1, the author step is better than the paper step on Rastrigin but not on Sphere | better on both Rastrigin problems and on neither Sphere problem |
+
+B1, B2 and B4 were suggested by session 1's numbers, so only the new seeds count as a test of them.
