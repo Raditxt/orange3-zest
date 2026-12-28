@@ -381,7 +381,7 @@ Overall comparison. SMA is the closest competitor by Friedman mean rank (lower i
 - **F8 is not close to the optimum**, although p. 8 says KMA almost reaches it. Against -418.9829 x Dim, the averages reach about 81%, 78%, 79% and 78% of the optimum at 50, 100, 500 and 1000 dimensions (computed here).
 - **F19 counts as "guaranteed"** although its average, -3.861, differs from Table 6's -3.86278 in the third decimal. *Inference:* the code explains this, since it stops as soon as it reaches -3.86 (`GetFunction.m` line 109).
 - **F5 is a known weakness.** The authors attribute it to wide flat areas and the fixed `p` and `d` (p. 13).
-- **Exact zeros at the origin.** F1-F4, F6, F9 and F11, where KMA reports exactly 0, all have their optimum at the origin (Table 6). The code's small males are pulled towards the origin whatever the function is (4.2). *Inference:* these results may reflect that pull more than search ability. How large the effect is has not been measured. Running the same functions with a shifted optimum, once with each step formula, would show it.
+- **Exact zeros at the origin.** F1-F4, F6, F9 and F11, where KMA reports exactly 0, all have their optimum at the origin (Table 6). The code's small males are pulled towards the origin whatever the function is (4.2). *Inference:* these results may reflect that pull more than search ability. A first measurement of the effect, in phase 1 only, is in [section 9](#9-session-1-findings).
 - **The evaluation budget is probably undercounted** by up to about a sixth of the evaluations performed, if the published runs used the same counting as this code (4.6). The comparison with other algorithms at "25 000 evaluations" would then not be equal.
 - The authors list the small, simple benchmark set as a limitation (p. 15).
 
@@ -392,3 +392,136 @@ Overall comparison. SMA is the closest competitor by Friedman mean rank (lower i
 3. **What counts as a match?** Seeds are not published, so agreement with the tables can only be statistical, over 30 runs. This code may also not be the version behind the tables (5.3). The criterion has to be fixed in advance ([guide, section 7](../adding-an-algorithm.md#7-proving-correctness)).
 4. **How are evaluations counted?** Counting every evaluation is honest but does not match the author's budget.
 5. **What replaces the "optimum reached" stopping rule** when the optimum is unknown?
+
+## 9. Session 1 findings
+
+28 Dec 2026. Script: `experiments/kma_prototype.py` on branch `spike/komodo-mlipir`, a throwaway prototype. The hypotheses and pass criteria were committed (4a93ac3) before the first run and have not been changed.
+
+**Question.** How much does the author's mlipir step, `r k_j - k_i`, change the result compared with the paper's `r (k_j - k_i)`, when the optimum is at the origin and when it is shifted?
+
+**Short answer, for phase 1 on these two functions.** With the optimum at the origin, the author step decides the outcome: every run reaches an error of exactly 0, while the paper step solves none. With a shifted optimum that advantage is gone: the author step solves no run, and the two steps give errors of similar size. A sanity check failed as well: apart from the author step at the origin, neither variant is clearly better than random search.
+
+### Results
+
+Error of the best value found (the minimum is 0), over 10 seeds with 10 000 counted evaluations each. "Solved" means an error of at most 1e-8. Python 3.12.12, NumPy 2.1.3.
+
+| Problem | Optimum | Method | Median | Best | Worst | Solved |
+|---|---|---|---|---|---|---|
+| Sphere 2D | origin | paper | 1.678e+00 | 4.413e-02 | 6.350e+00 | 0/10 |
+| | | author | 0 | 0 | 0 | 10/10 |
+| | | random | 1.446e+00 | 9.100e-02 | 8.252e+00 | 0/10 |
+| Sphere 2D | shifted | paper | 1.958e+00 | 4.261e-03 | 1.280e+01 | 0/10 |
+| | | author | 2.217e+00 | 1.121e-03 | 1.349e+01 | 0/10 |
+| | | random | 4.380e-01 | 3.860e-03 | 1.918e+00 | 0/10 |
+| Sphere 10D | origin | paper | 3.966e+03 | 2.279e+03 | 7.611e+03 | 0/10 |
+| | | author | 0 | 0 | 0 | 10/10 |
+| | | random | 4.955e+03 | 1.781e+03 | 6.225e+03 | 0/10 |
+| Sphere 10D | shifted | paper | 3.857e+03 | 1.488e+03 | 6.603e+03 | 0/10 |
+| | | author | 5.387e+03 | 6.280e+02 | 8.217e+03 | 0/10 |
+| | | random | 4.623e+03 | 3.788e+03 | 6.218e+03 | 0/10 |
+| Rastrigin 2D | origin | paper | 1.033e+00 | 4.783e-06 | 1.991e+00 | 0/10 |
+| | | author | 0 | 0 | 0 | 10/10 |
+| | | random | 7.444e-01 | 4.730e-02 | 1.120e+00 | 0/10 |
+| Rastrigin 2D | shifted | paper | 1.097e+00 | 3.061e-01 | 2.693e+00 | 0/10 |
+| | | author | 3.419e-01 | 9.398e-03 | 1.942e+00 | 0/10 |
+| | | random | 2.272e-01 | 2.007e-03 | 9.823e-01 | 0/10 |
+| Rastrigin 10D | origin | paper | 6.623e+01 | 3.838e+01 | 8.550e+01 | 0/10 |
+| | | author | 0 | 0 | 0 | 10/10 |
+| | | random | 7.214e+01 | 5.771e+01 | 8.300e+01 | 0/10 |
+| Rastrigin 10D | shifted | paper | 8.513e+01 | 6.808e+01 | 9.625e+01 | 0/10 |
+| | | author | 6.588e+01 | 5.186e+01 | 8.199e+01 | 0/10 |
+| | | random | 7.156e+01 | 5.199e+01 | 9.158e+01 | 0/10 |
+
+With the optimum at the origin, the author step reaches 1e-8 after a median of 124 to 206 evaluations.
+
+Seeds on which each step had the lower error:
+
+| Problem | Origin: author / equal / paper | Shifted: author / equal / paper |
+|---|---|---|
+| Sphere 2D | 10 / 0 / 0 | 5 / 0 / 5 |
+| Sphere 10D | 10 / 0 / 0 | 4 / 0 / 6 |
+| Rastrigin 2D | 10 / 0 / 0 | 8 / 1 / 1 |
+| Rastrigin 10D | 10 / 0 / 0 | 8 / 0 / 2 |
+
+Two complete runs of the script printed identical output.
+
+### Hypotheses
+
+The full criteria are at the top of the script. `L` is the base-10 logarithm of the median error, with errors below 1e-8 set to 1e-8. Values are in the order Sphere 2D, Sphere 10D, Rastrigin 2D, Rastrigin 10D.
+
+| | Hypothesis | Measured | Result |
+|---|---|---|---|
+| H0 | Both variants beat random search in at least 6 of 8 problems | paper 3, author 5 | **FAIL** |
+| H1 | At the origin, the author step is at least 10 times better in 3 of 4 cases | difference in `L`: 8.22, 11.60, 8.01, 9.82 | PASS |
+| H2 | Shifting costs the author step at least a factor of 10 in 3 of 4 cases, and the paper step less than that | author: 8.35, 11.73, 7.53, 9.82; paper: 0.07, -0.01, 0.03, 0.11 | PASS |
+| H3 | With a shifted optimum, the author step is no better in 3 of 4 cases | difference in `L`: -0.05, -0.15, 0.51, 0.11 | **FAIL** (2 of 4) |
+
+- The sizes in H1 and H2 are lower limits, because the author step's errors are cut off at 1e-8.
+- H3 failed because the author step had the lower median on both shifted Rastrigin problems, by a factor of 3.2 in 2D and 1.3 in 10D. The cause was not examined. Ten seeds are too few to call it a general advantage.
+
+### Why the sanity check failed (looked at after the results)
+
+These checks were made after seeing the results, so they explain but do not test anything. The script itself was not changed.
+
+- **The population collapses early.** After about 100 evaluations, the median distance between the two big males is at most about 0.1% of the half-width of the range (largest coordinate difference). After 500 it is at most about 1e-10 of it. All movements except parthenogenesis scale with such distances and then produce almost no change. This applies to both variants, except that the author step can still shrink towards the origin. The diagnostic script for this was not kept.
+- **Only parthenogenesis still explores, with very large steps.** A radius of 0.5 allows a move of up to half the full range in every dimension at once, which is close to random search.
+- **The radius matters.** Setting `ALPHA = 0.1` in the script (the value on p. 5) gives these medians:
+
+| Problem | Origin: paper / author | Shifted: paper / author |
+|---|---|---|
+| Sphere 2D | 4.703e-02 / 0 | 1.548e-02 / 8.450e-02 |
+| Sphere 10D | 2.290e+02 / 0 | 1.601e+02 / 2.111e+02 |
+| Rastrigin 2D | 1.249e-01 / 0 | 8.453e-02 / 1.721e-02 |
+| Rastrigin 10D | 5.467e+01 / 0 | 7.605e+01 / 5.453e+01 |
+
+With 0.1, the paper step has a lower median than random search in 7 of 8 problems and the author step in all 8. The effect of the origin stays the same: the author step reaches 0 in every run there and in none of the shifted ones.
+
+An undetected mistake in the prototype cannot be ruled out. What was checked: both step formulas against their closed form, the evaluation count, and that both variants use the same random numbers.
+
+### Assumptions
+
+Each is marked `ASSUMPTION:` in the script. Unless noted, the paper is unclear or contradicts itself, and the author's code is followed.
+
+1. Group sizes `q = floor(n / 2)` and `s = n - q - 1` (4.1).
+2. Parthenogenesis radius 0.5, not 0.1 (4.3).
+3. Values outside the range are set to the nearest bound (4.6).
+4. All random numbers are uniform on [0, 1) (4.3).
+5. All big males move from the old positions, not one after the other.
+6. `r1` in Eq. (3) is one number per pair of big males (4.3).
+7. Old and new big male positions compete for the `q` places (4.6).
+8. A small male follows one randomly chosen big male (4.2).
+9. Exactly `m - 1` random dimensions are followed (4.2).
+10. `r` in the mlipir step is one number per dimension (4.3).
+11. Uniform initial positions. The paper says random; the author's corner start is **not** followed.
+12. Small males follow the big males' new positions.
+
+The paper is followed where it is clear and the code differs: mating and parthenogenesis have equal probability (4.7), parthenogenesis changes every dimension, and a big male always follows the other one.
+
+### Limits
+
+- Phase 1 only. Phase 2, population adaptation, Lévy steps and the `AllHQ` indexing error are not tested. The paper relies on phase 2 for multimodal functions, so these numbers do not show how full KMA performs.
+- Phase 1 runs until the budget is used up, beyond the paper's 1000 generations and without the check at generation 100.
+- The "author" variant is the paper's algorithm with one formula exchanged. It is not a reproduction of the author's code.
+- Two functions, two dimensions, 10 seeds and one fixed shift per dimension. No significance test was made.
+- The results are not comparable with the paper's tables, which use 50 or more dimensions for these functions and 25 000 evaluations.
+
+### Material for the two spike questions
+
+Not decisions.
+
+**1. Shape of the Orange adapter (feature selection, learner tuning, or general optimiser)**
+
+- The core needs only a function to minimise, bounds, a budget and a seed. None of this depends on Orange.
+- KMA works on real-valued vectors. Feature selection needs a rule that turns them into a yes or no per feature, which this paper does not provide. Learner tuning needs rounding for whole-number parameters and a mapping for categories.
+- In both of those uses the origin has a meaning. With the author step, solutions are pulled towards 0: possibly "no features", or a parameter value of 0. The result would then depend on how the problem is encoded.
+- Evaluations are the cost. If one evaluation is a cross-validation of 0.1 s, 10 000 evaluations take about 17 minutes. Progress display, cancelling and a small default budget would matter.
+- Stopping at a known optimum is not possible in any of these uses, so a budget or a stagnation rule is needed.
+
+**2. How to measure a correctness claim**
+
+- Results on functions with their optimum at the origin cannot separate good search from the pull towards 0. Shifted versions can.
+- A random search with the same budget is a cheap check, and it was the one that failed here.
+- Exact agreement can be tested for single steps, by comparing with the closed form for given random numbers. Whole runs can only be compared statistically, because the paper publishes no seeds.
+- A comparison with the paper's tables needs phase 2, the same way of counting evaluations (4.6), and a choice between paper and code. The released code may not be the version behind the tables (5.3).
+- Fixing the criteria beforehand was useful: two of the four hypotheses failed, and both would have been easy to explain away afterwards.
+- The parthenogenesis radius alone changed the Sphere 10D median by a factor of about 17 for the paper step. Any claim has to name the choice made for each assumption.
