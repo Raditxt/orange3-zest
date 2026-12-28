@@ -41,6 +41,9 @@ Measured on 28 Dec 2026 with Orange's bundled Python (NumPy 2.1.3, Pillow 12.0.0
 - Pillow opens a 16-bit RGB PNG with `mode == "RGB"` and silently reduces it to 8 bits.
   The bit depth is visible only in the raw mode in `im.tile` (`RGB;16B`), and only before
   the image is loaded.
+- `im.tile` does not show it for every format: a planar 16-bit RGB TIFF has the raw modes
+  `R`, `G` and `B`, and a 16-bit SGI and an ICO that contains a 16-bit PNG show no 16-bit raw
+  mode either. Section 4 therefore does not use it.
 
 ## Decision
 
@@ -93,15 +96,23 @@ Images that are already gray are unchanged by it.
 
 In this order:
 
-1. Open the file and check the raw mode in `im.tile` **before** loading. Any 16-bit raw
-   mode is rejected.
-2. Accept the modes `1`, `L`, `LA`, `P`, `RGB` and `RGBA`. Reject every other mode (CMYK,
-   float, 16-bit gray and so on), naming the mode in the reason.
-3. Apply `ImageOps.exif_transpose`.
-4. Convert to RGB. Alpha is dropped.
+1. Accept only PNG, JPEG, BMP and TIFF, by the format Pillow finds in the file
+   (`im.format`), not by the extension. Every other format is rejected, naming the format in
+   the reason. A list of accepted formats is safer than a list of rejected ones: Pillow
+   reduces 16-bit images to 8 bits in many formats, and each needs its own check.
+2. Reject more than 8 bits per channel, naming the bit depth. For PNG it is read from the
+   IHDR chunk, for TIFF from the tag BitsPerSample (258), where the highest value counts.
+   JPEG and BMP need no check, because Pillow reads at most 8 bits per channel from them.
+3. Accept the modes `1`, `L`, `LA`, `P`, `RGB` and `RGBA`. Reject every other mode (for
+   example CMYK), naming the mode in the reason.
+4. Apply `ImageOps.exif_transpose`.
+5. Convert to RGB. Alpha is dropped.
 
 An image that is missing, damaged, rejected, or given as a URL becomes a **failed row**.
 URLs are not supported in v1. A failed row does not stop the other images.
+
+Too little memory (`MemoryError`) is not a failed row, because the image is not damaged. The
+run stops as in section 5, with an error that names memory as the cause.
 
 ### 5. Output folder
 
@@ -112,16 +123,23 @@ URLs are not supported in v1. A failed row does not stop the other images.
   folders.
 - Subfolders (the classes) are kept. Each image is saved as `<name>.png`.
 - Each PNG is written to a temporary file in the result folder and renamed when it is
-  complete. If writing fails, the temporary file is deleted, so only complete PNGs remain.
+  complete. The temporary file is deleted after any error, so only complete PNGs remain. Its
+  name is short and random (`<8 hex digits>.tmp`): `<name>.png.tmp` could be too long, or be
+  the name of a folder.
 - Names in one folder can collide, for example `a.jpg` and `a.png`. Collisions are detected
   **case-insensitively**, because Windows file names are. Colliding images are named
   `a_jpg.png` and `a_png.png`; the replacement name must itself be unused, otherwise a
-  number is added.
+  number is added. Folders count too: with `scan.jpg` next to a folder `scan.png/`, the
+  result is `scan_jpg.png`.
 - If the parent folder is not writable, the run does not start and an error names the folder.
-- If writing fails during the run (for example a full disk), the run stops. This is not a
-  failed row, since the next image would fail too. It is treated like Cancel (section 8):
-  finished PNGs stay and the output is cleared. The error names the incomplete folder and
-  gives the reason.
+- The run stops only if the next image would fail too: the disk is full (`ENOSPC`,
+  `EDQUOT`), or a small test file cannot be written to the output folder either. It is treated
+  like Cancel (section 8): finished PNGs stay and the output is cleared. The error gives the
+  reason and names the incomplete folder.
+- Any other error while saving is a failed row, for example a result name of more than 255
+  characters.
+- Empty folders are removed at the end of every run, so a run without a single result leaves
+  no folder.
 
 ### 6. Output table
 
@@ -137,8 +155,9 @@ URLs are not supported in v1. A failed row does not stop the other images.
 - **Warning** when some images failed: the count, the first few file names, and the reason.
   A full list in the widget is deferred.
 - **Error** with no output when every image failed, when there is no image column or no
-  `origin` folder, when the output folder cannot be created, or when writing fails during
-  the run.
+  `origin` folder, when the output folder cannot be created, or when the run stops because of
+  the disk, the output folder or too little memory.
+- Messages mention finished images only if there are any.
 
 ### 8. Settings, running, progress and cancel
 
@@ -148,8 +167,9 @@ URLs are not supported in v1. A failed row does not stop the other images.
   otherwise each change would create a folder.
 - The widget uses Orange's `ConcurrentWidgetMixin` with one worker thread, as Save Images
   does, and reports progress per image.
-- While running, Apply becomes **Cancel**. The task checks for cancellation between images. Finished PNGs stay, the output is cleared, and the widget
-  names the incomplete folder. There is no resume in v1; the next Apply starts a new folder.
+- While running, Apply becomes **Cancel**. The task checks for cancellation between
+  images. Finished PNGs stay, the output is cleared, and the widget names the incomplete
+  folder. There is no resume in v1; the next Apply starts a new folder.
 - New input data cancels a running task.
 - `onDeleteWidget` calls `shutdown()`, which requests cancellation and waits for the current
   image. This covers removing the widget and closing Orange.
@@ -179,6 +199,7 @@ no tolerance, on both:
    Messidor-2), sampled with a fixed seed, at the default settings. The folder comes from
    the environment variable `ZEST_CLAHE_DATA` (one or more folders); without it the test is skipped with a
    reason. The results are recorded in `evidence/clahe/`. The images are not put in the repo.
+   Added after the review: 5 images per dataset that were not resized, with the same criterion.
 
 The comparison is made on **arrays**: both implementations get the same decoded pixels, so
 the result does not depend on the JPEG decoder version. Reading is tested separately,
@@ -196,14 +217,15 @@ The claim covers pixel identity only. It does not say that CLAHE improves classi
 
 Decided while implementing (28 Dec 2026):
 
-- **JPEG 2000 and AVIF are rejected.** Pillow reduces them to 8 bits without showing the
-  original bit depth in `im.tile`, so section 4 step 1 cannot be checked for them.
-- **16-bit PPM** has the raw mode `RGB`; its depth is in the maximum value next to it, which
-  is checked too. `BGR;16` is accepted: it is a BMP with 16 bits per pixel, not per channel.
+- **Section 4 was changed after the review.** The first version accepted every format and
+  looked for 16-bit raw modes in `im.tile`, which missed the three cases in "Measured facts".
+- **MPO is rejected** as a consequence of the list of formats. It is a JPEG file with a second
+  picture, written by some cameras, usually with the extension `.jpg`. In the original DDR
+  images 119 of 12,524 files are MPO.
+- **A PNG whose first chunk is not IHDR** is a failed row; the PNG standard does not allow it.
 - **Paths outside the source folder** (absolute, or through `..`) are failed rows. Their
   result would be written outside the output folder.
 - **A file listed in several rows** is processed once, and all its rows point to that PNG.
-- **When every image fails**, the new folder is removed, because it is empty.
 - **An unexpected error in the worker** is logged and shown as a widget error. This departs
   from "do not catch `Exception`" in `docs/adding-an-algorithm.md`: raising it from the
   worker's callback would leave the widget in its busy state.

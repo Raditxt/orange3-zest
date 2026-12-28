@@ -125,9 +125,11 @@ Based on [ADR 0005](adr/0005-zest-clahe-widget.md), `orangecontrib/zest/clahe.py
 - The core works on arrays. Only the adapter reads and writes files, with Pillow.
 - Write to a new folder next to the source and never overwrite. Write each file under a
   temporary name first, so that an error leaves only complete files.
-- Check the bit depth before loading. Pillow silently reduces 16-bit colour images to 8 bits.
-- One unusable image does not stop the others: it is a reported, removed row. A write error
-  stops the run.
+- Accept a short list of formats and check the bit depth in the file's own header. Pillow
+  silently reduces 16-bit colour images to 8 bits.
+- One unusable image does not stop the others: it is a reported, removed row. The run stops
+  only if the next image would fail too: full disk, output folder not writable, or too little
+  memory.
 - Run in a worker thread (`ConcurrentWidgetMixin`), started by a button, and call
   `shutdown()` in `onDeleteWidget`. An exception raised in `on_exception` leaves the widget
   busy, so show unexpected errors as a message there and log them.

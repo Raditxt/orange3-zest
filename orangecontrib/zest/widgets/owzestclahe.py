@@ -11,7 +11,7 @@ from Orange.widgets.widget import Input, Msg, Output, OWWidget
 
 from orangecontrib.zest.clahe import (
     NoImageColumnError, NoSourceFolderError, OutputFolderError, WriteError,
-    create_output_folder, image_column, process_images)
+    create_output_folder, has_finished_images, image_column, process_images)
 
 MAX_CLIP_LIMIT = 40
 MAX_TILES = 64
@@ -30,6 +30,13 @@ def _describe(failures):
     text = ", ".join(f"{f.name or '(empty)'} ({f.reason})" for f in failures[:NAMES_SHOWN])
     more = len(failures) - NAMES_SHOWN
     return f"{text}, and {more} more" if more > 0 else text
+
+
+def _describe_folder(folder):
+    """What an ended run left behind."""
+    if has_finished_images(folder):
+        return f"The finished images are in an incomplete folder: {folder}"
+    return "No image was finished."
 
 
 class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
@@ -55,18 +62,17 @@ class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
 
     class Warning(OWWidget.Warning):
         images_failed = Msg("{} of {} images were skipped: {}.")
-        cancelled = Msg("Cancelled. The finished images are in an incomplete folder: {}")
+        cancelled = Msg("Cancelled. {}")
 
     class Error(OWWidget.Error):
         no_images = Msg("Data has no rows.")
         no_image_column = Msg("Data has no image column. Connect the Import Images widget.")
         no_source_folder = Msg("The folder with the images was not found: {}")
         output_folder = Msg("The output folder could not be created. {}")
-        write_failed = Msg("Stopped: an image could not be saved ({}). The finished images "
-                           "are in an incomplete folder: {}")
+        write_failed = Msg("Stopped: an image could not be saved ({}). {}")
+        out_of_memory = Msg("Stopped: not enough memory to process an image. {}")
         all_failed = Msg("None of the {} images could be used: {}.")
-        unexpected = Msg("Stopped by an unexpected error: {}. The finished images are in an "
-                         "incomplete folder: {}")
+        unexpected = Msg("Stopped by an unexpected error: {}. {}")
 
     def __init__(self):
         OWWidget.__init__(self)
@@ -138,7 +144,11 @@ class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
         if self.task is None:
             return
         self.cancel()
-        self.Warning.cancelled(str(self._folder))
+        if has_finished_images(self._folder):
+            self.Warning.cancelled(_describe_folder(self._folder))
+        else:  # the worker still finishes the current image
+            self.Warning.cancelled("No image was finished yet. The one in progress may still "
+                                   f"be saved in: {self._folder}")
         self._show_idle()
 
     def on_done(self, result):
@@ -154,11 +164,14 @@ class OWZestCLAHE(OWWidget, ConcurrentWidgetMixin):
 
     def on_exception(self, ex):
         self._show_idle()
+        folder = _describe_folder(self._folder)
         if isinstance(ex, WriteError):
-            self.Error.write_failed(str(ex), str(self._folder))
+            self.Error.write_failed(str(ex), folder)
+        elif isinstance(ex, MemoryError):
+            self.Error.out_of_memory(folder)
         else:  # raising here would leave the widget in its busy state
             logging.getLogger(__name__).error("Zest CLAHE failed", exc_info=ex)
-            self.Error.unexpected(f"{type(ex).__name__} {ex}".strip(), str(self._folder))
+            self.Error.unexpected(f"{type(ex).__name__} {ex}".strip(), folder)
 
     def _show_idle(self):
         self.apply_button.setText("Apply")

@@ -3,12 +3,14 @@ Pillow, writes the results as PNG to a new folder and builds the output table (A
 
 The widget calls image_column() when data arrives, create_output_folder() when Apply is
 pressed, and process_images() in a worker thread."""
+import errno
 import os
 import posixpath
+import re
+import uuid
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Optional
-from urllib.parse import urlparse
 
 import numpy as np
 from Orange.data import ContinuousVariable, Domain, StringVariable, Table
@@ -18,8 +20,12 @@ from zestcore.clahe import clahe, to_gray
 
 FOLDER_SUFFIX = "_zest_clahe"
 ACCEPTED_MODES = ("1", "L", "LA", "P", "RGB", "RGBA")
-# Pillow reduces these to 8 bits without leaving a trace of the original bit depth
-UNCHECKABLE_FORMATS = ("JPEG2000", "AVIF")
+# Only formats whose bit depth is known: Pillow silently reduces many 16-bit images to 8 bits.
+# JPEG and BMP have at most 8 bits per channel in Pillow; _check_kind checks PNG and TIFF.
+ACCEPTED_FORMATS = ("PNG", "JPEG", "BMP", "TIFF")
+TIFF_BITS_PER_SAMPLE = 258
+URL = re.compile(r"\s*(https?|ftp|file|data):", re.IGNORECASE)
+MAX_NAME = 255  # file name length on Windows and Linux
 
 
 class NoImageColumnError(ValueError):
@@ -35,7 +41,8 @@ class OutputFolderError(ValueError):
 
 
 class WriteError(ValueError):
-    """Writing a result failed, so the run stopped. str(error) is the reason."""
+    """The disk is full or the output folder is not writable, so the run stopped.
+    str(error) is the reason."""
 
 
 class UnreadableImageError(ValueError):
@@ -87,9 +94,16 @@ def process_images(data, folder, clip_limit, grid,
                    progress=lambda fraction: None, is_cancelled=lambda: False):
     """Apply CLAHE to every image of data and write the results to folder.
 
-    An unusable image is recorded in failures and skipped. Raises WriteError if a result
-    cannot be written. Finished PNGs stay in both that case and after a cancel; the folder
-    is only removed when every image failed, as it is then empty."""
+    An unusable image is recorded in failures and skipped. Raises WriteError if no result
+    can be written any more, and MemoryError. Finished PNGs stay after an error or a cancel;
+    the folder is removed if there are none."""
+    try:
+        return _process(data, folder, clip_limit, grid, progress, is_cancelled)
+    finally:
+        _remove_empty(folder)
+
+
+def _process(data, folder, clip_limit, grid, progress, is_cancelled):
     column, source = image_column(data)
     names = ["" if value is None else str(value) for value in data.get_column(column)]
     unique = list(dict.fromkeys(names))  # a file listed twice is processed once
@@ -100,21 +114,24 @@ def process_images(data, folder, clip_limit, grid,
             return ClaheResult(None, [])
         try:
             rgb = read_rgb(_source_path(source, name))
+            result = clahe(to_gray(rgb), clip_limit, grid)
+            size = write_png(folder, targets[name], result)
         except UnreadableImageError as err:
             reasons[name] = str(err)
         else:
-            result = clahe(to_gray(rgb), clip_limit, grid)
-            write_png(folder / targets[name], result)
             height, width = result.shape
-            size = (folder / targets[name]).stat().st_size
             written[name] = (targets[name], size, width, height)
         progress((i + 1) / len(unique))
 
     failures = [Failure(name, reasons[name]) for name in names if name in reasons]
     if not written:
-        _remove_empty(folder)
         return ClaheResult(None, failures)
     return ClaheResult(_output_table(data, column, folder, names, written), failures)
+
+
+def has_finished_images(folder):
+    """Whether folder has results; also False if it does not exist (any more)."""
+    return any(path.is_file() for path in folder.rglob("*.png"))
 
 
 def _source_path(source, name):
@@ -122,13 +139,13 @@ def _source_path(source, name):
     A path outside source would also be written outside the output folder."""
     if not name or name == "?":
         raise UnreadableImageError("no file name")
-    if urlparse(name).scheme in ("http", "https", "ftp", "file", "data"):
+    if URL.match(name):
         raise UnreadableImageError("URLs are not supported")
     relative = _normalize(name)
     if os.path.isabs(name) or os.path.splitdrive(name)[0] or relative.split("/")[0] == "..":
         raise UnreadableImageError("the path is outside the source folder")
     path = source / relative
-    if not path.is_file():
+    if not os.path.isfile(path):  # unlike path.is_file(), never raises
         raise UnreadableImageError("file not found")
     return path
 
@@ -141,21 +158,26 @@ def output_names(names):
     """Map each name in the image column to its PNG path relative to the output folder.
 
     a.jpg -> a.png. If several names give the same PNG, each gets its old extension in the
-    name: a.jpg, a.png -> a_jpg.png, a_png.png, plus a number if that is taken too. Names
-    are compared in lower case, because Windows file names are case-insensitive."""
+    name: a.jpg, a.png -> a_jpg.png, a_png.png, plus a number if that is taken too. The same
+    is done if a folder has the name of the PNG: a.jpg, a.png/b.jpg -> a_jpg.png, a.png/b.png.
+    Names are compared in lower case, because Windows file names are case-insensitive."""
     stems = {name: posixpath.splitext(_normalize(name)) for name in names}
     count = Counter(stem.lower() for stem, _ in stems.values())
-    used = {stem for stem, n in count.items() if n == 1}
+    folders = {str(parent).lower() for stem, _ in stems.values()
+               for parent in PurePosixPath(stem).parents}
+    used = folders | {f"{stem}.png" for stem, n in count.items() if n == 1}
     result = {}
     for name, (stem, extension) in stems.items():
-        if count[stem.lower()] > 1:
-            base = stem = f"{stem}_{extension[1:]}" if extension else stem
+        target = f"{stem}.png"
+        if count[stem.lower()] > 1 or target.lower() in folders:
+            base = f"{stem}_{extension[1:]}" if extension else stem
+            target = f"{base}.png"
             number = 2
-            while stem.lower() in used:
-                stem = f"{base}_{number}"
+            while target.lower() in used:
+                target = f"{base}_{number}.png"
                 number += 1
-            used.add(stem.lower())
-        result[name] = stem + ".png"
+            used.add(target.lower())
+        result[name] = target
     return result
 
 
@@ -164,10 +186,9 @@ def read_rgb(path):
     Raises UnreadableImageError for a damaged file or an unsupported kind of image."""
     try:
         with Image.open(path) as image:
-            _check_kind(image)
-            # Transposing loads the image, which clears the information _check_kind needs
+            _check_kind(image, path)
             return np.array(ImageOps.exif_transpose(image).convert("RGB"))
-    except UnreadableImageError:
+    except (UnreadableImageError, MemoryError):  # too little memory is not a damaged file
         raise
     except Image.UnidentifiedImageError as err:
         raise UnreadableImageError("not a readable image") from err
@@ -175,48 +196,87 @@ def read_rgb(path):
         raise UnreadableImageError(f"damaged or unreadable ({err})") from err
 
 
-def _check_kind(image):
+def _check_kind(image, path):
     """Reject images that Pillow would convert to 8-bit RGB with a wrong or reduced result.
 
-    image.mode is not enough: a 16-bit RGB PNG also has mode RGB. The bit depth is only in
-    the raw mode in image.tile, before loading."""
-    if image.format in UNCHECKABLE_FORMATS:
-        raise UnreadableImageError(f"{image.format} images are not supported")
-    for tile in image.tile:
-        args = tile.args if isinstance(tile.args, tuple) else (tile.args,)
-        # BGR;16 is a BMP with 16 bits per pixel, so at most 6 bits per channel
-        if any(isinstance(a, str) and ";16" in a and a != "BGR;16" for a in args):
-            raise UnreadableImageError("16-bit images are not supported")
-        if tile.codec_name.startswith("ppm") and args[-1] > 255:  # (raw mode, max. value)
-            raise UnreadableImageError("16-bit images are not supported")
+    image.mode is not enough: 16-bit RGB images also have mode RGB. So the bit depth is read
+    from the file's own header."""
+    if image.format not in ACCEPTED_FORMATS:
+        raise UnreadableImageError(
+            f"{image.format} images are not supported, only {', '.join(ACCEPTED_FORMATS)}")
+    bits = 8
+    if image.format == "PNG":
+        bits = _png_bit_depth(path)
+    elif image.format == "TIFF":
+        bits = max(image.tag_v2.get(TIFF_BITS_PER_SAMPLE, (1,)))  # one value per channel
+    if bits > 8:
+        raise UnreadableImageError(f"{bits}-bit images are not supported")
     if image.mode not in ACCEPTED_MODES:
         raise UnreadableImageError(f"image mode {image.mode} is not supported")
 
 
-def write_png(path, gray):
-    """Write through a temporary file, so path is either a complete PNG or absent."""
-    temporary = path.with_name(path.name + ".tmp")
+def _png_bit_depth(path):
+    """Bits per channel from the IHDR chunk, which the PNG standard requires to be first:
+    signature (8 bytes), length (4), "IHDR" (4), width (4), height (4), bit depth (1)."""
+    with open(path, "rb") as file:
+        header = file.read(25)
+    if header[12:16] != b"IHDR":
+        raise UnreadableImageError("damaged or unreadable (no IHDR chunk at the start)")
+    return header[24]
+
+
+def write_png(folder, name, gray):
+    """Write gray to folder/name and return the file size. It is written through a temporary
+    file, so the PNG is either complete or absent.
+
+    Raises WriteError if the next image would fail too (full disk, folder not writable), and
+    UnreadableImageError if only this one cannot be saved."""
+    path = folder / name
+    # A short name of its own: name + ".tmp" can be too long, or be an existing folder
+    temporary = path.with_name(f"{uuid.uuid4().hex[:8]}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(gray).save(temporary, format="PNG")
         os.replace(temporary, path)
+        return path.stat().st_size
     except OSError as err:
+        reason = err.strerror or err
+        if err.errno in (errno.ENOSPC, errno.EDQUOT) or not _is_writable(folder):
+            raise WriteError(f"{path.name}: {reason}") from err
+        if len(path.name) > MAX_NAME:  # Windows only says "syntax is incorrect"
+            raise UnreadableImageError("the name of the result is too long") from err
+        raise UnreadableImageError(f"could not be saved ({reason})") from err
+    finally:
         _remove_file(temporary)
-        raise WriteError(f"{path.name}: {err.strerror or err}") from err
+
+
+def _is_writable(folder):
+    """Tried with a real file; os.access is not reliable for folders on Windows."""
+    test_file = folder / f"{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        with open(test_file, "wb") as file:
+            file.write(b"0")
+        return True
+    except OSError:
+        return False
+    finally:
+        _remove_file(test_file)
 
 
 def _remove_file(path):
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        pass  # the write error is the one to report
+        pass  # an earlier error is the one to report
 
 
 def _remove_empty(folder):
-    try:
-        folder.rmdir()  # refuses a folder that is not empty
-    except OSError:
-        pass
+    """Remove empty folders inside folder, and folder itself if nothing is left."""
+    for path, _, _ in os.walk(folder, topdown=False):
+        try:
+            os.rmdir(path)  # refuses a folder that is not empty
+        except OSError:
+            pass
 
 
 def _output_table(data, column, folder, names, written):

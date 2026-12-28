@@ -92,10 +92,11 @@ Import Images widget provides the input.
   overwritten.
 - Settings: Clip limit (0-40, default 2.0; 0 = no clipping), Grid columns and Grid rows
   (1-64, default 8). Processing starts with Apply and can be cancelled.
-- Images that cannot be used (damaged, 16-bit, CMYK, from a URL) are skipped and reported.
+- Reads PNG, JPEG, BMP and TIFF with at most 8 bits per channel. Images that cannot be used
+  (damaged, another format, 16-bit, CMYK, from a URL) are skipped and reported.
 
 **Claim:** the grayscale conversion and CLAHE are identical to OpenCV 5.1.0 (maximum pixel
-difference 0) on synthetic images and on 20 real images from each of four datasets, see
+difference 0) on synthetic images and on 20 real images from each of four datasets (plus 5 that were not resized), see
 [`evidence/clahe/`](evidence/clahe/README.md). The accuracy figures in
 [`experiments/`](experiments/README.md) were obtained with CLAHE on colour images, so they
 do not describe this widget ([ADR 0005](docs/adr/0005-zest-clahe-widget.md)).

@@ -58,14 +58,15 @@ class TestOWZestCLAHE(WidgetTest):
     def button(self):
         return self.widget.apply_button.text(), self.widget.apply_button.isEnabled()
 
-    def paused_run(self):
-        """Start a run whose first image waits in the worker until release is set."""
+    def paused_run(self, at="a.png"):
+        """Start a run that waits in the worker at the given image until release is set."""
         started, release = threading.Event(), threading.Event()
         read = adapter.read_rgb
 
         def slow_read(path):
-            started.set()
-            self.assertTrue(release.wait(10))
+            if path.name == at:
+                started.set()
+                self.assertTrue(release.wait(10))
             return read(path)
 
         patcher = patch.object(adapter, "read_rgb", slow_read)
@@ -177,25 +178,48 @@ class TestOWZestCLAHE(WidgetTest):
         self.assertIsNotNone(self.apply())
         write = adapter.write_png
 
-        def full_disk(path, gray):
-            if path.name == "b.png":
+        def full_disk(folder, name, gray):
+            if name == "cat/b.png":
                 raise adapter.WriteError("b.png: No space left on device")
-            write(path, gray)
+            return write(folder, name, gray)
 
         with patch.object(adapter, "write_png", full_disk):
             self.assertIsNone(self.apply())  # the earlier output is cleared as well
         text = str(self.widget.Error.write_failed)
         self.assertIn("No space left on device", text)
-        self.assertIn(str(self.folder(2)), text)
+        self.assertIn(f"The finished images are in an incomplete folder: {self.folder(2)}", text)
         self.assertEqual(self.pngs(self.folder(2)), ["a.png"])
         self.assertEqual(self.button(), ("Apply", True))
 
+    def test_write_error_at_the_first_image(self):
+        self.send(self.data)
+        error = adapter.WriteError("a.png: No space left on device")
+        with patch.object(adapter, "write_png", side_effect=error):
+            self.assertIsNone(self.apply())
+        self.assertEqual(
+            str(self.widget.Error.write_failed),
+            "Stopped: an image could not be saved (a.png: No space left on device). "
+            "No image was finished.")
+        self.assertFalse(self.folder().exists())
+
+    def test_out_of_memory(self):
+        """While reading, where it used to be reported as a damaged image."""
+        self.send(self.data)
+        with patch.object(adapter.ImageOps, "exif_transpose", side_effect=MemoryError):
+            self.assertIsNone(self.apply())
+        self.assertEqual(list(self.widget.Error.active), [self.widget.Error.out_of_memory])
+        self.assertIn("not enough memory", str(self.widget.Error.out_of_memory))
+        self.assertIn("No image was finished.", str(self.widget.Error.out_of_memory))
+        self.assertFalse(self.widget.Warning.active)
+        self.assertEqual(self.button(), ("Apply", True))
+        self.assertIsNotNone(self.apply())  # the widget still works
+
     def test_unexpected_error_does_not_leave_the_widget_busy(self):
         self.send(self.data)
-        with patch.object(adapter, "clahe", side_effect=MemoryError("too large")), \
+        with patch.object(adapter, "clahe", side_effect=RuntimeError("odd")), \
                 self.assertLogs(owzestclahe.__name__, "ERROR"):
             self.assertIsNone(self.apply())
-        self.assertIn("MemoryError too large", str(self.widget.Error.unexpected))
+        self.assertIn("RuntimeError odd", str(self.widget.Error.unexpected))
         self.assertEqual(self.button(), ("Apply", True))
         self.assertIsNotNone(self.apply())  # the widget still works
 
@@ -205,13 +229,25 @@ class TestOWZestCLAHE(WidgetTest):
         self.assertEqual(self.button(), ("Cancel", True))
         self.click()
         self.assertEqual(self.button(), ("Apply", True))
-        self.assertIn(str(self.folder()), str(self.widget.Warning.cancelled))
+        text = str(self.widget.Warning.cancelled)
+        self.assertNotIn("finished images", text)  # there are none yet
+        self.assertIn("No image was finished yet", text)
+        self.assertIn(str(self.folder()), text)
         release.set()
         out = self.apply()  # waits for the cancelled worker, then runs in a new folder
         self.assertEqual(self.pngs(self.folder()), ["a.png"])  # only the image in progress
         self.assertEqual(out.domain["image"].attributes["origin"], str(self.folder(2)))
         self.assertEqual(self.pngs(self.folder(2)), ["a.png", "b.png", "c.png"])
         self.assertFalse(self.widget.Warning.cancelled.is_shown())
+
+    def test_cancel_after_a_finished_image(self):
+        self.send(self.data)
+        release = self.paused_run(at="b.png")
+        self.click()
+        release.set()
+        self.assertEqual(
+            str(self.widget.Warning.cancelled),
+            f"Cancelled. The finished images are in an incomplete folder: {self.folder()}")
 
     def test_new_data_cancels(self):
         self.send(self.data)

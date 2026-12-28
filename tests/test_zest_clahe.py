@@ -1,6 +1,8 @@
 """Adapter orangecontrib.zest.clahe: reading, writing, names and the output table (ADR 0005)."""
 import errno
 import os
+import pickle
+import struct
 from pathlib import Path
 
 import cv2
@@ -73,24 +75,90 @@ def test_16_bit_is_rejected(source, channels, extension):
         read_rgb(path)
 
 
-def test_16_bit_ppm_is_rejected(source):
-    pixels = RNG.integers(0, 65536, (2, 2, 3), dtype=np.uint16).astype(">u2").tobytes()
-    (source / "a.ppm").write_bytes(b"P6 2 2 65535\n" + pixels)
-    assert Image.open(source / "a.ppm").mode == "RGB"  # the mode does not show the depth
-    with pytest.raises(UnreadableImageError, match="16-bit"):
-        read_rgb(source / "a.ppm")
+def planar_tiff(pixels):
+    """An uncompressed RGB TIFF with one plane per channel (PlanarConfiguration 2), which
+    neither Pillow nor OpenCV can write."""
+    height, width, _ = pixels.shape
+    bits = 8 * pixels.itemsize
+    planes = [pixels[..., c].astype(pixels.dtype.newbyteorder("<")).tobytes() for c in range(3)]
+    lists = 8 + 2 + 10 * 12 + 4  # position after the header and the 10 tags
+    first = lists + 6 + 12 + 12
+    size = len(planes[0])
+    short, long = 3, 4
+    tags = [(256, short, 1, width), (257, short, 1, height), (258, short, 3, lists),
+            (259, short, 1, 1), (262, short, 1, 2), (273, long, 3, lists + 6),
+            (277, short, 1, 3), (278, short, 1, height), (279, long, 3, lists + 18),
+            (284, short, 1, 2)]
+    return b"".join([
+        b"II*\0", struct.pack("<IH", 8, len(tags)),
+        *(struct.pack("<HHII", *tag) for tag in tags), struct.pack("<I", 0),
+        struct.pack("<3H", bits, bits, bits),
+        struct.pack("<3I", *(first + i * size for i in range(3))),
+        struct.pack("<3I", size, size, size), *planes])
 
 
-def test_8_bit_ppm_is_read(source):
-    Image.fromarray(RGB).save(source / "a.ppm")
-    np.testing.assert_array_equal(read_rgb(source / "a.ppm"), RGB)
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16])
+def test_planar_tiff_is_read_only_if_8_bit(source, dtype):
+    pixels = RNG.integers(0, np.iinfo(dtype).max + 1, (20, 30, 3), dtype=dtype)
+    (source / "a.tif").write_bytes(planar_tiff(pixels))
+    assert Image.open(source / "a.tif").mode == "RGB"  # the mode does not show the depth
+    if dtype == np.uint8:
+        np.testing.assert_array_equal(read_rgb(source / "a.tif"), pixels)
+    else:
+        with pytest.raises(UnreadableImageError, match="16-bit"):
+            read_rgb(source / "a.tif")
 
 
-@pytest.mark.parametrize("mode, extension", [("CMYK", "jpg"), ("F", "tif"), ("I", "tif")])
+def test_other_formats_are_rejected_by_name(source):
+    """By the format Pillow finds, not by the extension. Pillow opens each of these."""
+    image = Image.fromarray(RGB)
+    image.save(source / "sgi.png", format="SGI", bpc=2)  # 16-bit
+    image.save(source / "ppm.png", format="PPM")
+    image.save(source / "gif.png", format="GIF")
+    image.save(source / "webp.png", format="WEBP")
+    image.save(source / "mpo.png", format="MPO", save_all=True, append_images=[image])
+    assert cv2.imwrite(str(source / "16.png"), RGB.astype(np.uint16) * 257)
+    content = (source / "16.png").read_bytes()
+    (source / "ico.png").write_bytes(
+        struct.pack("<3H4B2H2I", 0, 1, 1, 60, 40, 0, 0, 1, 48, len(content), 22) + content)
+    for name in ("SGI", "PPM", "GIF", "WEBP", "MPO", "ICO"):
+        path = source / f"{name.lower()}.png"
+        with Image.open(path) as opened:
+            assert opened.format == name
+        with pytest.raises(UnreadableImageError, match=f"^{name} images are not supported"):
+            read_rgb(path)
+
+
+@pytest.mark.parametrize("extension", ["png", "bmp", "tif"])
+def test_the_extension_does_not_matter(source, extension):
+    Image.fromarray(RGB).save(source / f"a.{extension}")
+    (source / f"a.{extension}").rename(source / "a.jpg")
+    np.testing.assert_array_equal(read_rgb(source / "a.jpg"), RGB)
+
+
+def test_32_bit_tiff_is_rejected(source):
+    Image.fromarray(RGB).convert("F").save(source / "a.tif")
+    with pytest.raises(UnreadableImageError, match="32-bit"):
+        read_rgb(source / "a.tif")
+
+
+@pytest.mark.parametrize("mode, extension", [("CMYK", "jpg"), ("CMYK", "tif")])
 def test_other_modes_are_rejected_by_name(source, mode, extension):
     Image.fromarray(RGB).convert(mode).save(source / f"a.{extension}")
     with pytest.raises(UnreadableImageError, match=f"mode {mode} "):
         read_rgb(source / f"a.{extension}")
+
+
+def test_out_of_memory_is_not_a_damaged_image(source, monkeypatch):
+    save_image(source / "a.png", RGB)
+
+    def fail(image):
+        raise MemoryError
+
+    monkeypatch.setattr(adapter.ImageOps, "exif_transpose", fail)
+    with pytest.raises(MemoryError):
+        run(image_table(source))
+    assert not (source.parent / "images_zest_clahe").exists()  # empty, so removed
 
 
 # --- Names and folders -----------------------------------------------------------------
@@ -103,6 +171,12 @@ def test_other_modes_are_rejected_by_name(source, mode, extension):
     (["a.jpg", "a.JPG"], ["a_jpg.png", "a_JPG_2.png"]),
     (["a", "a.jpg"], ["a.png", "a_jpg.png"]),
     (["a.b.jpg"], ["a.b.png"]),
+    # A folder can have the name of a result too
+    (["scan.jpg", "scan.png/x.jpg"], ["scan_jpg.png", "scan.png/x.png"]),
+    (["Scan.jpg", "scan.PNG/y/x.jpg"], ["Scan_jpg.png", "scan.PNG/y/x.png"]),
+    (["a.jpg", "a.png/x.jpg", "a_jpg.png/x.jpg"],
+     ["a_jpg_2.png", "a.png/x.png", "a_jpg.png/x.png"]),
+    (["a", "a.png/x.jpg"], ["a_2.png", "a.png/x.png"]),
 ])
 def test_output_names(names, expected):
     got = list(output_names(names).values())
@@ -196,7 +270,8 @@ def test_failed_images_do_not_stop_the_others(source):
     content = (source / "a.png").read_bytes()
     (source / "half.png").write_bytes(content[:len(content) // 2])
     (source / "text.png").write_text("not an image")
-    names = ["a.png", "half.png", "text.png", "missing.png", "http://example.com/a.png", "",
+    names = ["a.png", "half.png", "text.png", "missing.png", "http://example.com/a.png",
+             "http://[x/a.png", "HTTPS://example.com/a.png", "",
              "../images/a.png", str(source / "a.png"), "z.png"]
     data = image_table(source, names)
     (source / "missing.png").unlink()
@@ -208,7 +283,8 @@ def test_failed_images_do_not_stop_the_others(source):
     reasons = [f.reason for f in result.failures]
     assert reasons[0].startswith("damaged or unreadable")
     assert reasons[1:] == [
-        "not a readable image", "file not found", "URLs are not supported", "no file name",
+        "not a readable image", "file not found", *["URLs are not supported"] * 3,
+        "no file name",
         "the path is outside the source folder", "the path is outside the source folder"]
 
 
@@ -286,6 +362,107 @@ def test_write_error_stops_and_leaves_only_complete_files(source, monkeypatch, s
     with pytest.raises(WriteError, match="b.png: No space left on device"):
         process_images(data, folder, 2.0, (8, 8))
     assert files(folder) == ["a.png"]
+
+
+def test_folder_with_the_name_of_a_result(source):
+    save_image(source / "scan.jpg", RGB)
+    save_image(source / "scan.png" / "x.png", RGB)
+    save_image(source / "x.png.tmp" / "y.png", RGB)  # nor may a temporary file collide
+    save_image(source / "x.png", RGB)
+    folder, result = run(image_table(source))
+    assert result.failures == []
+    assert files(folder) == ["scan.png/x.png", "scan_jpg.png", "x.png", "x.png.tmp/y.png"]
+
+
+def test_long_file_names(source):
+    """254 characters fit, also while writing. A result name over 255 is a failed row."""
+    fits, too_long = "a" * 250 + ".png", "b" * 253 + ".x"
+    save_image(source / fits, RGB)
+    (source / fits).with_name(too_long).write_bytes((source / fits).read_bytes())
+    save_image(source / "c.png", RGB)
+    folder, result = run(image_table(source))
+    assert files(folder) == [fits, "c.png"]
+    assert result.failures == [Failure(too_long, "the name of the result is too long")]
+
+
+def test_one_unwritable_result_is_a_failed_row(source, monkeypatch):
+    """Not a full disk, and the folder accepts other files: the run continues."""
+    for name in ("cat/a.png", "dog/b.png"):
+        save_image(source / name, RGB)
+    replace = os.replace
+
+    def refuse_a(old, new):
+        if Path(new).name == "a.png":
+            raise PermissionError(errno.EACCES, "Permission denied")
+        replace(old, new)
+
+    monkeypatch.setattr(adapter.os, "replace", refuse_a)
+    folder, result = run(image_table(source))
+    assert files(folder) == ["dog/b.png"]
+    assert not (folder / "cat").exists()  # no empty class folders
+    assert result.failures == [Failure("cat/a.png", "could not be saved (Permission denied)")]
+
+
+def test_unwritable_output_folder_stops(source, monkeypatch):
+    for name in ("a.png", "b.png"):
+        save_image(source / name, RGB)
+    data = image_table(source)
+    folder = create_output_folder(source)
+    real_open, tried = open, []
+
+    def refuse(path, mode="r", *args, **kwargs):
+        if "w" in mode and folder in Path(path).parents:
+            tried.append(path)
+            raise PermissionError(errno.EACCES, "Permission denied")
+        return real_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", refuse)
+    with pytest.raises(WriteError, match="a.png: Permission denied"):
+        process_images(data, folder, 2.0, (8, 8))
+    assert tried
+    assert not folder.exists()  # empty, so removed
+
+
+@pytest.mark.parametrize("error", [MemoryError, ValueError, KeyboardInterrupt])
+def test_no_temporary_file_is_left_after_any_error(source, monkeypatch, error):
+    for name in ("a.png", "b.png"):
+        save_image(source / name, RGB)
+    data = image_table(source)
+    replace = os.replace
+
+    def fail_on_b(old, new):  # the temporary file is complete at this point
+        if Path(new).name == "b.png":
+            assert Path(old).is_file()
+            raise error
+        replace(old, new)
+
+    monkeypatch.setattr(adapter.os, "replace", fail_on_b)
+    folder = create_output_folder(source)
+    with pytest.raises(error):
+        process_images(data, folder, 2.0, (8, 8))
+    assert files(folder) == ["a.png"]
+
+
+def test_cancel_before_the_first_image_leaves_no_folder(source):
+    save_image(source / "a.png", RGB)
+    folder, result = run(image_table(source), is_cancelled=lambda: True)
+    assert result.table is None
+    assert not folder.exists()
+
+
+def test_pickle_output_table(source):
+    """Save Data and other processes pickle tables; the image column must survive it."""
+    for name in ("cat/a.jpg", "dog/b.png"):
+        save_image(source / name, RGB)
+    folder, result = run(image_table(source))
+    table = result.table
+    loaded = pickle.loads(pickle.dumps(table))
+    np.testing.assert_array_equal(loaded.metas, table.metas)
+    np.testing.assert_array_equal(loaded.Y, table.Y)
+    assert loaded.domain == table.domain
+    assert loaded.domain["image"].attributes == {"type": "image", "origin": str(folder)}
+    assert image_column(loaded)[1] == folder  # usable as input again
+    assert all((folder / name).is_file() for name in loaded.get_column("image"))
 
 
 def test_table_from_the_real_import_images(source):
