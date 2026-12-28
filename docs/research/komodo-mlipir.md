@@ -443,6 +443,8 @@ Seeds on which each step had the lower error:
 | Rastrigin 2D | 10 / 0 / 0 | 8 / 1 / 1 |
 | Rastrigin 10D | 10 / 0 / 0 | 8 / 0 / 2 |
 
+With a shifted optimum, the author step wins 5, 4, 8 and 8 of the 10 seeds and the paper step 5, 6, 1 and 2, in the order of the table (one seed is equal). The paper step has the lower median on Sphere, the author step on Rastrigin. Ten seeds are not enough to pick a winner.
+
 Two complete runs of the script printed identical output.
 
 ### Hypotheses
@@ -457,14 +459,19 @@ The full criteria are at the top of the script. `L` is the base-10 logarithm of 
 | H3 | With a shifted optimum, the author step is no better in 3 of 4 cases | difference in `L`: -0.05, -0.15, 0.51, 0.11 | **FAIL** (2 of 4) |
 
 - The sizes in H1 and H2 are lower limits, because the author step's errors are cut off at 1e-8.
-- H3 failed because the author step had the lower median on both shifted Rastrigin problems, by a factor of 3.2 in 2D and 1.3 in 10D. The cause was not examined. Ten seeds are too few to call it a general advantage.
+- H3 failed because the author step had the lower median on both shifted Rastrigin problems, by a factor of 3.2 in 2D and 1.3 in 10D. The cause was not examined. Ten seeds are too few to call it a general advantage. *Untested guess:* the author step's small males stay spread out when the optimum is shifted (see below), and this may help on a function with many local minima such as Rastrigin.
 
 ### Why the sanity check failed (looked at after the results)
 
 These checks were made after seeing the results, so they explain but do not test anything. The script itself was not changed.
 
-- **The population collapses early.** After about 100 evaluations, the median distance between the two big males is at most about 0.1% of the half-width of the range (largest coordinate difference). After 500 it is at most about 1e-10 of it. All movements except parthenogenesis scale with such distances and then produce almost no change. This applies to both variants, except that the author step can still shrink towards the origin. The diagnostic script for this was not kept.
-- **Only parthenogenesis still explores, with very large steps.** A radius of 0.5 allows a move of up to half the full range in every dimension at once, which is close to random search.
+- **The population collapses early, but not in the same way for both variants.** Measured with a shifted optimum, as distance to the best individual in percent of the half-width of the range:
+  - *Both variants:* the two big males collapse. After about 100 evaluations their median distance is below 0.1%, and after 500 it is practically 0. The female follows more slowly.
+  - *Paper step:* the small males collapse too, so all five individuals end up together. Their median distance is about 0.4% to 3% after 100 evaluations and practically 0 after 500.
+  - *Author step:* the small males **stay spread out**, at a median distance of about 24% to 45% after 100, 200 and 500 evaluations.
+- **What still explores after the collapse.**
+  - *Paper step:* only parthenogenesis. All other movements scale with distances that are now almost 0. A radius of 0.5 allows a move of up to half the full range in every dimension at once, which is close to random search.
+  - *Author step:* parthenogenesis, and also the small males. In the dimensions they follow, however, they only land between the origin and the big male.
 - **The radius matters.** Setting `ALPHA = 0.1` in the script (the value on p. 5) gives these medians:
 
 | Problem | Origin: paper / author | Shifted: paper / author |
@@ -475,6 +482,17 @@ These checks were made after seeing the results, so they explain but do not test
 | Rastrigin 10D | 5.467e+01 / 0 | 7.605e+01 / 5.453e+01 |
 
 With 0.1, the paper step has a lower median than random search in 7 of 8 problems and the author step in all 8. The effect of the origin stays the same: the author step reaches 0 in every run there and in none of the shifted ones.
+
+**Correction (28 Dec 2026).** An earlier version of this section said that the collapse, and parthenogenesis as the only remaining exploration, applied to both variants. That was wrong for the author step's small males. The earlier measurement covered only the distance between the two big males. The results table and the outcomes of H0-H3 do not depend on it.
+
+The new measurement can be repeated as follows, without changing the script:
+
+1. Wrap `move_small_male` so that it records the state just before each small male moves. All five positions are available there as `big_males.base`, in the order big males, female, small males.
+2. For each individual, take the largest absolute coordinate difference to the first big male (the best one) and divide it by `half_width`. For the small males, use the larger of the two values.
+3. Run both variants on the four shifted problems with seeds 0-9. In each run, take the first record at or after 100, 200 and 500 evaluations.
+4. Report the median over the 10 seeds.
+
+The five individuals were not measured with the optimum at the origin.
 
 An undetected mistake in the prototype cannot be ruled out. What was checked: both step formulas against their closed form, the evaluation count, and that both variants use the same random numbers.
 
