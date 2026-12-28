@@ -1,0 +1,394 @@
+# Komodo Mlipir Algorithm: the paper and the author's code describe different algorithms
+
+The paper describes the structure of the Komodo Mlipir Algorithm (KMA) clearly: three groups, three movements, two phases. It cannot be implemented from its equations alone, because some are misprinted and several steps are missing. The author's MATLAB code fills nearly all of these gaps, but it also departs from the paper in ways that change the algorithm:
+
+- The small males' movement pulls them towards the origin, which is where the optimum of many test functions lies (4.2).
+- The female almost never reproduces alone, although the paper says half of the time (4.7).
+- Phase 2 runs up to 40 small swarms instead of one large population (4.1).
+- Individuals start near the corners of the search space, not at random (4.6).
+
+An implementation has to choose which of the two to follow, and say so. Section 4 compares them point by point.
+
+**Source.** S. Suyanto, A. A. Ariyanto, A. F. Ariyanto, "Komodo Mlipir Algorithm", *Applied Soft Computing* 114 (2022) 108043, [doi:10.1016/j.asoc.2021.108043](https://doi.org/10.1016/j.asoc.2021.108043). Published open access under CC BY-NC-ND 4.0 (p. 1). All 17 pages were read. Equations, pseudocode and Tables 1-6 were checked against page images, not only extracted text. Page numbers below are the article's own (1-17). The author's MATLAB code, version 1.0.0, was read but not run (section 5).
+
+**Markers.** *Inference* marks a conclusion drawn here that the paper does not state. *Unresolved* marks something neither the paper nor the code settles.
+
+## 1. Algorithm flow in the paper
+
+KMA minimises an objective `f` over real vectors with `m` dimensions. An individual has a position and no velocity (Sec. 2.5, p. 4).
+
+One generation (Algorithm 1, p. 4; Sec. 2.4, p. 3):
+
+1. Evaluate all `n` individuals and rank them.
+2. Split them by rank into `q` big males (best), one female (middle) and `s` small males (worst).
+3. Move every big male relative to the other big males. Keep the `q` best positions.
+4. Update the female, with probability 0.5 each way: mate with the best big male, or reproduce alone (parthenogenesis).
+5. Move every small male towards big males in only some dimensions (*mlipir*). The new positions are always kept, even if worse.
+6. Adapt the population size `n`.
+7. Record the best individual so far.
+
+The paper names the three movements after their intended balance (p. 3): HILE for big males (high exploitation, low exploration), MIME for the female (medium, medium) and LIHE for small males (low exploitation, high exploration).
+
+**Two phases** (Sec. 2.4, p. 3; Sec. 3.1, p. 7). Phase 1 uses a population of 5 and aims to solve simple functions quickly. If the global optimum is not reached, phase 2 runs with a population of 20 to 200 until the evaluation budget is used up or the optimum is reached. Population adaptation is described for phase 2 only (p. 3, p. 7), although Algorithm 1 shows it in every generation.
+
+## 2. Equations in the paper
+
+Written as printed. Notation: `k_i` is the current position, `k_i'` the new one, `l` a dimension index.
+
+| Eq. | Page | Formula as printed | Purpose |
+|---|---|---|---|
+| (1) | 4 | `q = floor((p - 1) n)` | Number of big males. See 4.1 |
+| (2) | 4 | `s = n - q` | Number of small males. See 4.1 |
+| (3) | 4 | `w_ij = r1 (k_j - k_i)` if `f(k_j) < f(k_i)` or `r2 < 0.5`; otherwise `r1 (k_i - k_j)` | Big male `i` is attracted to or pushed away from big male `j` |
+| (4) | 4 | `k_i' = k_i + sum_{j=1..q} w_ij`, `j != i` | New big male position |
+| (5) | 5 | `k_il' = r_l k_il + (1 - r_l) k_jl` and `k_jl' = r_l k_jl + (1 - r_l) k_il` | Mating: two offspring from the best big male `i` and the female `j` |
+| (6) | 5 | `(k_i1, ..., k_im) -> (k_i1', ..., k_im')` | Parthenogenesis changes every dimension |
+| (7) | 5 | `k_ij' = k_ij + (2r - 1) alpha abs(ub_j - lb_j)` | Parthenogenesis step in dimension `j` |
+| (8) | 5 | `w_ij = sum_{l=1..m} r1 (k_jl - k_il)` if `r2 < d`; otherwise `0` | Mlipir of small male `i` towards big male `j`. See 4.2 |
+| (9) | 5 | `k_i' = k_i + sum_{j=1..q} w_ij`, `j != i` | New small male position |
+| (10) | 6 | `n' = n - a` if `df1 > 0` and `df2 > 0`; `n' = n + a` if `df1 = 0` and `df2 = 0` | Population size |
+
+For Eq. (10), `df1 = abs(f1 - f2) / f1` and `df2 = abs(f2 - f3) / f2`, the relative changes over two successive generations (p. 6).
+
+Reading notes:
+
+- Eq. (3): a worse big male always moves towards a better one. A better big male moves towards or away from a worse one with equal probability (p. 4).
+- Eq. (5): the text below the equation mixes the indices `k` and `l` and writes `r_k` for `r_l`. The equation itself is per dimension, with a separate random number for each (p. 5).
+- Eqs. (5), (7): the best offspring replaces the female only if it is better than her. This condition appears in the captions of Figs. 4 and 5 (p. 7), not in Algorithm 1.
+- Eq. (10): two improvements in a row shrink the population, two stagnations in a row grow it. New individuals are made by randomly moving the best-so-far big male (p. 6).
+
+## 3. Parameters
+
+| Parameter | Phase 1 | Phase 2 | Page |
+|---|---|---|---|
+| Population `n` | 5 | starts at 200, range 20-200 | 7, Table 1 (p. 8) |
+| Big male portion `p` | 0.5 | 0.5 | 7, Table 1 |
+| Mlipir rate `d` | `(m - 1) / m` | 0.5 | 7, Table 1 |
+| Adaptation step `a` | - | 5 | 6 |
+| Parthenogenesis radius `alpha` | 0.1 | 0.1 | 5 (0.5 on p. 12 and in the code, see 4.3) |
+| Mating probability | 0.5 | 0.5 | 5 (not in the code, see 4.7) |
+| Length | up to 1000 generations, counted as 5000 evaluations | rest of the budget | 7 (with a check at generation 100, see 4.4) |
+
+The values come from the authors' preliminary experiments, which are not shown (p. 6, p. 7).
+
+Group sizes are forced to at least two big males and two small males (p. 4). Phase 1 therefore has 2 big males, 1 female and 2 small males (p. 14).
+
+`Main2D.m` (lines 34-39) and `KMA2D.m` (lines 47-51, 127) use the same population sizes, mlipir rates and budget of 25 000.
+
+## 4. Problems in the paper, and what the author's code does
+
+All formulas in the paper are legible. The points below are contradictions or gaps in the paper itself, each followed by what the MATLAB code does. The code was read, not run. Line numbers refer to `KMA2D.m` version 1.0.0 unless another file is named; section 5.1 explains why that file is the reference.
+
+| Point | Answered by the code? | Does the code match the paper? |
+|---|---|---|
+| 4.1 Group sizes | Yes | Phase 1 yes. Phase 2 no: many swarms of 5, not one population split in half |
+| 4.2 Mlipir: dimensions | Yes | Matches the text, not Eq. (8) as printed |
+| 4.2 Mlipir: step formula | Yes | **No.** The random factor applies to only one of the two terms |
+| 4.2 How many big males are followed | Yes | Matches the "one to three" text in phase 2, not Eqs. (4) and (9) |
+| 4.3 Random distribution | Yes | No: uniform, not normal |
+| 4.3 Scalar or per dimension | Yes | The paper does not say |
+| 4.3 Parthenogenesis radius | Yes | Matches p. 12 (0.5), not p. 5 (0.1) |
+| 4.4 Phase switching | Yes | Matches p. 13 |
+| 4.5 Population adaptation | Yes | Partly: three generations in a row, not two, plus an extra step |
+| 4.6 Bounds, selection, initialisation, stopping | Yes | Mostly not described in the paper. Initialisation is not plain random |
+| 4.6 Evaluation count | Yes | The code counts fewer evaluations than it performs |
+| 4.7 Mating probability | Yes | **No.** The female almost always mates |
+
+No point is left "unresolved" as to what this code does. What remains **unresolved** is whether this released version is the one that produced the paper's tables (section 5.3).
+
+### 4.1 Group sizes, Eqs. (1) and (2)
+
+**Paper.** With `p = 0.5`, Eq. (1) gives a negative `q`: -3 for `n = 5`. Eq. (2) leaves no room for the female: with 2 big males out of 5 it gives `s = 3`, while p. 14 says 2.
+
+**Code.** `q = floor(n / 2)` (line 48), one female (line 74), and the rest are small males, so `s = n - q - 1` (line 76). There is no parameter `p`; one half is hard-coded. The forced minimum of two big and two small males (p. 4) is not in the code either. The fixed group size of 5 gives 2 and 2 anyway.
+
+**Phase 2 has a structure the paper does not mention.** The 200 individuals are not split into 100 big males and 100 others. They are divided into 40 "micro-swarms" of 5, each with 2 big males, 1 female and 2 small males (lines 121-122, 149-169). All individuals are shuffled between swarms every generation (lines 191-193, 258-260). The swarms are linked through a shared list of every swarm's big males, `AllHQ` (lines 146-157).
+
+### 4.2 Movements, Eqs. (3), (4), (8) and (9)
+
+**Which dimensions.** As printed, Eq. (8) adds up all dimensions into one number, while the text (p. 5) and Figs. 1 and 6 describe a choice per dimension. The code works per dimension: it picks exactly `round(d m)` random dimensions, limited to 1 to `m - 1` (lines 473-483, 523-533). A new set is drawn for each big male followed. `d` is therefore a fixed share of the dimensions, not a probability per dimension.
+
+**Step formula: the code differs from the paper.** For the selected dimensions, with `r` a random vector:
+
+| | Change added to small male `k_i` | New position after following one big male |
+|---|---|---|
+| Paper, Eq. (8) | `r (k_j - k_i)` | `(1 - r) k_i + r k_j`, between the two |
+| Code, lines 484 and 534 | `r k_j - k_i` | `r k_j`, between the origin and the big male |
+
+In the code the random factor multiplies only the big male's position. The small male's own coordinate cancels out, and what remains is the big male's coordinate scaled by a number between 0 and 1. *Inference:* this pulls small males towards the origin of the coordinate system whatever the objective is. In phase 1 it affects `m - 1` of the `m` dimensions in every step. Whether it is intended or a misplaced bracket is not stated. Section 7 explains why it matters for the reported results.
+
+**How many big males are followed.** Eqs. (4) and (9) sum over all `q`. The code draws a number:
+
+| | Phase 1 | Phase 2 |
+|---|---|---|
+| Big male follows | 1 or 2 (line 317) | 1 to 3 (line 398) |
+| Small male follows | 1 (line 465) | 1 to 3 (line 517) |
+| Chosen from | the 2 big males | the swarm's own 2 plus `AllHQ` (lines 384-390, 507-511) |
+
+A big male that draws itself uses up one of its draws without moving (lines 323, 331). *Inference:* in phase 1 it therefore stays in place in 1 of 4 cases.
+
+The attraction or distraction rule itself matches Eq. (3) (lines 325-329, 404-408).
+
+**Indexing error in `AllHQ`.** The list holds 2 rows per swarm, but updated big males are written back at the row number of the swarm's first *individual*, which advances by 5 (lines 174-175). *Inference from MATLAB's indexing rules, not run:*
+
+- Updates land on rows that belong to other swarms.
+- With 200 individuals, writing passes the end of the 80-row list from the 17th swarm on. MATLAB fills the skipped rows with zeros: position at the origin, fitness 0.
+- Later swarms can follow these rows as if they were big males. For the last of the 40 swarms they are 66 of 194 candidates, about 34%.
+- The list is rebuilt every generation, so the effect does not build up, but it returns each time.
+
+This is a second pull towards the origin, in phase 2 only.
+
+### 4.3 Random numbers and the parthenogenesis radius
+
+- **Distribution.** The paper says "normal distribution" in [0, 1]. The code uses MATLAB's `rand`, uniform on (0, 1), for all of these numbers (for example lines 325-328, 484, 556, 575-576). A normal distribution appears only inside `levy.m`.
+- **Scalar or per dimension.** One number per pair for big males, `r1` in Eq. (3) (lines 326, 328). One per dimension for small males (lines 484, 534) and for mating (line 556).
+- **Radius.** 0.5 (line 51), which matches p. 12 and not the 0.1 on p. 5.
+- **Mutated dimensions.** Each dimension changes with probability 0.5 (lines 50, 575). Eqs. (6) and (7) change every dimension.
+
+### 4.4 Phase switching
+
+- The code matches p. 13. Phase 1 runs up to 1000 generations, with one check at generation 100 (lines 60-61, 68, 106-111). It moves to phase 2 there if the improvement rate is below 0.5. A rate of exactly 0.5 stays in phase 1.
+- The improvement rate is the number of generations that improved the best fitness, divided by the generation number (lines 95-99). It is updated only when there is an improvement. *Inference:* a run that improves in its first 10 generations and then stalls keeps a rate of 1 and stays in phase 1 for all 1000 generations.
+- Phase 2 keeps the 5 individuals of phase 1 and adds 195 new ones (lines 119, 134, 140).
+
+### 4.5 Population adaptation, Eq. (10)
+
+- The code does not compute `df1` and `df2`. It counts generations in a row in which the best fitness did or did not improve (lines 209-216). The division by zero and the sign problem for negative fitness, both present in Eq. (10) as printed, do not occur.
+- It acts after **three** in a row, because it tests "more than 2" (lines 128-129, 219, 232). The paper says two. The counter then returns to 0.
+- One improvement plus one stagnation resets the other counter, and `n` stays the same.
+- **Shrinking** removes the 5 worst individuals, down to 20 (lines 220-227).
+- **Growing** adds 5 individuals, each a copy of the best one moved by a Lévy step (lines 234-248, 583-589). See section 5.2.
+- **At the maximum of 200**, growing is replaced by a step the paper does not mention: every individual tries one random move and keeps it if it is better (lines 249-254, 593-615). The radius 0.5 is multiplied in twice here (lines 599, 602), so the largest move is 0.25 of the range. Phase 2 starts at 200, so this is what the first stagnation triggers.
+- Adaptation runs only in phase 2, as the text says and unlike Algorithm 1.
+
+### 4.6 Other gaps
+
+- **Bounds:** values outside the range are set to the nearest bound after every move (lines 637-645).
+- **Big male selection:** old and new positions compete, and the best `q` survive (lines 343, 619-633).
+- **Female:** replaced only by a better offspring (lines 353-364, 369-373), as in the captions of Figs. 4 and 5.
+- **Initialisation:** the paper says random. The code places individuals near four fixed corners (lines 271-300). The first half of the dimensions takes one value and the second half another, each near 1% or 99% of the range, with random noise of 1% of the range. No individual starts in the middle.
+- **Evaluation count:** the code adds 5 per swarm and generation (lines 70, 181). A generation with mating performs 6: two big males, two offspring, two small males. The 5 initial evaluations (lines 35-38) and the 195 at the start of phase 2 (lines 136-138) are not counted. *Inference:* since mating is the normal case (4.7), a run reported as 25 000 evaluations can perform up to about 30 000.
+- **Budget:** in phase 2 it is checked once per generation (line 145), so a run can end slightly above 25 000. That agrees with the MFE values in section 7.
+- **Stopping:** the run stops when the best fitness is at or below the known minimum in `GetFunction.m` (lines 101-104, 185-187, 202-204). For a real problem this value is unknown and has to be replaced.
+- **Seed:** none is set in any file.
+
+### 4.7 Mating probability (found in the code)
+
+The paper gives mating and parthenogenesis equal probability (pp. 3, 5). The code mates if the best big male is better than the female, *or* with probability 0.5 (lines 348, 425). Groups are formed by rank, and big males are never replaced by worse ones, so the best big male is never worse than the female. *Inference:* parthenogenesis can happen only when the two have equal fitness, and then in half of the cases.
+
+## 5. The author's MATLAB code
+
+Source: KMA version 1.0.0, dated 23 November 2021 (`Readme.txt`), developed in MATLAB R2017a. [MathWorks File Exchange 102514](https://www.mathworks.com/matlabcentral/fileexchange/102514-komodo-mlipir-algorithm) lists it as 1.0.1, with a release note saying the source is unchanged. It is also linked from the [author's page](https://suyanto.staff.telkomuniversity.ac.id/komodo-mlipir-algorithm/). The files were read outside this repository, and no code from them is included here.
+
+### 5.1 `KMA2D.m` and `KMA3D.m`
+
+A line-by-line comparison shows **the same algorithm**. `KMA3D.m` adds only visualisation:
+
+- a surface plot of the first two dimensions, computed on a 101 x 101 grid (`KMA3D.m` lines 53-94);
+- a pause until a key is pressed before the evolution starts (line 93);
+- the moving population, redrawn in each generation of both phases.
+
+"2D" and "3D" refer to the plots, not to the number of variables. Both default to F1 with 50 dimensions. `Main2D.m` and `Main3D.m` set the same parameters, call the matching function and plot the convergence curves.
+
+**Reference for this project: `KMA2D.m` with `Main2D.m`.** It has no plotting inside the algorithm. In `KMA3D.m` the grid is evaluated with the objective function without being counted, which also uses up random numbers for the noisy F7, and the reported time includes the pause and the drawing.
+
+### 5.2 `levy.m`
+
+It generates Lévy-distributed random steps: many small ones and occasionally a very large one. It divides one normal random number by a power of another. It is used in one place only, for adding individuals in phase 2 (`KMA2D.m` line 587): new individual = best individual + 0.05 x Lévy step (exponent 1.5) x range, separately per dimension.
+
+The paper does **not** mention Lévy steps as part of KMA. It says that the new individual is the best one "moved randomly" (p. 6). Lévy appears in the paper only as a general type of random walk (pp. 1-2) and in the description of MPA (p. 2). The file's header credits code for multi-objective cuckoo search (Yang and Deb), coded by Hemanth Manjunatha, and the source code of the Marine Predators Algorithm.
+
+### 5.3 Does this version reproduce the paper?
+
+**Unresolved**, and at least two functions cannot work as released. In `Evaluation.m` the Foxholes function (F14) is labelled as case 16 instead of 14 (line 101). *Inference from MATLAB's `switch` rules, not run:*
+
+- F14 has no matching case, so it ends in an error.
+- F16 evaluates Foxholes, because the first matching case wins. The Six Hump Camel function (line 120) is never reached.
+
+The paper reports sensible values for both, so its results must come from a different version of at least this file.
+
+`GetFunction.m` also differs from Table 6 in two places:
+
+- F2 has the range [-10, 10] (lines 33-34) instead of [-100, 100].
+- F19 stops at -3.86 (line 109) instead of -3.86278.
+
+### 5.4 Licence
+
+`license.txt` is the three-clause BSD licence, "Copyright (c) 2021, Suyanto Suyanto". It allows use, modification and redistribution, also commercially, under these conditions:
+
+1. Source redistributions keep the copyright notice, the conditions and the disclaimer.
+2. Binary redistributions reproduce them in the documentation or accompanying materials.
+3. The names of Telkom University and its contributors may not be used to endorse or promote derived products without written permission.
+
+The software comes without warranty. The Free Software Foundation lists this licence as compatible with the GPL ([licence list](https://www.gnu.org/licenses/license-list.html#ModifiedBSD)), so it does not conflict with this project's GPL-3.0. A translation of the code into Python would be a derived work and would have to carry the notice.
+
+Two files contain work by others:
+
+- `levy.m`: see 5.2.
+- `Evaluation.m`: its header says it is adopted from W. Zhao et al. (atom search optimization).
+
+Neither file states the terms of its original, so do not assume that `license.txt` settles them. Both can be written independently from published formulas.
+
+## 6. Benchmark protocol
+
+- **Functions:** 23 classic functions (Table 6, p. 16). F1-F7 are unimodal and F8-F13 multimodal, each at 50, 100, 500 and 1000 dimensions. F14-F23 are multimodal with a fixed low dimension.
+- **Budget:** 25 000 function evaluations per run, 30 independent runs (p. 8).
+- **Statistics:** average (Avg), standard deviation (Std), mean function evaluations (MFE, from 100 dimensions up), Friedman mean rank, Wilcoxon rank-sum test at 0.05.
+- **"Guaranty" (Gua):** share of functions where the optimum is always reached, meaning Std is zero or smaller than the decimal digits of the optimum (p. 8).
+- **Competitors:** GA, SHADE, LSHADE-cnEpSin, EO, MPA, SMA. Settings are in Table 1 (p. 8).
+- **Not reported:** random seeds and results of individual runs.
+
+| Func | Name | Dim | Range | Minimum |
+|---|---|---|---|---|
+| F1 | Sphere | 50-1000 | [-100, 100] | 0 |
+| F2 | Schwefel 2.22 | 50-1000 | [-100, 100] (code: [-10, 10]) | 0 |
+| F3 | Schwefel 1.2 | 50-1000 | [-100, 100] | 0 |
+| F4 | Schwefel 2.21 | 50-1000 | [-100, 100] | 0 |
+| F5 | Rosenbrock | 50-1000 | [-30, 30] | 0 |
+| F6 | Step | 50-1000 | [-100, 100] | 0 |
+| F7 | Quartic (noisy) | 50-1000 | [-1.28, 1.28] | 0 |
+| F8 | Schwefel | 50-1000 | [-500, 500] | -418.9829 x Dim |
+| F9 | Rastrigin | 50-1000 | [-5.12, 5.12] | 0 |
+| F10 | Ackley | 50-1000 | [-32, 32] | 0 |
+| F11 | Griewank | 50-1000 | [-600, 600] | 0 |
+| F12 | Penalized | 50-1000 | [-50, 50] | 0 |
+| F13 | Penalized 2 | 50-1000 | [-50, 50] | 0 |
+| F14 | Foxholes | 2 | [-65, 65] | 0.998 |
+| F15 | Kowalik | 4 | [-5, 5] | 0.0003 |
+| F16 | Six Hump Camel | 2 | [-5, 5] | -1.0316 |
+| F17 | Branin | 2 | [-5, 5] | 0.398 |
+| F18 | Goldstein-Price | 2 | [-2, 2] | 3 |
+| F19 | Hartman 3 | 3 | [0, 1] | -3.86278 (code: -3.86) |
+| F20 | Hartman 6 | 6 | [0, 1] | -3.32 |
+| F21 | Shekel 5 | 4 | [0, 10] | -10.1532 |
+| F22 | Shekel 7 | 4 | [0, 10] | -10.4029 |
+| F23 | Shekel 10 | 4 | [0, 10] | -10.5364 |
+
+For F17, Table 6 gives the range [-5, 5] but lists two optima outside it, (-pi, 12.275) and (9.425, 2.275). Only (pi, 2.275) lies inside.
+
+### Function formulas
+
+The paper does not print the formulas. Table 6 has names, ranges and optima, and Fig. 8 has plots. It points to its reference [34] (Rao algorithms) on p. 7 and to [36] (Equilibrium Optimizer) later on the same page.
+
+The formulas below are what `Evaluation.m` computes (line numbers in the last column), rewritten in mathematical notation. `D` is the dimension and sums run over `i = 1..D` unless stated.
+
+| Func | Formula | Lines |
+|---|---|---|
+| F1 | `sum x_i^2` | 34 |
+| F2 | `sum abs(x_i) + prod abs(x_i)` | 38 |
+| F3 | `sum_i (x_1 + ... + x_i)^2` | 42-45 |
+| F4 | `max abs(x_i)` | 49 |
+| F5 | `sum_{i=1..D-1} [100 (x_{i+1} - x_i^2)^2 + (x_i - 1)^2]` | 53 |
+| F6 | `sum floor(x_i + 0.5)^2` | 57 |
+| F7 | `sum i x_i^4 + U`, `U` uniform on (0, 1), new for every evaluation | 61 |
+| F8 | `sum -x_i sin(sqrt(abs(x_i)))` | 68 |
+| F9 | `sum [x_i^2 - 10 cos(2 pi x_i)] + 10 D` | 72 |
+| F10 | `-20 exp(-0.2 sqrt(sum x_i^2 / D)) - exp(sum cos(2 pi x_i) / D) + 20 + e` | 76 |
+| F11 | `sum x_i^2 / 4000 - prod cos(x_i / sqrt(i)) + 1` | 80 |
+| F12 | `(pi / D) {10 sin^2(pi y_1) + sum_{i=1..D-1} (y_i - 1)^2 [1 + 10 sin^2(pi y_{i+1})] + (y_D - 1)^2} + sum u(x_i, 10)`, with `y_i = 1 + (x_i + 1) / 4` | 84-88 |
+| F13 | `0.1 {sin^2(3 pi x_1) + sum_{i=1..D-1} (x_i - 1)^2 [1 + sin^2(3 pi x_{i+1})] + (x_D - 1)^2 [1 + sin^2(2 pi x_D)]} + sum u(x_i, 5)` | 92-96 |
+| F14 | `1 / (1/500 + sum_{j=1..25} 1 / (j + (x_1 - A_1j)^6 + (x_2 - A_2j)^6))` | 102-107, labelled case 16 |
+| F15 | `sum_{i=1..11} [a_i - x_1 (b_i^2 + b_i x_2) / (b_i^2 + b_i x_3 + x_4)]^2` | 111-116 |
+| F16 | `4 x_1^2 - 2.1 x_1^4 + x_1^6 / 3 + x_1 x_2 - 4 x_2^2 + 4 x_2^4` | 121, never reached |
+| F17 | `(x_2 - 5.1 x_1^2 / (4 pi^2) + 5 x_1 / pi - 6)^2 + 10 (1 - 1 / (8 pi)) cos(x_1) + 10` | 125 |
+| F18 | `[1 + (x_1 + x_2 + 1)^2 (19 - 14 x_1 + 3 x_1^2 - 14 x_2 + 6 x_1 x_2 + 3 x_2^2)] [30 + (2 x_1 - 3 x_2)^2 (18 - 32 x_1 + 12 x_1^2 + 48 x_2 - 36 x_1 x_2 + 27 x_2^2)]` | 129-130 |
+| F19, F20 | `-sum_{i=1..4} c_i exp(-sum_j A_ij (x_j - P_ij)^2)` | 134-145, 149-163 |
+| F21, F22, F23 | `-sum_{i=1..M} 1 / (sum_j (x_j - S_ij)^2 + c_i)`, with `M` = 5, 7, 10 | 167-209 |
+
+The penalty in F12 and F13 is `u(x, a) = 100 (abs(x) - a)^4` if `abs(x) > a`, otherwise 0.
+
+Constants:
+
+- **F14:** the 25 columns of `A` are all pairs of values from {-32, -16, 0, 16, 32}, with the first coordinate changing fastest.
+- **F15:** `a` = 0.1957, 0.1947, 0.1735, 0.16, 0.0844, 0.0627, 0.0456, 0.0342, 0.0323, 0.0235, 0.0246. `1 / b` = 0.25, 0.5, 1, 2, 4, 6, 8, 10, 12, 14, 16.
+- **F19, F20:** `c` = 1, 1.2, 3, 3.2.
+
+| `i` | F19 `A` | F19 `P` | F20 `A` | F20 `P` |
+|---|---|---|---|---|
+| 1 | 3, 10, 30 | 0.3689, 0.117, 0.2673 | 10, 3, 17, 3.5, 1.7, 8 | 0.1312, 0.1696, 0.5569, 0.0124, 0.8283, 0.5886 |
+| 2 | 0.1, 10, 35 | 0.4699, 0.4387, 0.747 | 0.05, 10, 17, 0.1, 8, 14 | 0.2329, 0.4135, 0.8307, 0.3736, 0.1004, 0.9991 |
+| 3 | 3, 10, 30 | 0.1091, 0.8732, 0.5547 | 3, 3.5, 1.7, 10, 17, 8 | 0.2348, **0.1415**, 0.3522, 0.2883, 0.3047, 0.6650 |
+| 4 | 0.1, 10, 35 | 0.03815, 0.5743, 0.8828 | 17, 8, 0.05, 10, 0.1, 14 | 0.4047, 0.8828, 0.8732, 0.5743, 0.1091, 0.0381 |
+
+- **F21-F23:** the rows of `S` are (4, 4, 4, 4), (1, 1, 1, 1), (8, 8, 8, 8), (6, 6, 6, 6), (3, 7, 3, 7), (2, 9, 2, 9), (5, 5, 3, 3), (8, 1, 8, 1), (6, 2, 6, 2), (7, 3.6, 7, 3.6). `c` = 0.1, 0.2, 0.2, 0.4, 0.4, 0.6, 0.3, 0.7, 0.5, 0.5.
+
+Notes:
+
+- **F20** has 0.1415 in the third row of `P`. The [Simon Fraser University function library](https://www.sfu.ca/~ssurjano/hart6.html) has 0.1451, so the code probably swaps two digits. At Table 6's optimum the values are -3.3219 (code) and -3.3224 (library).
+- **F7** is random, so its best value depends on the noise drawn as well as on the position.
+- For F15 and F19-F23, `Evaluation.m` has a separate branch for two variables. It exists only for the plots (header, lines 2-4) and is not the benchmark function.
+
+Check: F8 and F12-F23 as written above were implemented independently in NumPy and evaluated at the optima in Table 6. All match the listed minimum to the precision given there. For F17 this includes the point (-pi, 12.275), outside the range.
+
+## 7. Reported results for KMA
+
+High-dimensional functions, Avg / Std over 30 runs (Tables 2-5, pp. 9, 12, 13, 14):
+
+| Func | 50 dim | 100 dim | 500 dim | 1000 dim |
+|---|---|---|---|---|
+| F1-F4 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| F5 | 4.831E+01 / 1.820E-01 | 9.530E+01 / 1.467E+01 | 4.715E+02 / 7.375E+01 | 9.617E+02 / 8.468E+01 |
+| F6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| F7 | 1.715E-04 / 1.188E-04 | 2.122E-04 / 1.393E-04 | 2.643E-04 / 1.781E-04 | 2.731E-04 / 1.411E-04 |
+| F8 | -1.701E+04 / 2.453E+03 | -3.259E+04 / 4.765E+03 | -1.664E+05 / 2.339E+04 | -3.279E+05 / 4.762E+04 |
+| F9 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| F10 | 8.882E-16 / 0 | 8.882E-16 / 0 | 8.882E-16 / 0 | 8.882E-16 / 0 |
+| F11 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| F12 | 2.799E-03 / 1.815E-03 | 2.407E-03 / 2.832E-03 | 1.197E-02 / 9.172E-03 | 1.333E-02 / 1.293E-02 |
+| F13 | 5.270E-02 / 4.689E-02 | 1.741E-01 / 3.133E-01 | 2.263E+00 / 9.714E-01 | 4.218E+00 / 2.215E+00 |
+
+Mean function evaluations where KMA stopped early at the optimum (Tables 3-5):
+
+| Func | 100 dim | 500 dim | 1000 dim |
+|---|---|---|---|
+| F1 | 2087.17 | 2139 | 2171.17 |
+| F2 | 3922.5 | 3982.83 | 4021 |
+| F3 | 2464.33 | 2539.83 | 2650.5 |
+| F4 | 4144.17 | 4191.67 | 4221.67 |
+| F6 | 55.83 | 62.33 | 65.17 |
+| F9 | 150.5 | 157.67 | 157.83 |
+| F11 | 169.83 | 179.5 | 183 |
+
+F5, F7, F8, F10, F12 and F13 used the whole budget, with MFE slightly above 25 000 (for example 25 149.67 for F7 at 100 dimensions).
+
+Low-dimensional functions (Table 2, p. 9):
+
+| Func | Avg | Std |
+|---|---|---|
+| F14 | 9.980E-01 | 4.382E-16 |
+| F15 | 3.075E-04 | 5.878E-15 |
+| F16 | -1.032E+00 | 9.779E-06 |
+| F17 | 3.979E-01 | 3.514E-05 |
+| F18 | 3.000E+00 | 4.103E-10 |
+| F19 | -3.861E+00 | 8.201E-04 |
+| F20 | -3.320E+00 | 3.165E-04 |
+| F21 | -10.1532 | 6.452E-15 |
+| F22 | -10.4029 | 1.014E-05 |
+| F23 | -10.5364 | 2.538E-06 |
+
+Overall comparison. SMA is the closest competitor by Friedman mean rank (lower is better):
+
+| Setting | KMA rank value | SMA rank value | KMA Gua | SMA Gua | Table |
+|---|---|---|---|---|---|
+| 23 functions (F1-F13 at 50 dim) | 1.52 | 2.13 | 73.91% (17/23) | 43.48% | 2 |
+| 13 functions, 100 dim | 1.38 | **1.15** | 53.85% (7/13) | 38.46% | 3 |
+| 13 functions, 500 dim | 1.31 | 1.46 | 53.85% | 30.77% | 4 |
+| 13 functions, 1000 dim | 1.31 | 1.46 | 53.85% | 23.08% | 5 |
+
+### Reading these numbers with care
+
+- **SMA ranks first at 100 dimensions**, not KMA (Table 3). The text on p. 10 says KMA's rank is "lower" there, which has to mean worse.
+- **F8 is not close to the optimum**, although p. 8 says KMA almost reaches it. Against -418.9829 x Dim, the averages reach about 81%, 78%, 79% and 78% of the optimum at 50, 100, 500 and 1000 dimensions (computed here).
+- **F19 counts as "guaranteed"** although its average, -3.861, differs from Table 6's -3.86278 in the third decimal. *Inference:* the code explains this, since it stops as soon as it reaches -3.86 (`GetFunction.m` line 109).
+- **F5 is a known weakness.** The authors attribute it to wide flat areas and the fixed `p` and `d` (p. 13).
+- **Exact zeros at the origin.** F1-F4, F6, F9 and F11, where KMA reports exactly 0, all have their optimum at the origin (Table 6). The code's small males are pulled towards the origin whatever the function is (4.2). *Inference:* these results may reflect that pull more than search ability. How large the effect is has not been measured. Running the same functions with a shifted optimum, once with each step formula, would show it.
+- **The evaluation budget is probably undercounted** by up to about a sixth of the evaluations performed, if the published runs used the same counting as this code (4.6). The comparison with other algorithms at "25 000 evaluations" would then not be equal.
+- The authors list the small, simple benchmark set as a limitation (p. 15).
+
+## 8. Questions to settle before writing code
+
+1. **Paper or code?** Where they differ (4.1, 4.2, 4.3, 4.6, 4.7), which one does the Zest version follow? Each choice belongs in the ADR as a decision. The mlipir step formula matters most.
+2. **What happens to the `AllHQ` indexing error?** Reproducing it matches the author's code. Fixing it gives a different algorithm in phase 2.
+3. **What counts as a match?** Seeds are not published, so agreement with the tables can only be statistical, over 30 runs. This code may also not be the version behind the tables (5.3). The criterion has to be fixed in advance ([guide, section 7](../adding-an-algorithm.md#7-proving-correctness)).
+4. **How are evaluations counted?** Counting every evaluation is honest but does not match the author's budget.
+5. **What replaces the "optimum reached" stopping rule** when the optimum is unknown?
