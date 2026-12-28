@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Zest CLAHE widget: grayscale CLAHE on image tables
@@ -115,9 +115,11 @@ URLs are not supported in v1. A failed row does not stop the other images.
   **case-insensitively**, because Windows file names are. Colliding images are named
   `a_jpg.png` and `a_png.png`; the replacement name must itself be unused, otherwise a
   number is added.
-- If the parent folder is not writable, or writing fails during the run (for example a full
-  disk), the run stops with an error naming the folder. This is not a failed row, since the
-  next image would fail too.
+- If the parent folder is not writable, the run does not start and an error names the folder.
+- If writing fails during the run (for example a full disk), the run stops. This is not a
+  failed row, since the next image would fail too. It is treated like Cancel (section 8):
+  finished PNGs stay and the output is cleared. The error names the incomplete folder and
+  gives the reason.
 
 ### 6. Output table
 
@@ -133,7 +135,8 @@ URLs are not supported in v1. A failed row does not stop the other images.
 - **Warning** when some images failed: the count, the first few file names, and the reason.
   A full list in the widget is deferred.
 - **Error** with no output when every image failed, when there is no image column or no
-  `origin` folder, or when the output folder cannot be written.
+  `origin` folder, when the output folder cannot be created, or when writing fails during
+  the run.
 
 ### 8. Running, progress and cancel
 
