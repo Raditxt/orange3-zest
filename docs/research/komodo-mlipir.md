@@ -904,3 +904,37 @@ These points explain but do not test anything.
 `D:\Orange\python.exe experiments/kma_tuner_prototype.py` with `check`, `run` and `summary`. Sonar and ionosphere must be in `kma-tuner-data/`, next to the repository folder. The 160 jobs took about 25 minutes with 8 processes. Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2, NumPy 2.1.3.
 
 Eight of the 160 rows, covering all datasets and methods, were run again with identical results. The KMA intervals against random search and grid were recomputed with `scipy.stats.ttest_rel` and agree. Raw data: `experiments/results/kma_tuner_raw.csv`.
+
+## 13. Input for golden rule v2
+
+28 Dec 2026. Input for `docs/adding-an-algorithm.md`, which is updated separately. Raditya approved the script choices recorded in section 11 (additions 3 to 7) after the results were known; they were not changed.
+
+### Question 1: shape of the adapter
+
+**An Orange `Learner` that tunes each time it is trained.** The test rows of a fold then never influence the chosen parameters (11). The form works, but was not shown to be useful: tuning beat the default SVM on 1 of 4 datasets, and 2 were needed (12).
+
+**KMA phase 1 is not used for tuning the SVM.** It was better than random search on 0 of 4 datasets: three ties, one unclear (12). Random search is simpler, so no widget is built on this basis.
+
+### Question 2: required evidence for a metaheuristic
+
+| Required | Based on |
+|---|---|
+| Random search with the same budget as a baseline | It exposed the prototype's weakness (9, H0) and decided the tuner question (12) |
+| Test problems with the optimum away from the origin, and a shift test of the search | The author's code solved 20 of 20 runs at the origin and 0 of 20 shifted (10, A) |
+| Evaluations counted by our own counter, equal for all methods | The author's code performs about 20% more than it reports (10, A) |
+| Hypotheses and verdict rules committed before the run; later analyses marked *post hoc* | Two of four hypotheses failed in session 1 (9) and again in part B (10) |
+| Seeds fixed in advance, an interval or test, and "tie" and "unclear" as results | An order seen in 10 seeds was not confirmed by 30 new ones (10, B4) |
+| Every deviation from the paper listed, and claims limited to the version tested | The radius alone changed a median about 20 times (10, B); phase 1 does not represent full KMA (10, post hoc) |
+| For a tuner: the default model as a second baseline, scored on rows not used for tuning | Tuning helped on one dataset only, and search scores were too optimistic by up to 0.0058 on average (12) |
+
+### Technical lessons
+
+- **SVM seed.** `SVMLearner` has no `random_state` argument. Set `learner.params["random_state"]` after construction; 4 runs then gave identical AUC (11, 12).
+- **Rounding.** Differences of at most 4e-15 in the position changed the AUC by up to 0.011. Round the parameters just before the SVM (here log10 to 9 decimals), not inside the search (11).
+- **AUC.** The mean over folds and the AUC of pooled folds differ, by up to 0.003 at one setting. `CrossValidation` pools by default. State which one is used (11).
+- **Time.** One evaluation (inner 5-fold cross-validation with probabilities) took 0.06 to 0.16 s on average per dataset, with 8 processes running. One tuning of 196 evaluations takes about 12 to 32 s, and Test and Score with 5 folds five times that.
+
+### Not answered: untested
+
+- **Full KMA in Orange.** Phase 2 was never implemented here. The author's code beat random search on two shifted test functions (10, post hoc), which says nothing about an Orange version.
+- **Many dimensions with cheap evaluations**, for example clustering with the cluster centres as the position. *Guess:* KMA has more room there, because random search covers such a space poorly. This needs its own rules, with random search and k-means as baselines.
