@@ -9,7 +9,7 @@ The paper describes the structure of the Komodo Mlipir Algorithm (KMA) clearly: 
 
 An implementation has to choose which of the two to follow, and say so. Section 4 compares them point by point.
 
-**Source.** S. Suyanto, A. A. Ariyanto, A. F. Ariyanto, "Komodo Mlipir Algorithm", *Applied Soft Computing* 114 (2022) 108043, [doi:10.1016/j.asoc.2021.108043](https://doi.org/10.1016/j.asoc.2021.108043). Published open access under CC BY-NC-ND 4.0 (p. 1). All 17 pages were read. Equations, pseudocode and Tables 1-6 were checked against page images, not only extracted text. Page numbers below are the article's own (1-17). The author's MATLAB code, version 1.0.0, was read but not run (section 5).
+**Source.** S. Suyanto, A. A. Ariyanto, A. F. Ariyanto, "Komodo Mlipir Algorithm", *Applied Soft Computing* 114 (2022) 108043, [doi:10.1016/j.asoc.2021.108043](https://doi.org/10.1016/j.asoc.2021.108043). Published open access under CC BY-NC-ND 4.0 (p. 1). All 17 pages were read. Equations, pseudocode and Tables 1-6 were checked against page images, not only extracted text. Page numbers below are the article's own (1-17). The author's MATLAB code, version 1.0.0, was first only read (section 5). `KMA2D.m` was run in session 2 (section 10).
 
 **Markers.** *Inference* marks a conclusion drawn here that the paper does not state. *Unresolved* marks something neither the paper nor the code settles.
 
@@ -77,7 +77,7 @@ Group sizes are forced to at least two big males and two small males (p. 4). Pha
 
 ## 4. Problems in the paper, and what the author's code does
 
-All formulas in the paper are legible. The points below are contradictions or gaps in the paper itself, each followed by what the MATLAB code does. The code was read, not run. Line numbers refer to `KMA2D.m` version 1.0.0 unless another file is named; section 5.1 explains why that file is the reference.
+All formulas in the paper are legible. The points below are contradictions or gaps in the paper itself, each followed by what the MATLAB code does. This section comes from reading the code, not running it; section 10 has the first runs. Line numbers refer to `KMA2D.m` version 1.0.0 unless another file is named; section 5.1 explains why that file is the reference.
 
 | Point | Answered by the code? | Does the code match the paper? |
 |---|---|---|
@@ -575,3 +575,105 @@ Error is the best objective value found; the minimum of every problem is 0. "Sol
 | B4 | With 0.1, the author step is better than the paper step on Rastrigin but not on Sphere | better on both Rastrigin problems and on neither Sphere problem |
 
 B1, B2 and B4 were suggested by session 1's numbers, so only the new seeds count as a test of them.
+
+### Short answers
+
+- **A: yes.** The author's code gets much worse when the optimum is shifted. At the origin all 20 runs reach an error of exactly 0. Shifted, none of the 20 runs solves the problem, although each used the whole budget. It still searches: on shifted Sphere the median error is about 1e-3 in a range of [-100, 100].
+- **B: the radius matters, but not everywhere.** With 0.1, phase 1 beats random search in 3 of 4 problems (paper step) and 4 of 4 (author step). With 0.5 it beats random search in none. On Rastrigin 10D the two radii do not differ measurably.
+- **Two hypotheses failed:** B1 (0.1 is better for *both* steps) and B4 (the author step is better on Rastrigin).
+
+### A. Results of the author's code
+
+GNU Octave 11.3.0 with its bundled statistics package 1.8.3 (`levy.m` needs `random`). 10 dimensions, 10 seeds per row. "Performed" is the number of calls to the objective, measured with a counter; "counted" is what the code reports.
+
+| Function | Optimum | Median | Best | Worst | Solved | Counted (median) | Performed (median) |
+|---|---|---|---|---|---|---|---|
+| F1 Sphere | origin | 0 | 0 | 0 | 10/10 | 2515 | 3023 |
+| | shifted | 1.186e-03 | 1.841e-04 | 2.628e-02 | 0/10 | 25 005 | 30 183 |
+| F9 Rastrigin | origin | 0 | 0 | 0 | 10/10 | 172.5 | 212 |
+| | shifted | 1.443e+01 | 9.962e+00 | 2.189e+01 | 0/10 | 25 055 | 29 945.5 |
+
+| | Measured | Result |
+|---|---|---|
+| A0 | 10 of 10 solved on both functions | PASS |
+| A1 | difference in `L`: 5.07 (Sphere), 9.16 (Rastrigin) | PASS |
+| A2 | 0 of 10 solved on both functions | PASS |
+
+The differences in A1 are lower limits, because errors at the origin are cut off at 1e-8.
+
+- All runs at the origin ended in phase 1, and all shifted runs went on to phase 2. So phase 2 does not repair the loss within this budget.
+- **The undercounting inferred in 4.6 is confirmed:** the code performs about 20% more evaluations than it counts, up to 30 304 in a run with a budget of 25 000.
+
+What A does **not** show is *why* the code depends on the position of the optimum. The mlipir step is one candidate. Two others also favour the origin or the centre of the range: the start near corners that lie symmetrically around the origin (4.6) and, in phase 2, the zero rows in `AllHQ` (4.2). Session 1 isolated the mlipir step, but only in the prototype.
+
+### B. Results for the radius
+
+Error over 30 seeds (100-129), shifted optimum, 10 000 evaluations. No run solved its problem.
+
+| Problem | Method | Median | Best | Worst |
+|---|---|---|---|---|
+| Sphere 2D | paper 0.1 | 8.552e-02 | 5.104e-07 | 1.257e+00 |
+| | paper 0.5 | 2.171e+00 | 5.316e-05 | 3.148e+01 |
+| | author 0.1 | 1.428e-01 | 9.455e-04 | 1.024e+00 |
+| | author 0.5 | 1.479e+00 | 1.703e-04 | 4.387e+01 |
+| | random | 8.514e-01 | 3.640e-02 | 3.384e+00 |
+| Sphere 10D | paper 0.1 | 1.783e+02 | 3.175e+01 | 4.131e+02 |
+| | paper 0.5 | 3.582e+03 | 1.263e+03 | 9.297e+03 |
+| | author 0.1 | 2.110e+02 | 8.079e+01 | 4.763e+02 |
+| | author 0.5 | 4.226e+03 | 9.850e+02 | 9.287e+03 |
+| | random | 4.794e+03 | 2.220e+03 | 7.047e+03 |
+| Rastrigin 2D | paper 0.1 | 5.180e-02 | 3.973e-05 | 1.183e+00 |
+| | paper 0.5 | 1.005e+00 | 9.715e-03 | 2.267e+00 |
+| | author 0.1 | 1.054e-01 | 3.674e-04 | 1.018e+00 |
+| | author 0.5 | 1.005e+00 | 1.880e-03 | 2.049e+00 |
+| | random | 4.401e-01 | 1.893e-02 | 1.304e+00 |
+| Rastrigin 10D | paper 0.1 | 6.529e+01 | 3.581e+01 | 1.202e+02 |
+| | paper 0.5 | 7.018e+01 | 4.090e+01 | 9.578e+01 |
+| | author 0.1 | 6.203e+01 | 4.126e+01 | 8.707e+01 |
+| | author 0.5 | 6.638e+01 | 3.888e+01 | 9.763e+01 |
+| | random | 7.601e+01 | 5.340e+01 | 9.187e+01 |
+
+Each cell gives the median of the second method divided by the median of the first, so above 1 favours the first, and the Holm-adjusted p-value. Bold: the first method is "better" as defined above. No comparison was significant in the other direction.
+
+| First against second | Sphere 2D | Sphere 10D | Rastrigin 2D | Rastrigin 10D |
+|---|---|---|---|---|
+| paper 0.1 / paper 0.5 | **25.4** (7.5e-06) | **20.1** (8.5e-10) | **19.4** (4.4e-05) | 1.07 (1) |
+| author 0.1 / author 0.5 | 10.4 (0.11) | **20.0** (8.5e-10) | **9.5** (0.00095) | 1.07 (1) |
+| paper 0.1 / random | **9.9** (4.5e-06) | **26.9** (8.5e-10) | **8.5** (0.00014) | 1.16 (1) |
+| author 0.1 / random | **6.0** (7.5e-05) | **22.7** (8.5e-10) | **4.2** (0.015) | **1.23** (0.00064) |
+| paper 0.5 / random | 0.39 (0.24) | 1.34 (0.88) | 0.44 (0.24) | 1.08 (1) |
+| author 0.5 / random | 0.58 (1) | 1.13 (1) | 0.44 (0.26) | 1.15 (0.24) |
+| author 0.1 / paper 0.1 | 0.60 (1) | 0.84 (1) | 0.49 (1) | 1.05 (1) |
+
+| | Measured | Result |
+|---|---|---|
+| B1 | better in 3 of 4 problems (paper step) and 2 of 4 (author step) | **FAIL** |
+| B2 | better than random search in 3 of 4 (paper) and 4 of 4 (author) | PASS |
+| B3 | with 0.5, better than random search in 0 of 4 for both steps | PASS |
+| B4 | author step better in 0 of 4 problems | **FAIL** |
+
+- **B1** failed on the author step. Rastrigin 10D shows no radius effect for either step. On Sphere 2D the median is 10 times lower with 0.1, but the errors spread so widely that the difference does not pass the adjusted test (p = 0.11; 0.007 without the adjustment). By the criterion fixed in advance this counts as not shown.
+- **B4** failed completely. Session 1's lower Rastrigin medians for the author step did not repeat as a significant difference, and on Rastrigin 2D the order of the medians even reversed. The *untested guess* in section 9, that the spread-out small males help on Rastrigin, has no support here. "Not significant" does not prove that the two steps are equal either.
+
+### Limits
+
+- **Time limit of A.** The committed text counts 20 minutes from the start of the installation. Raditya changed this, after the commit and before the installation, to 20 minutes from its end. It made no difference: installation and all runs took about 7 minutes together.
+- **A runs in Octave, not MATLAB.** Random numbers differ from MATLAB for the same seed. One technical check (F1, seed 999, both optima) ran first and is not in the results.
+- A covers two functions, 10 dimensions, one shift and 10 seeds, and has no random search baseline. The paper uses 50 dimensions or more, so its tables were not reproduced.
+- A and B must not be compared by error size: they differ in budget, phase 2, starting positions and mating rule.
+- B covers phase 1 only, two radii, one shift, and the prototype with all assumptions of section 9. In that prototype parthenogenesis happens half of the time. In the author's code it almost never does (4.7), so B says little about the best radius *there*.
+- Runs with the same seed share their first five points across all methods in B. The rank-sum test treats them as independent.
+
+### Reproducing
+
+- **B:** `D:\Orange\python.exe experiments/kma_radius.py`, about 3 minutes. Python 3.12.12, NumPy 2.1.3, SciPy 1.13.1. All 600 errors were recomputed in a second run: maximum difference 0. Raw data: `experiments/results/kma_radius_raw.csv`.
+- **A:** the code stays outside this repository. `KMA2D.m`, `GetFunction.m` and `levy.m` were unchanged. In `Evaluation.m`, two statements were added before the `switch`: subtract the shift from `x`, and add 1 to a counter. A small runner replaced `Main2D.m`: same settings, no plots, and `rand('twister', seed)` and `randn('twister', seed)` before each run. Seed 1 was repeated for all four cases with identical results. Raw data: `experiments/results/kma_octave_raw.csv`.
+
+### What this adds to the spike questions
+
+Not decisions.
+
+- The dependence on the origin is a property of the released code, not only of the prototype. A correctness claim for KMA therefore needs shifted functions, and matching the paper's zeros at the origin would show little about search ability.
+- For phase 1 as described in the paper, 0.1 is the better supported radius of the two: it was never significantly worse than 0.5, and only 0.1 beat random search.
+- The data give no reason, with a shifted optimum, to prefer the author's mlipir step over the paper's.
+- The Orange adapter question was not part of this session.
