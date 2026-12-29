@@ -628,7 +628,7 @@ The chapter describes BER in words and five unnumbered formulas (pp. 3-5). It ha
 | Exploration, move | `S(t+1) = S(t) + D . (2 r2 - 1)`, Eq. (5), p. 1921 | the same (p. 4) |
 | **Move to the best solution** | `S(t+1) = r^2 (S(t) + D)`, `r` **squared**, Eq. (6), p. 1921 | `S(t+1) = r_2 . (S(t) + D)`, `r` with **index 2** (p. 4) |
 | Distance to the best solution | `D = r3 (L(t) - S(t))`, Eq. (7), p. 1921 | the same (p. 4) |
-| Around the best solution | `S(t+1) = r (S*(t) + k)`, Eq. (8), p. 1921 | no formula in the text; mentioned in Fig. 1 (p. 4) |
+| Around the best solution | `S(t+1) = r (S*(t) + k)`, Eq. (8), p. 1921 | no formula in the text. Fig. 1 (p. 4) has `X(t+1) = X_i + r (X_best)` in a box with a garbled label, which may be meant for this step |
 | **`k`** | `z + 2 t^2 / N^2`, Eq. (9), p. 1921; `1 + 2 t^2 / N^2`, line 18, p. 1922 | no formula; called a random vector term (p. 5) |
 | **Mutation** | `S(t+1) = k * z^2 - h cos(x) / (1 - cos(x))`, Eq. (10), p. 1921 | `S(t+1) = k - z_2 . h . cos(x) / (1 - cos(x))`, `z_2` a random number (p. 5) |
 
@@ -662,12 +662,45 @@ The chapter describes BER in words and five unnumbered formulas (pp. 3-5). It ha
 
 **What stays the same:** the formulas still depend on where zero is. With `r_2` instead of `r^2`, the move to the best solution leaves over `(r_2 - 1) c` in the test of section 3, and the mutation still ignores the individual and the bounds.
 
-### Open before a version that follows the chapter
+### BER-C: definition
 
-The contradictions call for a third version, BER-C. Whatever the chapter does not explain would stay as in BER-A. That rule does not settle three points, because there the chapter rejects our choice without giving a usable replacement:
+29 Dec 2026. Written and committed before any run of BER-C, but **post hoc**: the results of BER-A and BER-B were known. The choices were made by Raditya.
 
-1. **When has a solution not improved?** Compared with its own previous value, or with the best value it ever had? Under our choices a position is always replaced, even by a worse one, so the two differ.
-2. **Which group mutates?** Exploration, exploitation or both.
-3. **What is `k`?** It is random, but without a formula. If its components differ, a mutated position can lie anywhere. If they are equal, it lies on the diagonal, which the shifted optimum avoids. `k` is also used in Eq. (8).
+BER-C follows the text of the chapter. Whatever the text does not explain stays as in BER-A (section 8). Its differences from BER-A:
 
-*Inference:* each of these can change the results. BER-C is not defined or run until they are settled.
+| Part | BER-A | BER-C | Source for BER-C |
+|---|---|---|---|
+| Move to the best solution | `r^2 (S + D)`, one `r` per individual | `r_2 (S + D)`, `r_2` from Eq. (3), drawn per dimension, a new draw | formula and random vector terms, p. 4 |
+| `k` | `1 + 2 t^2 / N^2` | `z + 2 t^2 / N^2`, `z` random in [0, 1], drawn per dimension | random vector, p. 5; the formula is the paper's Eq. (9) |
+| Mutation formula | `k z^2 - r` | `k - z_2 r`, with `r = h cos(x) / (1 - cos(x))` | p. 5 |
+| Numbers in the mutation | one `z` and one `r` per individual | `k` per dimension; one `z_2` and one `r` per individual | p. 5 |
+| Who has stagnated | everyone in the exploitation group, if the best fitness did not change in 2 iterations | an individual that completed 3 iterations without getting below its own best fitness | pp. 2, 4 |
+| Who mutates | the exploitation group | stagnated individuals in the exploration group | p. 3 |
+
+The exploration move is the same: its formula agrees (p. 4), and the missing formula for `D` stays Eq. (4). So is the search around the best solution, `r (S* + k)`, apart from the new `k`.
+
+**Details:**
+
+- **Own best and counter.** They start with the first fitness and 0. After each completed iteration the counter goes back to 0 if the individual got below its own best, and up by 1 otherwise. An equal value is not an improvement.
+- **They belong to the individual**, not to a place in the list. They move with it when the individuals are shuffled and when it changes groups.
+- **Waiting.** An individual whose counter reaches 3 while it is in the exploitation group mutates when it next enters the exploration group, unless it improved before that.
+- **Timing, as in BER-A.** The counter is read from completed iterations. An improvement by the exploration move of the same iteration does not stop the mutation.
+- **After a mutation** the counter is 0 at the end of that iteration. The own best is kept, and includes the exploration move and the mutated position.
+- **Cost, as in BER-A.** The exploration move is evaluated first; the mutated position costs one extra evaluation and always replaces it. Mutated positions are evaluated last in the iteration.
+- **`z_2` is drawn separately** from the `z` in `k`. *Assumption:* uniform on [0, 1]; the chapter gives no range.
+
+**Rejected alternatives:**
+
+| Point | Rejected | Reason |
+|---|---|---|
+| Reference for stagnation | the individual's fitness one iteration earlier | a position can get worse and recover without ever improving |
+| Who mutates | the exploitation group (flowchart in Fig. 1, BER-A), or both groups | the text (p. 3) and the upper part of Fig. 1 name the exploration group |
+| `k` | one `z` for all dimensions (as in BER-B), or `k` as in BER-A | the chapter calls `k` a random vector |
+| `z_2` | the same vector as the `z` in `k` | the chapter calls `z_2` a number, and it matters, see below |
+| Around the best solution | `X_i + r X_best` from Fig. 1 | unclear which step the box means, and other formulas in the figure contradict the text |
+
+*Computed here*, from the mutation formula alone (200 000 draws, `t = N / 2`, range of Sphere): with one `z_2` per individual, a mutated position is never further than 0.005 half-widths from the diagonal (rms per dimension). With the vector, 1% of them are more than 0.24 (2 dimensions) or 0.31 (30 dimensions) away, and up to 0.50. The shifted optimum is 0.55 away. The vector would give the mutation a reach that the printed formula does not have.
+
+**Setup and rules:** the functions, shift, seeds, budgets, clipping, error and verdict rules of section 8, unchanged. No new hypotheses. Raw data go to `experiments/results/ber_c_raw.csv`; `ber_raw.csv` is not changed.
+
+**What it cannot show.** BER-C differs from BER-A in several things at once. If the results differ, the cause cannot be assigned to one of them. A loss is as valid a result as a win.
