@@ -330,7 +330,112 @@ A binary version, bABER ([Scientific Reports, 2025](https://doi.org/10.1038/s415
 
 ## 7. Questions to settle before writing code
 
+For the prototype, these are settled in section 8.
+
 1. **Which variant?** Each row of 2.1 and each gap in 2.4 needs a decision, listed as a deviation or a choice. There is no official code to fall back on (section 6). Most important: `k` with `z` or with 1 (later papers use 1), scalar or per-dimension random numbers, and how bounds are handled.
 2. **Keep the dependence on the origin?** Following the paper keeps it. Removing it gives a different algorithm, which should not be called BER without saying so.
 3. **How are evaluations counted?** With our own counter, equal for all methods. The choice between "literal" and "no repeats" changes the number of iterations by up to half.
 4. **What counts as a match?** Table 3's zeros are reachable through the pull to 0 and 1, so matching them proves little. A shifted optimum, with a different shift per dimension, and random search with the same budget are the informative tests.
+
+## 8. Prototype: choices, hypotheses and verdict rules
+
+29 Dec 2026. Written and committed before any run. The choices were approved by Raditya.
+
+**Question.** Is BER better than random search when the optimum is shifted?
+
+**Scope of the answer.** The paper does not define one algorithm (section 2). The results describe **BER as we read it**, under the choices below, and not BER in general.
+
+### Two versions
+
+| | BER-A (main) | BER-B (comparison) |
+|---|---|---|
+| Follows, where the two disagree | Algorithm 1 | the text |
+| First term of `k` | 1 | `z`, random in [0, 1], Eq. (9) |
+| Mutation | when the best fitness did not change in the last 2 iterations | the same, 3 iterations |
+
+Everything else is the same in both.
+
+### Choices approved at the start
+
+| Point | Choice |
+|---|---|
+| `x` in Eq. (3) | uniform on (0, 180] degrees |
+| `h` in Eq. (3) | uniform on [0, 2] |
+| `r1`, `r2`, `r3` | drawn separately for each dimension |
+| Mutation, Eq. (10) | one number for all dimensions, as printed |
+| Positions outside the bounds | moved to the nearest bound (clipped) |
+| Population | 30 |
+| Number of iterations `N` | calculated from the evaluation budget |
+
+### Five ambiguities, settled before writing code
+
+| | Ambiguity | Choice | Rejected alternative |
+|---|---|---|---|
+| 1 | Line 26 evaluates everyone, including positions whose fitness is already known | **Not evaluated again.** A mutated position costs one extra evaluation | Literal reading: about a quarter of the budget would go to repeats when nothing mutates |
+| 2 | Does a new position replace a better old one? | **Always**, as printed in Algorithm 1. The best solution is stored separately | Replace only if better. Probably stronger, but the paper does not state it |
+| 3 | The mutation probability of 0.5 (Table 1) is not used in any formula | **Not used**, in either version. While the search stagnates, every member of the exploitation group is mutated in every iteration | Mutate each member with probability 0.5 |
+| 4 | What has to stagnate for 3 iterations in BER-B? The text names "a solution" twice and the algorithm's performance once | **The best fitness**, as in BER-A, so that A and B differ in two points only | A counter per individual. Closer to most of the text, but a third difference |
+| 5 | `r` in Eqs. (6) and (8): one number or one per dimension, shared or new? | **One number per individual, drawn again for each formula** | One per dimension, or one `r` shared by all formulas |
+
+**What Eq. (6) prints.** Checked on an enlarged page image before writing code: `r` **squared**, without a vector arrow, not `r` with index 2 (Eq. (6), p. 1921). Algorithm 1 prints the same in line 16 (p. 1922). The factors that are vectors, such as `r3` in Eq. (7), do have an arrow. Choice 5 therefore applies, with `r` squared.
+
+### Smaller assumptions
+
+- The exploitation group grows linearly from 9 to 21 individuals, rounded to a whole number, and the individuals are shuffled after each iteration. Algorithm 1 shows neither, so the text is followed in both versions.
+- `S*` and `L` are the same point: the best one found up to the end of the previous iteration.
+- Line 20 compares `S1` with `S2` and keeps the better one.
+- `r2` in line 15 and `r3` in Eq. (7) are the same thing here: a new random vector from Eq. (3).
+- In BER-B, the `z` in `k` is the same number as the `z` in Eq. (10), one per individual and iteration.
+- "Did not change" means exactly equal.
+- `N` is the smallest number of iterations that uses up the budget without mutation: 4, 11 and 666 for 200, 500 and 30 000 evaluations. The last iteration stops at the exact budget. With mutation, a run stops before it reaches `N`; at worst in iteration 523 of 666.
+- Within an iteration, the exploration group is evaluated first, then all `S1`, all `S2` and the mutated positions. This only matters where the budget cuts an iteration off.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Functions and ranges | Sphere [-100, 100], Rosenbrock [-30, 30] (both as in Table 2), Rastrigin [-5.12, 5.12], Ackley [-32, 32] (usual ranges, not in the paper) |
+| Optimum | original, and shifted |
+| Dimensions | 2 and 30 |
+| Budgets | 200, 500 and 30 000 evaluations |
+| Seeds | 0 to 29. No seeds are added after results are visible |
+| Baseline | random search: uniform points in the range, exactly the same number of evaluations |
+| Error | best objective value found; the minimum is 0 everywhere. Errors below 1e-8 count as 1e-8 (solved) |
+
+This gives 24 cases with the original optimum and 24 with a shifted one. With the same seed, all methods start from the same 30 points.
+
+**Shift.** Each coordinate of the shifted optimum is a fixed fraction of the half-width of the range, `SHIFT` in the script: the 30 values 0.40, 0.41, ..., 0.69 in a mixed order with alternating signs, starting 0.45, -0.65. All coordinates differ. Each is at least 0.40 half-widths away from 0 and at least 0.31 away from the bounds. The alternating signs keep the point away from the diagonal.
+
+**Recorded per run:** error, evaluations, evaluations whose position had to be clipped, iterations started and completed, and evaluations spent on mutation.
+
+### Verdict per case
+
+For each seed, take the ratio of the errors, random search divided by BER. Above 1 means that BER is better. The interval is the 95.7% confidence interval of the median ratio over 30 seeds: the 10th smallest and 10th largest ratio, which needs no assumption about the distribution.
+
+| Verdict for BER | Condition |
+|---|---|
+| Win | the whole interval is above 1.10 |
+| Loss | the whole interval is below 1 / 1.10 |
+| Tie | the whole interval lies between 1 / 1.10 and 1.10 |
+| Unclear | anything else |
+
+A difference of less than 10% in the error is treated as no difference that matters.
+
+### Hypotheses
+
+| | Hypothesis | PASS if |
+|---|---|---|
+| H0 | Sanity: with the original optimum, BER-A is better than random search, as the paper suggests | at least 18 of 24 wins. If H0 fails, the prototype is suspect |
+| **H1** | **With a shifted optimum, BER-A is better than random search** | at least 18 of 24 wins and no loss |
+| H2 | BER-A gets worse when the optimum is shifted | its median error is at least 10 times larger in at least 18 of 24 cases |
+| H3 | The conclusion does not depend on the version | BER-A and BER-B have the same verdict in at least 18 of the 24 shifted cases |
+
+**Answer to the question**, from the 24 shifted cases of BER-A:
+
+| Answer | Condition |
+|---|---|
+| Better | H1 passes |
+| Worse | at least 12 losses |
+| No general advantage | everything else, with the cases where it wins or loses listed |
+
+Any outcome is reported as it is. Analyses added after the results are marked *post hoc*.
