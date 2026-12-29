@@ -7,6 +7,12 @@
   random search. Rules and results in
   [`docs/research/al-biruni.md`](../docs/research/al-biruni.md), raw data in
   `results/ber_raw.csv`, and in `results/ber_c_raw.csv` for the post hoc version BER-C.
+- `ber_feature_selection.py`: throwaway prototype, the same BER for choosing columns on six
+  UCI datasets, against random search, Orange's Rank and all columns. Rules, data sources
+  and results in
+  [`docs/research/al-biruni-feature-selection.md`](../docs/research/al-biruni-feature-selection.md),
+  raw data in `results/ber_fs_raw.csv`. The datasets are not in the repo; set `BER_DATA` to
+  the folder that holds them.
 - `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
 
 ## CLAHE
