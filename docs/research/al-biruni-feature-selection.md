@@ -1,6 +1,6 @@
 # Binary Al-Biruni Earth Radius (bABER) for feature selection: the paper leaves out the threshold and the weights, and several of its results are inconsistent
 
-Sections 1-6 describe the paper. Section 7 proposes a test of our own, which has not been run. The main findings:
+Sections 1-6 describe the paper. Section 7 is the proposal for a test of our own, and section 8 holds the rules as decided. The main findings:
 
 - **Selecting columns (section 1).** The paper names a sigmoid but prints no formula and no threshold. Algorithm 1 applies it once, after the loop, to the best solution (p. 6). What happens when no column is selected is not mentioned.
 - **Fitness (section 2).** `eta CE + lambda N_sf / N_tf`, Eq. (6), p. 7. The values of `eta` and `lambda` are not given. The classifier is k-NN, probably with `k = 5`.
@@ -11,7 +11,7 @@ Sections 1-6 describe the paper. Section 7 proposes a test of our own, which has
 - **Code (section 5).** No code by the authors was found. Someone else has published an implementation under the MIT licence; its code was not opened.
 - **Licence (section 5).** The article says CC BY-NC-ND 4.0, the eScholarship cover says CC BY 4.0.
 - **Our own choice of range decides whether BER can search at all (section 7.2).** In a narrow range, nearly every step around the best solution keeps all columns or none. The mutation of BER-A does so in any range.
-- **Proposed test (section 7).** BER-A and BER-C against random search, Rank and all columns, on six UCI datasets, four of them with 34 to 60 columns. The final error comes from rows that no method has seen. It should take about 35 minutes on this laptop. Ten decisions are open (7.9).
+- **Proposed test (section 7).** BER-A and BER-C against random search, Rank and all columns, on six UCI datasets, four of them with 34 to 60 columns. The final error comes from rows that no method has seen. The ten open decisions (7.9) were settled on 29 Dec 2026, some of them differently from the proposal; the rules that count are in section 8.
 
 **Source.** E.-S. M. El-Kenawy, N. Khodadadi, M. M. Eid, E. Khodadadi, E. Khodadadi, D. S. Khafaga, A. A. Alhussan, A. Ibrahim, M. Saber, "Improved cancer detection through feature selection using the binary Al Biruni Earth radius algorithm", *Scientific Reports* 15 (2025) 9483, [doi:10.1038/s41598-025-92187-2](https://doi.org/10.1038/s41598-025-92187-2). Read in the [eScholarship copy](https://escholarship.org/uc/item/86k2r6mk), which adds a cover page. All 19 article pages and the cover were read as page images. Equations, Algorithm 1 and Tables 1-11 were read from enlarged images; extracted text served only as a cross-check. Page numbers are the article's own (p. 1-19).
 
@@ -324,7 +324,9 @@ All formulas are legible. Points are **Unresolved** unless marked otherwise.
 
 **Consequence.** The paper cannot be reproduced as it stands. A test of our own needs its own choices for the threshold, the empty selection, the weights, the range and the split, and these must be listed as ours.
 
-## 7. Proposed test (not run)
+## 7. Proposed test
+
+**Superseded where section 8 differs.** This section is kept as it was proposed, except for the changed rule in 7.8, point 6.
 
 Written on 29 Dec 2026 as a proposal. Nothing below has been run, apart from the timing, the properties of the formulas in 7.2 and the all-columns error of two datasets in 7.4. Raditya decides; the open points are collected in 7.9.
 
@@ -490,7 +492,7 @@ On seeds from 1000, outside the evidence:
 3. With shuffled class labels, the test error must be at the level of guessing. If it is lower, test data leak into the selection.
 4. The test rows are given to the script only at step 4 of 7.3, and a check fails if they are touched earlier.
 5. Exactly the budget is used, and the same seed gives the same result.
-6. Random search against itself with other seeds shows how wide the interval is when there is no difference. If it is wider than 4 points on a dataset, that dataset cannot give a tie, and more splits are needed. This is decided before the main run.
+6. Random search against itself with other seeds shows how wide the interval is when there is no difference. **Rule changed on 29 Dec 2026, before the main run.** The proposal asked for more splits on any dataset where this interval is wider than 4 points. That happened on SPECT and Sonar (8.6), but **all datasets keep 30 splits**. Reason: more splits would reuse the same rows, so the interval would become narrower without any new data. The consequence is in 8.6.
 
 ### 7.9 Decisions needed
 
@@ -506,3 +508,115 @@ On seeds from 1000, outside the evidence:
 | 8 | Margin and rule | 2 points, 9 of 12, no loss | 1 point. Finer than one row of Sonar and SPECT |
 | 9 | Extra random search with random sizes | yes | leave it out, saving a quarter of the time |
 | 10 | Downloading the six datasets | to a folder outside the repo | |
+
+## 8. Rules of the test, as decided
+
+Committed on 29 Dec 2026, before any run of BER on these data. **Nothing here changes after the results are known**; anything added later is marked *post hoc*. Raditya made the decisions. The script is `experiments/ber_feature_selection.py`.
+
+**Question.** Is BER useful for feature selection on real data?
+
+### 8.1 Decisions
+
+| 7.9 | Decision |
+|---|---|
+| 1, 2, 3 | As proposed: range [-6, 6]; a column is selected if its position is `>= 0`; no column selected means fitness 1, without repair; fitness = 0.99 x error + 0.01 x share of selected columns |
+| 4 | k-NN with `k = 5` and 10 folds; means and standard deviations come from the training folds only |
+| 5, 6 | As proposed: Gain ratio for Rank, and the six datasets of 7.4 |
+| 7 | **5000 evaluations is the main budget.** 500 is a supplement and does not count for the answer |
+| 8 | Replaced by 8.4 and 8.5 |
+| 9, 10 | As proposed: random search with random sizes is included; the data are outside the repo |
+
+### 8.2 Methods
+
+| Method | How it chooses | Evaluations | Counts for the answer? |
+|---|---|---|---|
+| **BER-A** | `ber()` of `ber_prototype.py`, imported unchanged | budget | it is what is tested |
+| **random** | uniform positions in the same range, same rule for columns; the first 30 are those of BER-A and BER-C | budget | yes |
+| **random size** | the number of columns uniform from 1 to all, then the columns | budget | yes |
+| **Rank-CV** | every number of columns from 1 to all, in the order of Rank; the one with the best fitness in the same cross-validation. Equal fitness: fewer columns | number of columns | yes |
+| **all columns** | no selection | 0 | yes |
+| BER-C | `ber_c()` of `ber_prototype.py`, imported unchanged | budget | reported only |
+| Rank, same number | the first `q` columns of Rank, `q` = the number BER-A selected in the same split and budget | 0 | reported only |
+
+- **Rank** is `Orange.preprocess.score.GainRatio` of Orange 3.40.0, on continuous columns, calculated on the search part only. Equal scores: the column that comes first. A constant column has no score and comes last.
+- **Repeated subsets** count as evaluations. Nothing is cached, so the times are comparable.
+- The best subset is the first one that reached the lowest fitness.
+
+### 8.3 Data split and seeds
+
+For each dataset, 30 splits, with seeds 0 to 29. In split `s`:
+
+1. `train_test_split(..., stratify=classes, random_state=s)` gives the search part and the test part: 70% and 30%, or 500 rows and all others for Waveform and Spambase.
+2. `StratifiedKFold(10, shuffle=True, random_state=s)` divides the search part. All methods and all subsets share these folds.
+3. Every search uses its own `numpy.random.default_rng(s)`.
+4. Rank and every selection receive the search part only. The functions that select do not get the test part as an argument.
+5. The final value: train once on the whole search part with the selected columns, standardised with its own means and standard deviations, and count the wrong predictions on the test part.
+
+**The k-NN model** is a small NumPy version: Euclidean distance, equal votes. Equal distances (after rounding the squared distance to 1e-8): the training row that comes first. Equal votes: the lowest class code. A column that is constant in the training rows is only centred.
+
+**Seeds 1000 and above** are for checks, and never enter the evidence.
+
+### 8.4 Verdict per dataset
+
+For each split: accuracy of BER-A minus accuracy of the opponent on the test part, in percentage points. The interval runs from the 10th smallest to the 10th largest of the 30 differences. Main budget only. The rows are checked from top to bottom.
+
+| Verdict for BER-A | Condition |
+|---|---|
+| Win | the whole interval is above 0, and the median is at least 2 |
+| Loss | the whole interval is below 0, and the median is at most -2 |
+| Tie | the whole interval is from -2 to 2, both ends included |
+| Unclear | anything else |
+
+### 8.5 PASS
+
+BER-A passes if **all** of these hold at 5000 evaluations:
+
+- against **random**: at least 4 wins out of 6 datasets, and no loss;
+- against **random size**: at least 4 wins out of 6, and no loss;
+- against **Rank-CV**: not a loss on at least 4 of 6;
+- against **all columns**: not a loss on at least 4 of 6.
+
+"Not a loss" is a win, a tie or unclear. Otherwise BER-A does not pass, which is a valid result. These rules replace H1 to H4 in 7.7.
+
+### 8.6 Data and measurements before the run
+
+Downloaded on 29 Dec 2026 to a folder outside the repo. All six UCI pages give the licence as CC BY 4.0.
+
+| Dataset | Source | Rows x columns | Rows per class | Search / test rows | Zip, bytes | SHA-256 of the zip |
+|---|---|---|---|---|---|---|
+| Vehicle | [UCI 149](https://archive.ics.uci.edu/dataset/149/statlog+vehicle+silhouettes) | 846 x 18 | 218, 217, 212, 199 | 592 / 254 | 26 406 | `66ca807d5be5e3403cf035a579e85113880c3019d6cde825670deff05a4a71e0` |
+| SPECT | [UCI 95](https://archive.ics.uci.edu/dataset/95/spect+heart) | 267 x 22 | 212, 55 | 186 / 81 | 3 669 | `0df4ab4903ce89626df28e9f8436d84399a68bc45d6d16a4c1f0dd53028449fa` |
+| Ionosphere | [UCI 52](https://archive.ics.uci.edu/dataset/52/ionosphere) | 351 x 34 | 225, 126 | 245 / 106 | 29 983 | `4d218ece62756c99659011a13052d06464f13cb2b3d0410ce2aef16de1403860` |
+| Waveform | [UCI 108](https://archive.ics.uci.edu/dataset/108/waveform+database+generator+version+2), see below | 5000 x 40 | 1692, 1655, 1653 | 500 / 4500 | 508 826 | `c4a923f66c4e060c9da63a5394b4d65fa2383b078bd3b435437037550b3080d4` |
+| Spambase | [UCI 94](https://archive.ics.uci.edu/dataset/94/spambase) | 4601 x 57 | 2788, 1813 | 500 / 4101 | 125 537 | `813ac1df8effac70463c09c9c4b11e8803eefcab54771af66150852bcdcd1636` |
+| Sonar | [UCI 151](https://archive.ics.uci.edu/dataset/151/connectionist+bench+sonar+mines+vs+rocks) | 208 x 60 | 111, 97 | 145 / 63 | 65 413 | `088b0b6813fb5ab84736bc2a1e3d6bb886e317520d2f2c04152e2ed65af7a18d` |
+
+- **Waveform.** The zip on the page of version 2 holds only an empty folder. The file `waveform-+noise.data.Z` (327 288 bytes, SHA-256 `f14c8771232dd926e747964c32739f4243c4ef58a960bfd6ea13de0cc236e1e4`) comes from the zip of [version 1](https://archive.ics.uci.edu/dataset/107/waveform+database+generator+version+1), listed above. It is byte for byte the same as the one in UCI's old directory. Its last 19 columns are the noise.
+- **Vehicle.** The files hold 846 rows. The 946 on the UCI page include 100 rows that the donor kept back (`vehicle.doc`).
+- **SPECT.** The training and test files supplied by UCI are joined and split again.
+- **Kept as published:** repeated rows (394 in Spambase, 48 in SPECT, 1 in Ionosphere) and one constant column (the second of Ionosphere). A repeated row can fall into both parts. This is the same for all methods. There are no missing values.
+
+**Time of one evaluation** (whole 10-fold cross-validation, random subsets, split 1000), in milliseconds:
+
+| | Vehicle | SPECT | Ionosphere | Waveform | Spambase | Sonar | All 3.96 million evaluations |
+|---|---|---|---|---|---|---|---|
+| One process | 2.64 | 0.91 | 1.05 | 2.22 | 2.27 | 0.89 | 110 minutes |
+| Six at once | 3.87 | 1.50 | 1.81 | 3.49 | 3.53 | 1.49 | **29 minutes** |
+
+**Noise level, measured without BER** on splits 1000 to 1029. Two random searches with 500 evaluations each, which differ only in their seed. Test error, in percentage points:
+
+| | Vehicle | SPECT | Ionosphere | Waveform | Spambase | Sonar |
+|---|---|---|---|---|---|---|
+| Median error with all columns, % | 29.1 | 21.0 | 16.0 | 25.2 | 13.4 | 19.0 |
+| Interval of the difference | [-1.18, 1.18] | [-2.47, 2.47] | [-1.89, 0.00] | [-0.22, 1.33] | [-0.22, 0.73] | [-3.17, 3.17] |
+| Width | 2.36 | **4.94** | 1.89 | 1.56 | 0.95 | **6.35** |
+
+- No dataset is below 5% error with all columns, so the replacement rule of 7.4 does not apply.
+- **On SPECT and Sonar the interval is wider than 4 points.** They keep 30 splits (7.8, point 6). A tie is therefore hardly possible there, "unclear" is more likely than elsewhere, and BER has a harder time winning on these two.
+
+### 8.7 Limits known beforehand
+
+- **The splits overlap.** The 30 splits of a dataset reuse the same rows, so the differences are not independent and the interval is too narrow. It describes other splits of the same data, not other data (7.7).
+- **Small training data on Waveform and Spambase.** Columns are chosen and the model is trained on 500 rows. The results there hold for small training data, and not necessarily for thousands of rows.
+- **One model.** k-NN reacts strongly to useless columns. Other models may gain less from a selection.
+- **BER as we read it.** This is not a reproduction of bABER (section 6).
