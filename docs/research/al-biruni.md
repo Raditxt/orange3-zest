@@ -1,0 +1,336 @@
+# Al-Biruni Earth Radius (BER): the paper leaves the algorithm open, and its formulas single out the points where most of its test functions are optimal
+
+The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three moves, one mutation. It cannot be implemented without making choices of our own, and its results are weak evidence. The main findings:
+
+- **The formulas depend on where zero is (section 3).** The exploitation moves multiply the whole position by a random factor, so they shrink or stretch it around the origin. The exploration move does the same around the point (1, ..., 1). The mutation ignores the current position altogether.
+- **The test functions sit on those special points (section 5).** Five of the seven have their optimum at the origin. A sixth, Rosenbrock, has it at (1, ..., 1). No shifted function was tested.
+- **Text and pseudocode disagree (section 2)** on `k`, on the random factor in the move to the best solution, and on when to mutate. Missing altogether: bounds, how `x` is drawn, scalar or vector random numbers, and the use of the mutation probability.
+- **One iteration costs more than one evaluation per individual (section 4).** With the paper's 30 individuals and 500 iterations, BER needs 22 530 to 30 030 evaluations, not 15 000.
+- **With 200 evaluations only 2 to 4 iterations run (section 4)**, and mutation hardly gets a chance.
+- **The comparison is not a fresh experiment for three of the four competitors (section 5).** The PSO, WOA and GWO columns repeat numbers published in 2014 and 2016. For PSO and WOA they contradict the paper's own box plots.
+- **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. One place could not be searched: MathWorks File Exchange refused access.
+
+**Source.** E.-S. M. El-kenawy, A. A. Abdelhamid, A. Ibrahim, S. Mirjalili, N. Khodadad, M. A. Al duailij, A. A. Alhussan, D. S. Khafaga, "Al-Biruni Earth Radius (BER) Metaheuristic Search Optimization Algorithm", *Computer Systems Science & Engineering* 45(2) (2023) 1917-1934, [doi:10.32604/csse.2023.032497](https://doi.org/10.32604/csse.2023.032497). Open access under CC BY 4.0 (p. 1917). All 18 pages were read. Equations, Algorithm 1 and Tables 1-8 were read from page images; extracted text served only as a cross-check. Page numbers are the journal's.
+
+**Markers.** *Inference* marks a conclusion drawn here that the paper does not state. *Computed here* marks a number calculated for this note. *Unresolved* marks something the paper does not settle.
+
+## 1. Algorithm flow, equations and parameters
+
+An individual `S` is a position vector with `d` dimensions (Sec. 3.2, p. 1920). There is no velocity.
+
+### Flow
+
+From Algorithm 1 (p. 1922) and Secs. 3.3-3.7 (pp. 1920-1923):
+
+1. Create a random population, evaluate it and find the best solution `S*`.
+2. Split the population into an exploration group (70% at first) and an exploitation group (30%). Over the run the shares move to 30% and 70% (p. 1920).
+3. Each exploration individual makes one move, Eqs. (3)-(5).
+4. Each exploitation individual makes two candidates: a move to the best solution, Eqs. (6)-(7), and a point around the best solution, Eqs. (8)-(9). The better one is selected.
+5. If the best fitness has stagnated, mutate the solution, Eq. (10). In Algorithm 1 this happens inside the exploitation loop.
+6. Evaluate the population. The best solution is never lost (elitism, pp. 1920, 1923).
+7. Shuffle the individuals, so that they can change groups (p. 1923), and repeat.
+
+### Equations as printed
+
+| Eq. | Page | Formula as printed | Purpose |
+|---|---|---|---|
+| (1) | 1919 | `h = d tan(theta1) tan(theta2) / (tan(theta2) - tan(theta1))` | Height of a hill. Background only |
+| (2) | 1919 | `R = h cos(alpha) / (1 - cos(alpha))` | Radius of the Earth. Background; its shape returns in Eq. (3) |
+| (3) | 1921 | `r = h cos(x) / (1 - cos(x))` | Random factor, `0 < x <= 180`, `h` random in [0, 2] |
+| (4) | 1921 | `D = r1 . (S(t) - 1)` | Exploration: size of the search circle |
+| (5) | 1921 | `S(t+1) = S(t) + D . (2 r2 - 1)` | Exploration: new position |
+| (6) | 1921 | `S(t+1) = r^2 (S(t) + D)` | Exploitation: move to the best solution |
+| (7) | 1921 | `D = r3 (L(t) - S(t))` | Distance to the best solution `L` |
+| (8) | 1921 | `S(t+1) = r (S*(t) + k)` | Exploitation: around the best solution |
+| (9) | 1921 | `k = z + 2 t^2 / N^2` | `z` random in [0, 1], `t` iteration, `N` number of iterations |
+| (10) | 1921 | `S(t+1) = k * z^2 - h cos(x) / (1 - cos(x))` | Mutation |
+
+`r1`, `r2` and `r3` are described as vectors whose values come from Eq. (3) (p. 1921). `L` and `S*` are both described as the best solution.
+
+### Parameters
+
+Table 1 (p. 1924), except where noted:
+
+| Parameter | Value |
+|---|---|
+| Population | 30 |
+| Iterations | 500 |
+| Runs | 30 |
+| Exploration share | 70% at the start, falling to 30% (p. 1920) |
+| Mutation probability | 0.5 (not used anywhere in the equations or Algorithm 1) |
+| `K` | "decreases from 2 to 0", initial value 1 (contradicts Eq. (9), see 2.1) |
+| `h` | random in [0, 2] (p. 1921) |
+| `z` | random in [0, 1] (p. 1921) |
+| Stagnation before mutation | 3 iterations (pp. 1920, 1931) or 2 (Algorithm 1) |
+
+### What the random factor of Eq. (3) looks like
+
+The paper gives a range for `x`, but no distribution and no unit. *Computed here* with 4 million draws, assuming `h` uniform on [0, 2] and `x` uniform on (0, 180] degrees:
+
+| Property of `r` | Value |
+|---|---|
+| Smallest possible value | -1 (at `h = 2`, `x = 180`) |
+| Largest possible value | none; `r` grows without limit as `x` approaches 0 |
+| Share of negative values | 50% |
+| Median of `abs(r)` | 0.53 |
+| Share with `abs(r) < 1` | 69% |
+| 99th percentile of `abs(r)` | about 1800 |
+
+Reading `x` in radians gives nearly the same figures. So `r` is usually a small number that shrinks things, and now and then an enormous one.
+
+## 2. Misprints, contradictions and gaps
+
+All formulas are legible. None of the points below can be settled from the paper, so all are **Unresolved** unless marked otherwise. Later papers by the same group help with some of them (section 6).
+
+### 2.1 Text and Algorithm 1 disagree
+
+| Point | Text | Algorithm 1 (p. 1922) |
+|---|---|---|
+| First term of `k` | random `z` in [0, 1], Eq. (9) | the constant 1 (line 18) |
+| Factor in the move to the best solution | `r3`, Eq. (7) | `r2` (line 15) |
+| When to mutate | no improvement for three iterations (pp. 1920, 1931) | best fitness unchanged from the previous 2 iterations (line 21) |
+| What has to stagnate | the fitness of *a solution* (p. 1920), or the algorithm's performance (also p. 1920) | the best fitness |
+| Meaning of `d` | number of dimensions (p. 1920) | size of the population (line 1) |
+| Group sizes, shuffling | change over time (p. 1920), shuffle after each iteration (p. 1923) | neither is shown |
+
+Two more contradictions about `k` and mutation:
+
+- **Direction of `k`.** Table 1 says `K` decreases from 2 to 0. Eq. (9) and line 18 make it *increase* by 2 over the run: from about `z` to `z + 2`, or from about 1 to 3.
+- **Who mutates.** Algorithm 1 mutates in the exploitation loop. The text calls the result another *exploration* individual (p. 1920), and Fig. 3 (p. 1922) draws mutation on individuals that its legend calls exploration individuals.
+
+### 2.2 Misprints
+
+- **Line 20** compares `S2(t+1)` with `S2(t+1)`. *Inference:* the first should be `S1(t+1)` from line 16, since nothing else uses `S1`.
+- **Fig. 3** has its panel titles swapped relative to its own legend and to the text. Panel (a), "Exploitation Group", contains exploration individuals; panel (b), "Exploration Group", shows the moves to and around the leader.
+- **Sec. 3.2** says the best solution *maximises* the fitness function (p. 1920). Every experiment minimises.
+- **Table 7** (p. 1930) gives 0.127022 as GSA's best cost. Table 6 has 0.0127022, so a zero is missing.
+- **Sec. 4** (p. 1923) announces five competitors, then speaks of "these three algorithms". Table 3 has four; GSA is missing from it.
+
+### 2.3 Formulas that do not do what the text says
+
+- **Exploration does not use the best solution.** Sec. 3.4.1 and line 8 are titled as heading towards the best solution, but `S*` and `L` do not appear in Eqs. (3)-(5).
+- **The `- 1` in Eq. (4) is not explained.** It is printed the same way in line 10. Section 3 shows what it causes.
+- **`r^2` in Eq. (6) is not explained.** If an individual has already reached the best solution, then `D = 0` and Eq. (6) still moves it, to `r^2 L`.
+- **Exploration has one move.** Sec. 3.7 (p. 1923) says each group has two strategies. For exploration only one is given, unless mutation counts as the second.
+
+### 2.4 Not described at all
+
+- What happens to a position outside the bounds. It matters because `r` has no upper limit.
+- How `x` is drawn, and whether it is in degrees or radians. "180" suggests degrees.
+- Whether `r`, `h`, `x` and `z` are one number per individual or one per dimension. The arrows over `r1`, `r2`, `r3` and `k` suggest vectors; `r`, `h` and `z` have none.
+- Whether `r` in Eqs. (6), (8) and (10) is a new draw each time. In Algorithm 1 it is computed only in the exploration loop (line 9).
+- How the group sizes change between 70/30 and 30/70, and how they are rounded.
+- Whether a new position replaces a better old one. Elitism protects only the best solution.
+- What the mutation probability of 0.5 applies to.
+- Whether the mutated position replaces the selected candidate even if it is worse.
+- The penalty coefficient for the constrained problem, Eq. (12), p. 1927.
+
+## 3. Formulas that depend on where zero is
+
+**Yes: all four position updates do.** A search that does not depend on the origin behaves the same if the whole problem is moved. The test: move every position by a vector `c`, so `S = U + c`, and see whether `c` disappears from the formula for `U(t+1)`. All products are per dimension.
+
+| Move | In terms of the shifted position `U` | Left over |
+|---|---|---|
+| Exploration, Eqs. (4)-(5) | `U(t+1) = U + r1 (2 r2 - 1) (U + c - 1)` | `r1 (2 r2 - 1) c` |
+| To the best solution, Eqs. (6)-(7) | `U(t+1) = r^2 (U + r3 (U_L - U)) + (r^2 - 1) c` | `(r^2 - 1) c` |
+| Around the best solution, Eqs. (8)-(9) | `U(t+1) = r (U* + k) + (r - 1) c` | `(r - 1) c` |
+| Mutation, Eq. (10) | `U(t+1) = k z^2 - r - c` | `-c` |
+
+The only part that passes the test is `D = r3 (L - S)` in Eq. (7), a difference between two positions.
+
+**What each one means:**
+
+- **Exploration is centred on the point (1, ..., 1).** Rewriting Eqs. (4)-(5) gives
+
+  `S(t+1) - 1 = (S(t) - 1) (1 + r1 (2 r2 - 1))`
+
+  The distance to 1 is multiplied by a random number, separately per dimension if `r1` and `r2` are vectors. An individual at 1 never moves; one far from 1 makes large steps.
+- **The move to the best solution scales around the origin.** Eq. (6) equals `r^2 ((1 - r3) S + r3 L)`: a mix of the individual and the best solution, then multiplied by `r^2`. `r^2` is below 1 in 69% of draws and its median is 0.28 (*computed here*, assumptions as in section 1). *Inference:* this helps when the optimum is at the origin. When it is elsewhere, the same factor pushes individuals away from it, even after all of them have found it.
+- **The search around the best solution scales around the origin too.** It is close to `S*` only when `r` is close to 1. For `S*` far from zero, the new point is spread along the line through the origin and `S* + k`.
+- **Mutation ignores the individual, the best solution and the bounds.** It returns a number built from `k`, `z` and `r`. Its typical size is around 1, whether the range is [-1.28, 1.28] or [-100, 100].
+
+**The size of the range matters too.** The constant 1 in Eq. (4), and `k` in Eqs. (8) and (10), are never multiplied by the width of the search range. The same problem in other units gives a different search.
+
+**A second special place: the diagonal.** *Inference:* if `z`, `h` and `x` are single numbers, as their notation suggests, Eq. (10) gives every dimension the same value. Mutation then searches only the line where all coordinates are equal, which is one-dimensional however many dimensions there are. All seven test functions have their optimum on that line (section 5).
+
+**Consequence for our own tests.** Shifting the optimum by the same amount in every dimension is not enough: it stays on the diagonal. The shift should differ per dimension, and should avoid 0 and 1.
+
+## 4. Evaluations per iteration, and what 200, 500 and 30 000 evaluations buy
+
+### Per iteration
+
+Let `n` be the population and `e` the current size of the exploitation group. Algorithm 1 evaluates in two places: both candidates of each exploitation individual (line 20), and the whole population (line 26).
+
+| Reading | Evaluations per iteration | With `n = 30`, first to last iteration |
+|---|---|---|
+| **Literal**: line 26 evaluates everyone again | `n + 2e` | 48 to 72 |
+| **No repeats**: line 26 reuses known values | `n + e`, plus one per mutated solution (at most `n + 2e`) | 39 to 51 without mutation |
+
+In both cases add `n` once for the first population. The paper does not say how it counts.
+
+Assumptions for everything below: `n = 30`; `e` grows linearly from 9 to 21 and is rounded to a whole number; no iteration is started that does not fit in the budget; the "no repeats" rows contain no mutation, so they are the best case.
+
+**The paper's own setting**, 500 iterations: 22 530 evaluations (no repeats) or 30 030 (literal). *Inference:* an algorithm that evaluates each of 30 individuals once per iteration uses about 15 000, so at equal iterations BER gets 1.5 to 2 times as many.
+
+### If the number of iterations is chosen to fit the budget
+
+`N` in Eq. (9) and the group schedule are then stretched over the iterations that really run.
+
+| Budget | Reading | Iterations | Used | First population | Exploration | To the best | Around the best | Repeats |
+|---|---|---|---|---|---|---|---|---|
+| 200 | no repeats | 3 | 165 | 30 | 45 | 45 | 45 | 0 |
+| 200 | literal | 2 | 150 | 30 | 30 | 30 | 30 | 30 |
+| 500 | no repeats | 10 | 480 | 30 | 150 | 150 | 150 | 0 |
+| 500 | literal | 7 | 450 | 30 | 105 | 105 | 105 | 105 |
+| 30 000 | no repeats | 666 | 30 000 | 30 | 9990 | 9990 | 9990 | 0 |
+| 30 000 | literal | 499 | 29 970 | 30 | 7485 | 7485 | 7485 | 7485 |
+
+- **200 evaluations: BER barely starts.** The exploitation group jumps from 9 to 15 to 21 (or 9 to 21). If stagnation is judged on completed iterations, mutation can first happen in iteration 3 under the "2 iterations" rule and in iteration 4 under the "three iterations" rule. So it runs in the last iteration at most, or not at all.
+- **500 evaluations: every part runs**, but each only for a few steps. Mutation has 4 to 8 iterations in which it is possible.
+- **30 000 evaluations: about the paper's own setting** under the literal reading, one iteration short of 500.
+
+### If `N` stays at 500 and the run is cut off
+
+| Budget | Iterations (no repeats / literal) | Exploitation group | Change in `k` from the `2 t^2 / N^2` term |
+|---|---|---|---|
+| 200 | 4 / 3 | stays at 9 | at most 0.00013 |
+| 500 | 12 / 9 | stays at 9 | at most 0.0012 |
+| 30 000 | 500 / 499 | 9 to 21 | 2 |
+
+The group first grows, to 10, in iteration 22. With a small budget and the default `N`, neither schedule therefore does anything. With 30 000 evaluations and no repeats, the 500 iterations end at 22 530.
+
+## 5. Test functions, budget and reported numbers
+
+### Protocol
+
+- **Budget:** 30 individuals, 500 iterations, 30 runs, "in all scenarios" (p. 1923). No evaluation count is given for the benchmark functions.
+- **Functions:** seven unimodal ones at 30 dimensions (Table 2, p. 1924), and one constrained design problem (pp. 1926-1930). No multimodal and no shifted functions.
+- **Competitors:** PSO, WOA, GWO and GA on the functions; PSO, GSA and WOA or GWO on the design problem.
+- **Not reported:** settings of the competitors, seeds, results of single runs.
+
+### Functions and results
+
+BER's mean and standard deviation are 0 for all seven (Table 3, pp. 1924-1925).
+
+| Func | Name | Range | Optimum at | At the origin? | Mean: PSO | WOA | GWO | GA |
+|---|---|---|---|---|---|---|---|---|
+| F1 | Sphere | [-100, 100] | (0, ..., 0) | **Yes** | 0.000136 | 1.41E-30 | 6.59E-28 | 4.6E-172 |
+| F2 | Schwefel 2.22 | [-10, 10] | (0, ..., 0) | **Yes** | 0.042144 | 1.06E-21 | 7.18E-17 | 3.44E-90 |
+| F3 | Schwefel 1.2 | [-100, 100] | (0, ..., 0) | **Yes** | 70.12562 | 5.39E-07 | 3.29E-06 | 1.7E-127 |
+| F4 | Schwefel 2.21 | [-100, 100] | (0, ..., 0) | **Yes** | 1.086481 | 0.072581 | 5.61E-07 | 1.15E-75 |
+| F5 | Rosenbrock | [-30, 30] | (1, ..., 1) | No, but at the centre of BER's exploration | 96.71832 | 27.86558 | 26.81258 | 28.37287 |
+| F6 | Step | [-100, 100] | (-0.5, ..., -0.5) | No, see below | 0.000102 | 3.116266 | 0.816579 | 3.932626 |
+| F7 | Quartic with noise | [-1.28, 1.28] | (0, ..., 0), apart from the noise | **Yes** | 0.122854 | 0.001425 | 0.002213 | 0.022992 |
+
+The function names are the usual ones; the paper prints only formulas. The formulas were evaluated at these points and give 0 (F7 without its noise).
+
+**F6 depends on what the brackets mean.** Table 2 prints `([x_i + 0.5])^2`. With rounding down, every point with all coordinates in [-0.5, 0.5) is optimal, including the origin, and only whole numbers can occur. PSO's mean of 0.000102 is not possible then: the mean of 30 whole numbers is 0 or at least 1/30. Fig. 5(f) (p. 1928) also shows a gradual descent. *Inference:* the function used was `sum (x_i + 0.5)^2`, whose only optimum is at -0.5.
+
+*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir. This was not run; it is a prediction for the prototype to test.
+
+### The zero on F7 does not fit the function as printed
+
+F7 adds a random number between 0 and 1 to every evaluation. A result of exactly 0, 30 times out of 30, would need that number to be 0 each time. *Computed here:* over 30 030 evaluations the smallest of these random numbers is about 0.00003 on average, even at the exact optimum. Fig. 5(g) shows BER falling below 1E-23. **Unresolved:** either the noise was left out for BER, or it was not drawn as printed.
+
+In Figs. 5(e)-(g), BER is nearly flat until about iteration 390-400 and then drops by 20 or more orders of magnitude, on three different functions. The paper does not comment on this, and nothing in the equations changes at that point.
+
+### The competitors' numbers
+
+**Three of the four columns repeat earlier papers.** The means *and* standard deviations of all seven functions match, digit for digit:
+
+- PSO and WOA: Table 6 (p. 57) of [Mirjalili and Lewis 2016](https://doi.org/10.1016/j.advengsoft.2016.01.008), checked in [this copy](https://math.ucdavis.edu/~saito/data/PSO-ACO/mirjalili-lewis_whale-opt-alg.pdf).
+- GWO: Table 5 of [Mirjalili et al. 2014](https://doi.org/10.1016/j.advengsoft.2013.12.007), checked in the [Griffith University copy](http://hdl.handle.net/10072/66188).
+
+Both papers are in the reference list ([27] and [25]), but the text presents the numbers as results of its own 30 runs. The source of the GA column was not found.
+
+**Table 3 contradicts the paper's own Fig. 4 and Table 5.** *Inference:* the figure and the ANOVA table come from different runs than Table 3.
+
+| Func | Table 3 | Fig. 4 (p. 1927), read from the plot |
+|---|---|---|
+| F2, PSO | mean 0.042 | values up to about 20 |
+| F3, WOA | mean 5.39E-07 | median about 43 000 |
+| F4, WOA | mean 0.073 | median about 57 |
+| F6, WOA | mean 3.12 | median about 0.4 |
+| F7, PSO | mean 0.12 | median about 3, values up to 19 |
+
+For F3, the between-group sum of squares that follows from Table 3's means is about 1.2E+05 (*computed here*). Table 5 (p. 1926) has 4.25E+10.
+
+**Some standard deviations are impossible.** For 30 values that cannot be negative, the standard deviation is at most 5.48 times the mean. GWO exceeds this on F1, F2, F3, F4 and F7; on F3 the mean is 0.0000033 and the standard deviation 79. The same numbers are in the 2014 paper.
+
+### The significance tests
+
+- **All 28 p-values in Table 4 (p. 1925) are 1.07E-06.** Four algorithms and seven functions with very different means and spreads cannot give the same value in a t-test. From Table 3, WOA on F4 would give `t = 1.0`, a one-tailed p of about 0.16 (*computed here*).
+- **The text contradicts the tables.** It says no significant difference was found (p. 1925), while Table 4 has p = 1.07E-06 and Table 5 has P < 0.0001 for all seven functions.
+- The significance level is given as 50% (p. 1925). *Inference:* 5% was meant.
+
+### Tension/compression spring design
+
+Minimise the weight `(L + 2) w^2 d` under four constraints, Eq. (13), p. 1929. `L` is the number of coils in [2, 15], `d` the coil diameter in [0.25, 1.3], `w` the wire diameter in [0.05, 2]. The optimum is not at the origin, which lies outside the range. The names differ from Fig. 6, where `d` is the wire and `D` the coil.
+
+Best solutions (Table 6, p. 1929), with the cost recalculated from the printed variables:
+
+| Algorithm | `L` | `d` | `w` | Cost, printed | Cost, *computed here* |
+|---|---|---|---|---|---|
+| PSO | 11.244543 | 0.357644 | 0.051728 | 0.0126747 | 0.0126748 |
+| GSA | 13.525410 | 0.323680 | 0.050276 | 0.0127022 | 0.0127022 |
+| WOA | 12.004032 | 0.345215 | 0.051207 | 0.0126763 | 0.0126766 |
+| **BER** | 11.959019 | 0.345804 | 0.051231 | 0.0126695 | 0.0126692 |
+
+- **The costs are correct** to within rounding of the printed variables. BER's point breaks constraint `c2` by 0.000015, which rounding can also explain.
+- **The best known cost here is 0.0126652**, at `L = 11.2890`, `d = 0.35672`, `w = 0.051689` (*computed here*: SLSQP from 60 starting points, constraints met to 1E-9). BER is 0.03% above it, PSO 0.07%.
+
+Statistics (Tables 7 and 8, p. 1930) do not agree with each other:
+
+| | Table 7 | Table 8 |
+|---|---|---|
+| BER average | 0.0134 | 0.01267 |
+| BER standard deviation | 0.0013 | 0.0000394 |
+| Number of runs | not stated (30 on p. 1923) | 20 |
+| Third competitor | WOA | GWO |
+
+- **Table 7 does not show BER as the best.** WOA has the same average (0.0134), a smaller standard deviation (0.0006 against 0.0013) and a lower best cost (0.012668 against 0.012669). That best cost also differs from WOA's 0.0126763 in Table 6.
+- **BER's 2460 evaluations do not fit the stated setup.** 30 individuals and 500 iterations need at least 15 000. **Unresolved:** a shorter run, or a count up to the best solution.
+- PSO, GSA and WOA in Table 6 match Table 8 (p. 59) of the 2016 WOA paper. In Table 7, PSO and GSA match its Table 9, but WOA does not: that table has an average of 0.0127, a deviation of 0.0003 and 4410 evaluations, against 0.0134, 0.0006 and 3600 here.
+- **The t-test in Table 8 says nothing about which algorithm is better.** It tests whether each algorithm's mean cost differs from 0. A spring's weight always does.
+
+## 6. Paper versus the authors' code
+
+**No comparison is possible: no public code by the authors was found.** There is therefore also no code licence to check. The paper itself is CC BY 4.0 (p. 1917), which covers its text, formulas and pseudocode. It does not mention code anywhere.
+
+Searched on 29 Dec 2026:
+
+| Place | Result |
+|---|---|
+| The paper, all 18 pages | No link, repository or code statement |
+| [Code page of co-author N. Khodadadi](https://nimakhodadadi.com/algorithms-%2B-codes) | **Lists BER, but links only to the paper.** Many other algorithms on the page have a "Download code" link |
+| [Project page of co-author S. Mirjalili](https://seyedalimirjalili.com/projects) | BER is not listed |
+| GitHub, repository and code search | Only citations of the paper, no implementation |
+| Zenodo | No code by these authors. A [record](https://zenodo.org/records/10427622) with BER in its title is by someone else, about scene image classification; its files were not opened |
+| MathWorks File Exchange, through a web search | BER not found, although other algorithms co-authored by El-kenawy are there |
+| MathWorks File Exchange, [its own search](https://www.mathworks.com/matlabcentral/fileexchange/?q=biruni) | **Not checked.** The site refused access (HTTP 403) |
+
+So "not found" is not proof that no code exists. The remaining options are the File Exchange search, opened by hand, and asking the corresponding author (address on p. 1917).
+
+### Do later papers by the same group settle the gaps?
+
+Partly. Two later papers with overlapping authors restate the algorithm: Ibrahim et al., [Energies 16 (2023) 1185](https://doi.org/10.3390/en16031185), and Khafaga et al., [Diagnostics 12 (2022) 2892](https://doi.org/10.3390/diagnostics12112892). Their web versions were read for these points only.
+
+| Point | Later papers |
+|---|---|
+| First term of `k` | 1, as in Algorithm 1 and not Eq. (9) (Energies Eq. (4), Diagnostics Eq. (3)) |
+| When to mutate | best fitness unchanged for two iterations, as in Algorithm 1 |
+| What line 20 compares | the results of the two exploitation moves, as inferred in 2.2 |
+| Factor in the move to the best solution | `r3`, as in Eq. (7) and not Algorithm 1 |
+| `- 1` in Eq. (4) | printed again, so it is not a one-off misprint; still not explained |
+| `K` "decreases from 2 to 0" | repeated in Diagnostics, next to a formula that increases |
+
+*Inference:* these are the best available guide to what the authors meant, but they are restatements, not code. The gaps in 2.4 were not checked in them one by one.
+
+A binary version, bABER ([Scientific Reports, 2025](https://doi.org/10.1038/s41598-025-92187-2)), offers its data on request and has no code statement.
+
+## 7. Questions to settle before writing code
+
+1. **Which variant?** Each row of 2.1 and each gap in 2.4 needs a decision, listed as a deviation or a choice. There is no official code to fall back on (section 6). Most important: `k` with `z` or with 1 (later papers use 1), scalar or per-dimension random numbers, and how bounds are handled.
+2. **Keep the dependence on the origin?** Following the paper keeps it. Removing it gives a different algorithm, which should not be called BER without saying so.
+3. **How are evaluations counted?** With our own counter, equal for all methods. The choice between "literal" and "no repeats" changes the number of iterations by up to half.
+4. **What counts as a match?** Table 3's zeros are reachable through the pull to 0 and 1, so matching them proves little. A shifted optimum, with a different shift per dimension, and random search with the same budget are the informative tests.
