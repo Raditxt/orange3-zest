@@ -21,6 +21,8 @@ from pathlib import Path
 import numpy as np
 
 N_POP = 30
+EXPLOIT_FIRST = round(0.3 * N_POP)  # exploitation group in iteration 1 (p. 1920)
+EXPLOIT_LAST = round(0.7 * N_POP)  # and in the last iteration
 SEEDS = range(30)
 BUDGETS = (200, 500, 30_000)
 DIMENSIONS = (2, 30)
@@ -111,21 +113,22 @@ class Problem:
 # --- BER --------------------------------------------------------------------------
 
 
-def earth_radius(h, x_degrees):
+def earth_radius(h, degrees):
     """Eq. (3), line 9:  r = h cos(x) / (1 - cos(x)).
 
+    The paper's x is called angle here; elsewhere in this file x is a position.
     1 - cos(x) is written as 2 sin(x/2)^2, which is the same but does not round
     to 0 (and divide by 0) for a very small x.
     """
-    x = np.radians(x_degrees)
-    return h * np.cos(x) / (2 * np.sin(x / 2) ** 2)
+    angle = np.radians(degrees)
+    return h * np.cos(angle) / (2 * np.sin(angle / 2) ** 2)
 
 
 def draw_r(rng, shape):
-    """Random r: h uniform on [0, 2], x uniform on (0, 180] degrees."""
+    """Random r: h uniform on [0, 2], angle uniform on (0, 180] degrees."""
     h = 2 * rng.random(shape)
-    x = 180 * (1 - rng.random(shape))  # random() is in [0, 1), so x is never 0
-    return earth_radius(h, x)
+    degrees = 180 * (1 - rng.random(shape))  # random() is in [0, 1), so never 0
+    return earth_radius(h, degrees)
 
 
 def explore(s, r1, r2):
@@ -151,8 +154,8 @@ def mutate(k, z, r):
 
 
 def exploitation_size(t, n_iter):
-    """30% of the population in iteration 1, 70% in iteration n_iter (p. 1920)."""
-    return round(9 + 12 * (t - 1) / (n_iter - 1))
+    """Grows linearly from EXPLOIT_FIRST in iteration 1 to EXPLOIT_LAST in n_iter."""
+    return round(EXPLOIT_FIRST + (EXPLOIT_LAST - EXPLOIT_FIRST) * (t - 1) / (n_iter - 1))
 
 
 def planned_iterations(budget):
@@ -282,13 +285,15 @@ def verdict(error_random, error_ber):
 def report(rows):
     errors, clipped, mutated, completed = {}, {}, {}, {}
     for row in rows:
-        r = dict(zip(HEADER, row))
-        key = r["function"], r["dimensions"], r["optimum"], r["budget"], r["method"]
-        errors.setdefault(key, []).append(r["error"])
-        clipped.setdefault(key, []).append(r["clipped_percent"])
-        if r["method"] != "random":
-            mutated.setdefault(key, []).append(100 * r["mutation_evaluations"] / r["evaluations"])
-            completed.setdefault(key, []).append(r["iterations_completed"])
+        record = dict(zip(HEADER, row))
+        key = (record["function"], record["dimensions"], record["optimum"],
+               record["budget"], record["method"])
+        errors.setdefault(key, []).append(record["error"])
+        clipped.setdefault(key, []).append(record["clipped_percent"])
+        if record["method"] != "random":
+            share = 100 * record["mutation_evaluations"] / record["evaluations"]
+            mutated.setdefault(key, []).append(share)
+            completed.setdefault(key, []).append(record["iterations_completed"])
 
     results, medians = {}, {}
     for optimum in ("shifted", "original"):
@@ -300,34 +305,39 @@ def report(rows):
             for m in DIMENSIONS:
                 for budget in BUDGETS:
                     case = name, m, optimum, budget
-                    e = {method: np.array(errors[*case, method]) for method in METHODS}
+                    by_method = {method: np.array(errors[*case, method]) for method in METHODS}
                     for method in METHODS:
-                        medians[*case, method] = np.median(e[method])
+                        medians[*case, method] = np.median(by_method[method])
                     cells = []
                     for method in METHODS[:2]:
-                        mid, low, high, word = verdict(e["random"], e[method])
+                        mid, low, high, word = verdict(by_method["random"], by_method[method])
                         results[*case, method] = word
                         cells += [f"{mid:.3g} [{low:.3g}, {high:.3g}]", word]
-                    values = [f"{medians[*case, x]:.3g}" for x in ("random", *METHODS[:2])]
+                    values = [f"{medians[*case, method]:.3g}"
+                              for method in ("random", *METHODS[:2])]
                     print("|", " | ".join([name, str(m), str(budget), *values, *cells]), "|")
 
+    settings = [(name, m, budget) for name in FUNCTIONS for m in DIMENSIONS for budget in BUDGETS]
     print("\nVerdicts out of 24 cases (win / tie / unclear / loss):")
     count = {}
     for optimum in ("original", "shifted"):
         for method in METHODS[:2]:
-            words = [w for k, w in results.items() if k[2] == optimum and k[4] == method]
-            c = count[optimum, method] = {
-                w: words.count(w) for w in ("win", "tie", "unclear", "loss")
+            words = [results[name, m, optimum, budget, method] for name, m, budget in settings]
+            tally = count[optimum, method] = {
+                word: words.count(word) for word in ("win", "tie", "unclear", "loss")
             }
-            print(f"  {optimum:<9}{method}  {' / '.join(str(v) for v in c.values())}")
+            print(f"  {optimum:<9}{method}  {' / '.join(str(v) for v in tally.values())}")
 
-    cases = [k[:4] for k in results if k[2] == "shifted" and k[4] == "BER-A"]
     worse = sum(
-        max(medians[c + ("BER-A",)], SOLVED)
-        >= 10 * max(medians[c[0], c[1], "original", c[3], "BER-A"], SOLVED)
-        for c in cases
+        max(medians[name, m, "shifted", budget, "BER-A"], SOLVED)
+        >= 10 * max(medians[name, m, "original", budget, "BER-A"], SOLVED)
+        for name, m, budget in settings
     )
-    same = sum(results[c + ("BER-A",)] == results[c + ("BER-B",)] for c in cases)
+    same = sum(
+        results[name, m, "shifted", budget, "BER-A"]
+        == results[name, m, "shifted", budget, "BER-B"]
+        for name, m, budget in settings
+    )
     main = count["shifted", "BER-A"]
     h1 = main["win"] >= 18 and main["loss"] == 0
     print(f"H0: {count['original', 'BER-A']['win']}/24 wins:",
@@ -345,13 +355,13 @@ def report(rows):
     for optimum in ("shifted", "original"):
         for m in DIMENSIONS:
             for budget in BUDGETS:
-                cells = [
-                    " / ".join(
-                        f"{np.median([table[n, m, optimum, budget, x] for n in FUNCTIONS]):.3g}"
-                        for x in METHODS[:2]
-                    )
-                    for table in (clipped, mutated, completed)
-                ]
+                cells = []
+                for table in (clipped, mutated, completed):
+                    pair = [
+                        np.median([table[name, m, optimum, budget, method] for name in FUNCTIONS])
+                        for method in METHODS[:2]
+                    ]
+                    cells.append(f"{pair[0]:.3g} / {pair[1]:.3g}")
                 print("|", " | ".join([optimum, str(m), str(budget), *cells]), "|")
 
 
@@ -409,13 +419,14 @@ def check():
     Problem.value = watched
     cases = all_cases((1000, 1001), (200, 500)) + all_cases((1000,), (30_000,))
     for case in cases:
+        _, _, _, budget, method, _ = case
         seen.clear()
-        row = dict(zip(HEADER, run(case)))
-        assert sum(seen) == row["evaluations"] == case[3], case
-        if case[4] != "random":
-            assert row["iterations_started"] <= row["planned_iterations"]
-        if case[3] < 30_000:
-            assert run(case) == tuple(row.values()), "not reproducible"
+        record = dict(zip(HEADER, run(case)))
+        assert sum(seen) == record["evaluations"] == budget, case
+        if method != "random":
+            assert record["iterations_started"] <= record["planned_iterations"]
+        if budget < 30_000:
+            assert run(case) == tuple(record.values()), "not reproducible"
     Problem.value = value
     print(f"{len(cases)} runs: exact budget, inside the bounds, same seed same result: ok")
 
@@ -444,7 +455,7 @@ def post_hoc():
     seeds and budgets.
     """
     with open(RAW, newline="", encoding="utf-8") as file:
-        raw = [r for r in csv.DictReader(file) if r["optimum"] == "shifted"]
+        raw = [record for record in csv.DictReader(file) if record["optimum"] == "shifted"]
     print("| Function | Dim | Budget | Centre, 1 evaluation | Median inner half "
           "| Median A | Centre / A [interval] | A | Inner half / A [interval] | A |")
     print("|---|---|---|---|---|---|---|---|---|---|")
@@ -453,8 +464,9 @@ def post_hoc():
             for budget in BUDGETS:
                 key = name, str(m), str(budget), "BER-A"
                 a = np.array([
-                    float(r["error"]) for r in raw
-                    if (r["function"], r["dimensions"], r["budget"], r["method"]) == key
+                    float(record["error"]) for record in raw
+                    if (record["function"], record["dimensions"],
+                        record["budget"], record["method"]) == key
                 ])
                 centre = Problem(name, m, True, 1)
                 centre.evaluate(np.zeros((1, m)))
