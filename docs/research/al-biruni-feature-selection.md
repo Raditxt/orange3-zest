@@ -1,6 +1,6 @@
 # Binary Al-Biruni Earth Radius (bABER) for feature selection: the paper leaves out the threshold and the weights, and several of its results are inconsistent
 
-Sections 1-6 describe the paper. Section 7 is the proposal for a test of our own, and section 8 holds the rules as decided. The main findings:
+Sections 1-6 describe the paper. Section 7 is the proposal for a test of our own, section 8 holds the rules as decided, and section 9 the results. The main findings:
 
 - **Selecting columns (section 1).** The paper names a sigmoid but prints no formula and no threshold. Algorithm 1 applies it once, after the loop, to the best solution (p. 6). What happens when no column is selected is not mentioned.
 - **Fitness (section 2).** `eta CE + lambda N_sf / N_tf`, Eq. (6), p. 7. The values of `eta` and `lambda` are not given. The classifier is k-NN, probably with `k = 5`.
@@ -11,7 +11,8 @@ Sections 1-6 describe the paper. Section 7 is the proposal for a test of our own
 - **Code (section 5).** No code by the authors was found. Someone else has published an implementation under the MIT licence; its code was not opened.
 - **Licence (section 5).** The article says CC BY-NC-ND 4.0, the eScholarship cover says CC BY 4.0.
 - **Our own choice of range decides whether BER can search at all (section 7.2).** In a narrow range, nearly every step around the best solution keeps all columns or none. The mutation of BER-A does so in any range.
-- **Proposed test (section 7).** BER-A and BER-C against random search, Rank and all columns, on six UCI datasets, four of them with 34 to 60 columns. The final error comes from rows that no method has seen. The ten open decisions (7.9) were settled on 29 Dec 2026, some of them differently from the proposal; the rules that count are in section 8.
+- **Our own test (sections 8 and 9): BER-A does not pass.** On six UCI datasets, with 5000 evaluations and k-NN, it never beats random search: 0 wins, 5 ties and 1 unclear against plain random search, 0 wins, 3 ties and 3 unclear against random search with random sizes. A pass needed 4 wins against each. The rules were committed before the run.
+- **Orange's Rank with cross-validation is the simpler choice (section 9).** BER-A does not beat it on any dataset and loses by 5 points on Waveform. Rank-CV needs less than 0.4 seconds, BER-A 8 to 22.
 
 **Source.** E.-S. M. El-Kenawy, N. Khodadadi, M. M. Eid, E. Khodadadi, E. Khodadadi, D. S. Khafaga, A. A. Alhussan, A. Ibrahim, M. Saber, "Improved cancer detection through feature selection using the binary Al Biruni Earth radius algorithm", *Scientific Reports* 15 (2025) 9483, [doi:10.1038/s41598-025-92187-2](https://doi.org/10.1038/s41598-025-92187-2). Read in the [eScholarship copy](https://escholarship.org/uc/item/86k2r6mk), which adds a cover page. All 19 article pages and the cover were read as page images. Equations, Algorithm 1 and Tables 1-11 were read from enlarged images; extracted text served only as a cross-check. Page numbers are the article's own (p. 1-19).
 
@@ -620,3 +621,141 @@ Downloaded on 29 Dec 2026 to a folder outside the repo. All six UCI pages give t
 - **Small training data on Waveform and Spambase.** Columns are chosen and the model is trained on 500 rows. The results there hold for small training data, and not necessarily for thousands of rows.
 - **One model.** k-NN reacts strongly to useless columns. Other models may gain less from a selection.
 - **BER as we read it.** This is not a reproduction of bABER (section 6).
+
+## 9. Results
+
+Run once on 29 Dec 2026, after the rules (commit `536e942`) and the code (commit `9d8f485`). 1800 cases, 3.96 million evaluations, 34.4 minutes with 6 processes. Python 3.12.12, Orange 3.40.0, NumPy 2.1.3, scikit-learn 1.5.2. Raw data: `experiments/results/ber_fs_raw.csv`, 2160 rows; `--report` prints all tables from it. The verdicts at the main budget were calculated a second time from the raw data with separate code, with the same result.
+
+**Answer: BER-A does not pass.** On these data there is no reason to prefer it to random search for selecting columns.
+
+### 9.1 Checks before the run
+
+| Check | Result |
+|---|---|
+| NumPy k-NN against scikit-learn, 15 random subsets per dataset, 10 folds | 32 520 predictions, 37 differ (18 Vehicle, 17 SPECT, 2 Spambase). All 37 have equal distances at the border between the fifth and the sixth neighbour (relative and absolute tolerance 1e-7). Without such a tie, all are equal |
+| Budget | BER-A, BER-C and both random searches evaluate exactly the budget. In the raw data as well, in all 1440 searches |
+| Same seed | same result, apart from the time |
+| Test part not used for selecting | replacing the test rows and shuffling their classes changes no selection, only the final value |
+| Wine, all 8191 subsets | no method reports a fitness below the true minimum |
+| Sonar with shuffled classes, 40 splits, random search | 50.2% error on the test part, the level of guessing, against 40.8% in the cross-validation that guided the search |
+
+A first version of these checks was invalid: replaced data stayed in the worker processes and reached later checks. It was corrected before the commit. The main run never replaces data.
+
+### 9.2 Verdicts at 5000 evaluations
+
+Accuracy of BER-A minus accuracy of the opponent on the test part, in percentage points: median [interval] and verdict, by the rules in 8.4. The last two columns do not count.
+
+| Dataset | random | random size | Rank-CV | all columns | BER-C | Rank, same number |
+|---|---|---|---|---|---|---|
+| Vehicle | -0.4 [-1.2, +1.2] tie | -1.0 [-1.6, +0.8] tie | -0.8 [-2.0, +0.4] tie | -0.8 [-2.0, +0.4] tie | -0.2 [-1.2, +0.8] tie | +0.6 [-1.6, +2.0] tie |
+| SPECT | +0.0 [-1.2, +1.2] tie | +1.2 [-1.2, +3.7] unclear | +3.1 [+0.0, +6.2] unclear | +1.2 [+0.0, +3.7] unclear | +1.2 [-1.2, +2.5] unclear | +4.9 [+1.2, +6.2] win |
+| Ionosphere | +0.5 [-0.9, +1.9] tie | -0.5 [-2.8, +0.9] unclear | +0.5 [-0.9, +0.9] tie | +3.8 [+2.8, +5.7] win | +0.9 [+0.0, +1.9] tie | -0.9 [-1.9, +0.9] tie |
+| Waveform | -0.3 [-0.9, +0.4] tie | -0.1 [-0.8, +1.1] tie | -5.0 [-5.4, -4.4] loss | +1.7 [+1.0, +2.2] unclear | -0.1 [-0.6, +0.5] tie | -3.6 [-4.2, -2.4] loss |
+| Spambase | -0.3 [-1.2, +0.1] tie | +0.3 [-0.5, +0.8] tie | -1.5 [-2.0, -0.6] unclear | +0.4 [+0.0, +1.3] tie | -0.0 [-0.4, +0.6] tie | -0.7 [-1.3, +0.2] tie |
+| Sonar | +1.6 [+0.0, +3.2] unclear | +1.6 [-1.6, +3.2] unclear | +0.0 [-1.6, +4.8] unclear | +1.6 [-1.6, +3.2] unclear | +1.6 [+0.0, +3.2] unclear | +3.2 [-1.6, +6.3] unclear |
+
+The interval of Spambase against Rank-CV starts slightly below -2, so it is not a tie.
+
+| Condition (8.5) | Win / tie / unclear / loss | Met? |
+|---|---|---|
+| random: at least 4 wins, no loss | 0 / 5 / 1 / 0 | **no** |
+| random size: at least 4 wins, no loss | 0 / 3 / 3 / 0 | **no** |
+| Rank-CV: not a loss on at least 4 | 0 / 2 / 3 / 1 | yes |
+| all columns: not a loss on at least 4 | 1 / 2 / 3 / 0 | yes |
+
+- **Not a matter of the noisy datasets.** Vehicle, Waveform and Spambase have large test parts or narrow intervals, and there BER-A ties with both random searches. Even wins on SPECT and Sonar would not have been enough.
+- **BER-C** gives the same picture: no win for either version, 4 ties and 2 unclear.
+
+### 9.3 Accuracy, number of columns and time
+
+Medians of 30 splits, 5000 evaluations. "Rank, same number" uses the number that BER-A selected.
+
+**Accuracy on the test part, %**
+
+| Dataset | BER-A | BER-C | random | random size | Rank-CV | Rank, same number | all columns |
+|---|---|---|---|---|---|---|---|
+| Vehicle | 69.7 | 71.1 | 70.3 | 70.5 | 71.3 | 70.1 | 70.5 |
+| SPECT | 82.7 | 83.3 | 84.0 | 81.5 | 79.0 | 79.0 | 80.2 |
+| Ionosphere | 86.8 | 86.8 | 86.8 | 87.7 | 86.8 | 87.3 | 83.0 |
+| Waveform | 76.9 | 76.8 | 77.0 | 76.7 | 81.5 | 79.7 | 75.0 |
+| Spambase | 87.1 | 87.0 | 87.7 | 87.0 | 88.5 | 87.7 | 86.5 |
+| Sonar | 82.5 | 80.2 | 80.2 | 81.0 | 79.4 | 81.0 | 81.0 |
+
+**Selected columns**
+
+| Dataset | BER-A | BER-C | random | random size | Rank-CV | Rank, same number | all columns |
+|---|---|---|---|---|---|---|---|
+| Vehicle | 11.0 | 11.0 | 10.0 | 10.5 | 14.0 | 11.0 | 18.0 |
+| SPECT | 9.5 | 10.0 | 9.0 | 9.0 | 12.5 | 9.5 | 22.0 |
+| Ionosphere | 6.0 | 11.0 | 12.0 | 3.0 | 3.0 | 6.0 | 34.0 |
+| Waveform | 22.5 | 24.0 | 23.0 | 22.5 | 14.0 | 22.5 | 40.0 |
+| Spambase | 29.0 | 30.0 | 28.5 | 23.0 | 16.5 | 29.0 | 57.0 |
+| Sonar | 29.0 | 30.5 | 29.0 | 21.5 | 26.0 | 29.0 | 60.0 |
+
+**Seconds per selection**, with 6 processes at once
+
+| Dataset | BER-A | BER-C | random | random size | Rank-CV | Rank, same number | all columns |
+|---|---|---|---|---|---|---|---|
+| Vehicle | 21.75 | 23.21 | 23.46 | 23.58 | 0.10 | 0.02 | 0.00 |
+| SPECT | 7.55 | 8.06 | 8.14 | 8.14 | 0.06 | 0.02 | 0.00 |
+| Ionosphere | 9.09 | 9.71 | 9.85 | 9.85 | 0.10 | 0.03 | 0.00 |
+| Waveform | 19.80 | 21.01 | 21.16 | 21.02 | 0.22 | 0.04 | 0.00 |
+| Spambase | 21.28 | 22.59 | 22.62 | 22.39 | 0.33 | 0.05 | 0.00 |
+| Sonar | 7.60 | 8.11 | 8.07 | 8.11 | 0.15 | 0.05 | 0.00 |
+
+**Error in the cross-validation that guided the search, %**
+
+| Dataset | BER-A | BER-C | random | random size | Rank-CV | Rank, same number | all columns |
+|---|---|---|---|---|---|---|---|
+| Vehicle | 25.0 | 25.1 | 25.3 | 25.2 | 27.3 | 29.6 | 30.2 |
+| SPECT | 13.4 | 13.4 | 13.4 | 13.4 | 16.4 | 20.2 | 19.9 |
+| Ionosphere | 9.0 | 10.2 | 10.2 | 8.2 | 10.2 | 11.4 | 15.9 |
+| Waveform | 19.2 | 19.1 | 19.4 | 19.6 | 16.8 | 20.5 | 25.4 |
+| Spambase | 9.9 | 9.9 | 9.5 | 9.9 | 9.6 | 11.6 | 13.6 |
+| Sonar | 12.8 | 12.4 | 12.4 | 12.8 | 15.9 | 17.9 | 21.4 |
+
+- **BER does not search better either.** The cross-validation error it reaches is within about 1.2 points of plain random search on every dataset, sometimes above and sometimes below.
+- **Part of the budget is wasted.** About 9% of the evaluations of BER-A select no column at all (about 2% for BER-C), and only about 2600 to 2700 of its 5000 subsets are different. Mutation, which can only select all or nothing in BER-A (7.2), takes 22% of the budget. BER-A is slightly faster than random search only because an empty selection needs no k-NN.
+- **All searches fit to chance.** For BER-A, the error on the test part is 3 to 5 points higher than in the cross-validation. For all columns, where nothing is chosen, the difference is between -2.3 and 1.1.
+- **Waveform shows what was chosen.** BER-A keeps 7.3 of the 19 pure noise columns on average (21.8 columns in total), random search 7.0 of 22.1, and Rank-CV 0.2 of 14.5.
+
+### 9.4 The supplement with 500 evaluations
+
+Does not count for the answer.
+
+| Dataset | random | random size | Rank-CV | all columns | BER-C | Rank, same number |
+|---|---|---|---|---|---|---|
+| Vehicle | +0.8 [-0.8, +2.0] tie | +0.2 [-1.2, +0.8] tie | -0.2 [-1.6, +0.4] tie | -0.4 [-1.2, +0.8] tie | +0.0 [-1.6, +0.4] tie | -0.4 [-2.4, +0.0] unclear |
+| SPECT | -0.6 [-2.5, +1.2] unclear | +0.0 [-1.2, +1.2] tie | +1.2 [+0.0, +3.7] unclear | +0.0 [-1.2, +2.5] unclear | -1.2 [-1.2, +0.0] tie | +3.7 [+1.2, +6.2] win |
+| Ionosphere | +1.4 [+0.0, +2.8] unclear | -0.9 [-2.8, +0.0] unclear | +0.0 [-2.8, +0.9] unclear | +2.8 [+2.8, +4.7] win | +0.5 [+0.0, +3.8] unclear | -0.9 [-1.9, +1.9] tie |
+| Waveform | +0.1 [-0.9, +1.0] tie | +0.5 [-0.3, +0.9] tie | -5.7 [-6.4, -4.8] loss | +0.8 [+0.2, +1.5] tie | +0.1 [-0.4, +0.7] tie | -2.9 [-4.0, -2.0] loss |
+| Spambase | +0.7 [-0.1, +2.0] tie | +0.3 [-0.5, +0.9] tie | -1.3 [-1.9, -0.6] tie | +1.0 [+0.3, +1.4] tie | +0.1 [-0.3, +0.8] tie | -0.5 [-1.5, -0.2] tie |
+| Sonar | +0.8 [+0.0, +3.2] unclear | +0.0 [-1.6, +3.2] unclear | +0.0 [-1.6, +3.2] unclear | +0.0 [-3.2, +3.2] unclear | +0.0 [-1.6, +1.6] tie | +0.0 [-3.2, +3.2] unclear |
+
+No win against either random search here (3 ties and 3 unclear, 4 ties and 2 unclear), and the same loss against Rank-CV on Waveform.
+
+### 9.5 Post hoc: the opponents against each other
+
+*Post hoc*: calculated after the results were known, with the same verdict rule and the main budget. The first method minus the second.
+
+| Dataset | Rank-CV - all columns | random - all columns | Rank-CV - random |
+|---|---|---|---|
+| Vehicle | +0.0 [-0.4, +1.2] tie | +0.0 [-1.6, +1.2] tie | +1.2 [-0.4, +2.0] tie |
+| SPECT | -1.2 [-2.5, +0.0] unclear | +1.2 [+0.0, +3.7] unclear | -3.7 [-4.9, -1.2] loss |
+| Ionosphere | +4.7 [+2.8, +5.7] win | +3.3 [+1.9, +3.8] win | +1.4 [-1.9, +1.9] tie |
+| Waveform | +6.4 [+5.9, +7.1] win | +2.2 [+1.8, +2.8] win | +4.8 [+3.9, +5.1] win |
+| Spambase | +2.1 [+1.3, +2.5] win | +1.2 [+0.6, +1.8] tie | +0.8 [+0.2, +1.6] tie |
+| Sonar | +0.0 [-3.2, +1.6] unclear | -1.6 [-3.2, +0.0] unclear | +0.0 [-1.6, +3.2] unclear |
+
+- Selecting columns can help k-NN here: Rank-CV wins on three datasets against all columns and loses on none.
+- Rank-CV is not better everywhere. On SPECT it loses to random search. Rank scores each column on its own, so it cannot see columns that are useful only together; whether that is the reason here was not tested.
+
+### 9.6 Limits
+
+- **The splits overlap.** The 30 splits of a dataset reuse the same rows, so the differences are not independent and the intervals are too narrow. They describe other splits of the same data, not new data. With the correction of Nadeau and Bengio (7.7), every 95% interval of BER-A against every opponent contains 0, including its win and its losses. That correction is very cautious on Waveform and Spambase, where the test part is eight to nine times the training part. `--report` prints these intervals. The conclusion does not rest on them: it is the *absence* of wins, and too narrow intervals make wins easier, not harder.
+- **SPECT and Sonar are too small for a precise verdict** (8.6). "Unclear" means that the test could not decide; it does not mean "equal".
+- **Small training data on Waveform and Spambase.** The results there hold for 500 training rows, and not necessarily for thousands.
+- **Repeated rows** in Spambase and SPECT can lie in both parts, which can make the accuracies there a little too high, for all methods.
+- **One model, six datasets, at most 60 columns.** Another model, or data with hundreds of columns, may give another result.
+- **Our own choices.** The range [-6, 6], the fixed cut at 0, the weights and the empty selection are ours (section 7.2), because the paper gives none of them. Another mapping could suit BER better. This is a statement about BER as we read it, not about the authors' bABER.
+- **Times** were measured with six processes at once and without a cache for repeated subsets.
