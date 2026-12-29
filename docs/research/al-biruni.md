@@ -9,6 +9,7 @@ The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three m
 - **With 200 evaluations only 2 to 4 iterations run (section 4).** Whether mutation runs depends on the version and the case (section 9): with a shifted optimum, BER-A mutates in 75 of 120 runs in 2 dimensions, but in only 1 of 120 in 30 dimensions. BER-B never mutates at this budget.
 - **The numbers of three of the four competitors equal those in two earlier papers (section 5).** The PSO, WOA and GWO columns of Table 3 (pp. 1924-1925) match Table 5 of the 2014 GWO paper (PSO and GWO; page 14 of the accepted manuscript) and Table 6 of the 2016 WOA paper (PSO and WOA; p. 57). For PSO and WOA they contradict the paper's own box plots (Fig. 4, p. 1927).
 - **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted (section 9).** It wins 5 of 24 cases and loses 10. With the original optimum it wins all 24.
+- **A 2026 encyclopedia chapter by some of the same authors contradicts five of our choices (section 10)**, among them the squared `r` in Eq. (6) and the mutation trigger. It leaves out other parts, such as the bounds and the formula for `k`.
 - **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. One place could not be searched: MathWorks File Exchange refused access.
 
 **Source.** E.-S. M. El-kenawy, A. A. Abdelhamid, A. Ibrahim, S. Mirjalili, N. Khodadad, M. A. Al duailij, A. A. Alhussan, D. S. Khafaga, "Al-Biruni Earth Radius (BER) Metaheuristic Search Optimization Algorithm", *Computer Systems Science & Engineering* 45(2) (2023) 1917-1934, [doi:10.32604/csse.2023.032497](https://doi.org/10.32604/csse.2023.032497). Open access under CC BY 4.0 (p. 1917). All 18 pages were read. Equations, Algorithm 1 and Tables 1-8 were read from page images; extracted text served only as a cross-check. Page numbers are the journal's.
@@ -314,7 +315,7 @@ So "not found" is not proof that no code exists. The remaining options are the F
 
 ### Do later papers by the same group settle the gaps?
 
-Partly. Two later papers with overlapping authors restate the algorithm: Ibrahim et al., [Energies 16 (2023) 1185](https://doi.org/10.3390/en16031185), and Khafaga et al., [Diagnostics 12 (2022) 2892](https://doi.org/10.3390/diagnostics12112892). Their web versions were read for these points only.
+Partly. Two later papers with overlapping authors restate the algorithm: Ibrahim et al., [Energies 16 (2023) 1185](https://doi.org/10.3390/en16031185), and Khafaga et al., [Diagnostics 12 (2022) 2892](https://doi.org/10.3390/diagnostics12112892). Their web versions were read for these points only. A third source, an encyclopedia chapter from December 2026, is compared in section 10.
 
 | Point | Later papers |
 |---|---|
@@ -609,3 +610,64 @@ In 30 dimensions, a point near the centre of the range can have a smaller error 
 - **One shift.** All seeds use the same shifted optimum. Other shifts were not tried.
 - **Four functions**, two of them not in the paper, and 24 verdicts per version without a correction for multiple comparisons. With this many cases, one or two could be off by chance; 5 wins against the required 18 is not such a case.
 - **Random search is a low bar.** Beating it would not have shown that BER is competitive with other optimizers.
+
+## 10. The 2026 encyclopedia chapter
+
+**Source.** N. Khodadadi, E.-S. M. El-kenawy, M. M. Eid, D. S. Khafaga, E. Khodadadi, "Al-Biruni Earth Radius (BER) Algorithm", in A. J. Kulkarni et al. (eds.), *Encyclopedia of Engineering Optimization and Heuristics*, Springer, 2026, [doi:10.1007/978-981-96-8165-5_160-1](https://doi.org/10.1007/978-981-96-8165-5_160-1). Khodadadi, El-kenawy and Khafaga are also authors of the 2023 paper. All 9 pages were read as page images. Page numbers below are the chapter's own (p. 1-9) or the paper's (p. 1917-1934).
+
+Read after the results of section 9 were known. Everything in this section is **post hoc**.
+
+The chapter describes BER in words and five unnumbered formulas (pp. 3-5). It has no pseudocode, no parameter table and no code link. It does not list the 2023 paper among its references (p. 9), and does not say that it corrects anything. Where the two differ, it is therefore **Unresolved** which one the authors use.
+
+### Formulas
+
+| Step | Paper 2023 | Chapter 2026 |
+|---|---|---|
+| Random factor | `r = h cos(x) / (1 - cos(x))`, Eq. (3), p. 1921 | the same (p. 3) |
+| Exploration, distance | `D = r1 . (S(t) - 1)`, Eq. (4), p. 1921 | no formula; `D` determines the diameter (p. 4) |
+| Exploration, move | `S(t+1) = S(t) + D . (2 r2 - 1)`, Eq. (5), p. 1921 | the same (p. 4) |
+| **Move to the best solution** | `S(t+1) = r^2 (S(t) + D)`, `r` **squared**, Eq. (6), p. 1921 | `S(t+1) = r_2 . (S(t) + D)`, `r` with **index 2** (p. 4) |
+| Distance to the best solution | `D = r3 (L(t) - S(t))`, Eq. (7), p. 1921 | the same (p. 4) |
+| Around the best solution | `S(t+1) = r (S*(t) + k)`, Eq. (8), p. 1921 | no formula in the text; mentioned in Fig. 1 (p. 4) |
+| **`k`** | `z + 2 t^2 / N^2`, Eq. (9), p. 1921; `1 + 2 t^2 / N^2`, line 18, p. 1922 | no formula; called a random vector term (p. 5) |
+| **Mutation** | `S(t+1) = k * z^2 - h cos(x) / (1 - cos(x))`, Eq. (10), p. 1921 | `S(t+1) = k - z_2 . h . cos(x) / (1 - cos(x))`, `z_2` a random number (p. 5) |
+
+**Fig. 1 (p. 4) prints other formulas than the text of the chapter**, and garbled labels. One of them, `X(t+1) = X_i + (X_best - X_i)`, is simply `X_best`. The flowchart has no loop back. The figure is used below only where it agrees with the text or shows a contradiction.
+
+*Inference:* `r^2` against `r_2` and `z^2` against `z_2` look like the same typesetting confusion between a power and an index, in one source or the other. The paper has the power in both its text and Algorithm 1 (lines 16 and 23, p. 1922).
+
+### Our choices against the chapter
+
+| Choice (section 8) | Chapter | Verdict |
+|---|---|---|
+| Eq. (6): `r` squared, one number per individual | `r_2`, the symbol that the chapter describes as made of random vector terms (p. 4) | **Contradicted** |
+| Eq. (10): `k z^2 - r` | `k - z_2 r` (p. 5) | **Contradicted** |
+| `k` in BER-A: `1 + 2 t^2 / N^2`, not random | `k` is random (p. 5) | **Contradicted**. The random `z` of BER-B fits better, but is not confirmed |
+| Mutation: one number for all dimensions | `k` is a random *vector* (p. 5); `z_2`, `h` and `x` are numbers | **Contradicted**, if the components of `k` differ |
+| Trigger: the best fitness did not change in 2 iterations (BER-A) or 3 (BER-B) | a *solution* that does not improve in three successive iterations (pp. 2, 4; also Fig. 1) | **Contradicted**: for both in what has to stagnate, for BER-A also in the number |
+| Mutation acts on the exploitation group | exploration group (p. 3, and the upper part of Fig. 1); after the exploitation step (flowchart in Fig. 1) | **Not explained**: the chapter contradicts itself |
+| Mutation probability of 0.5 not used | never mentioned; a stagnating solution is mutated (p. 2) | Not explained. The wording fits our choice |
+| Positions outside the bounds are clipped | nothing | Not explained |
+| Group sizes from 70/30 to 30/70 | 70/30 at the start, exploitation 70% in the end (p. 2) | **Supported** |
+| Linear growth of the exploitation group | a gradual shift (p. 3) | Not explained |
+| Shuffling after each iteration | nothing | Not explained |
+| A new position always replaces the old one, even if worse | only that the best solution is kept (pp. 2-3, 5, 6) | Not explained |
+| The best solution is stored separately | elitism (pp. 2-3, 5, 6) | **Supported** |
+| `h` in [0, 2] | the same (p. 3) | **Supported**; that it is uniform is not stated |
+| `x` uniform on (0, 180] degrees | an angle, without range or distribution (p. 3) | Not explained |
+| `r2`, `r3` drawn per dimension | random vectors (p. 4) | **Supported** |
+| `r1` and the `- 1` in Eq. (4) | the formula is missing | Not explained |
+| Eq. (8): one `r` per individual | the formula is missing | Not explained |
+| No repeated evaluations, population of 30, `N` from the budget | nothing | Not explained |
+
+**What stays the same:** the formulas still depend on where zero is. With `r_2` instead of `r^2`, the move to the best solution leaves over `(r_2 - 1) c` in the test of section 3, and the mutation still ignores the individual and the bounds.
+
+### Open before a version that follows the chapter
+
+The contradictions call for a third version, BER-C. Whatever the chapter does not explain would stay as in BER-A. That rule does not settle three points, because there the chapter rejects our choice without giving a usable replacement:
+
+1. **When has a solution not improved?** Compared with its own previous value, or with the best value it ever had? Under our choices a position is always replaced, even by a worse one, so the two differ.
+2. **Which group mutates?** Exploration, exploitation or both.
+3. **What is `k`?** It is random, but without a formula. If its components differ, a mutated position can lie anywhere. If they are equal, it lies on the diagonal, which the shifted optimum avoids. `k` is also used in Eq. (8).
+
+*Inference:* each of these can change the results. BER-C is not defined or run until they are settled.
