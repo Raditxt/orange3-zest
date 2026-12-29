@@ -3,6 +3,10 @@
 - `extra_trees_3b.py`: Zest Extra Trees vs scikit-learn, claim 3b of
   [ADR 0004](../docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md). Results in
   `results/3b_*`.
+- `ber_prototype.py`: throwaway prototype, our reading of Al-Biruni Earth Radius against
+  random search. Rules and results in
+  [`docs/research/al-biruni.md`](../docs/research/al-biruni.md), raw data in
+  `results/ber_raw.csv`.
 - `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
 
 ## CLAHE
