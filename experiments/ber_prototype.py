@@ -3,6 +3,7 @@
 Check:     D:\\Orange\\python.exe experiments/ber_prototype.py --check
 Main run:  D:\\Orange\\python.exe experiments/ber_prototype.py
 Post hoc:  D:\\Orange\\python.exe experiments/ber_prototype.py --post-hoc
+BER-C:     D:\\Orange\\python.exe experiments/ber_prototype.py --ber-c  (also post hoc)
 
 BER = Al-Biruni Earth Radius (El-kenawy et al. 2023). The paper leaves gaps, so
 this is BER as we read it. All choices, the hypotheses and the verdict rules are
@@ -27,10 +28,11 @@ SEEDS = range(30)
 BUDGETS = (200, 500, 30_000)
 DIMENSIONS = (2, 30)
 METHODS = ("BER-A", "BER-B", "random")
-STAGNATION = {"BER-A": 2, "BER-B": 3}  # iterations without change before mutation
+STAGNATION = {"BER-A": 2, "BER-B": 3, "BER-C": 3}  # iterations without change before mutation
 SOLVED = 1e-8
 MARGIN = 1.10
 RAW = Path(__file__).parent / "results" / "ber_raw.csv"
+RAW_C = RAW.with_name("ber_c_raw.csv")
 
 # Shifted optimum, as a fraction of the half-width of the range.
 SHIFT = np.array([
@@ -153,6 +155,11 @@ def mutate(k, z, r):
     return k * z**2 - r
 
 
+def mutate_c(k, z2, r):
+    """BER-C, chapter p. 5. k is a vector; z2 and r are one number per individual."""
+    return k - z2 * r
+
+
 def exploitation_size(t, n_iter):
     """Grows linearly from EXPLOIT_FIRST in iteration 1 to EXPLOIT_LAST in n_iter."""
     return round(EXPLOIT_FIRST + (EXPLOIT_LAST - EXPLOIT_FIRST) * (t - 1) / (n_iter - 1))
@@ -225,6 +232,80 @@ def ber(problem, version, rng):
     return n_iter, started, completed, mutations
 
 
+# --- BER-C, post hoc ---------------------------------------------------------------
+# Follows the 2026 encyclopedia chapter. Defined in section 10 of the note. Separate
+# from ber(), so that BER-A and BER-B stay exactly as they were.
+
+
+def ber_c(problem, rng, trace=None):
+    """Run BER-C until the budget is used up. Returns the same counts as ber().
+
+    trace: optional list that receives the state of each completed iteration, for
+    the check. ids says which individual is in which row.
+    """
+    m = problem.m
+    n_iter = planned_iterations(problem.budget)
+    started = completed = mutations = 0
+
+    s = rng.uniform(-problem.half_width, problem.half_width, (N_POP, m))
+    s, f = problem.evaluate(s)
+    ids = np.arange(N_POP)
+    own_best = f.copy()  # best fitness each individual ever had
+    stagnant = np.zeros(N_POP, dtype=int)  # completed iterations without a new own best
+
+    try:
+        for t in range(1, n_iter + 1):
+            started = t
+            best = problem.best_x
+            e = exploitation_size(t, n_iter)
+            n_explore = N_POP - e
+            before = {"ids": ids, "s": s, "own_best": own_best, "stagnant": stagnant}
+
+            # Exploration, as in BER-A
+            r1, r2 = draw_r(rng, (n_explore, m)), draw_r(rng, (n_explore, m))
+            moved, f_moved = problem.evaluate(explore(s[:n_explore], r1, r2))
+
+            # To the best solution: r_2 per dimension instead of r squared (p. 4)
+            r2, r3 = draw_r(rng, (e, m)), draw_r(rng, (e, m))
+            s1, f1 = problem.evaluate(r2 * (s[n_explore:] + r3 * (best - s[n_explore:])))
+
+            # Around the best solution, as in BER-A but with a random vector k (p. 5)
+            k = rng.random((e, m)) + 2 * t**2 / n_iter**2
+            s2, f2 = problem.evaluate(search_around_best(best, k, draw_r(rng, (e, 1))))
+            selected = np.where((f1 <= f2)[:, None], s1, s2)
+
+            # Mutation of the stagnated individuals in the exploration group (pp. 3-5)
+            mutates = np.flatnonzero(stagnant[:n_explore] >= STAGNATION["BER-C"])
+            f_seen = np.concatenate([f_moved, np.minimum(f1, f2)])
+            if len(mutates):
+                k = rng.random((len(mutates), m)) + 2 * t**2 / n_iter**2
+                z2, r = rng.random((len(mutates), 1)), draw_r(rng, (len(mutates), 1))
+                calls = problem.calls
+                try:
+                    moved[mutates], f_mutant = problem.evaluate(mutate_c(k, z2, r))
+                finally:
+                    mutations += problem.calls - calls
+                f_seen[mutates] = np.minimum(f_seen[mutates], f_mutant)
+
+            stagnant = np.where(f_seen < own_best, 0, stagnant + 1)
+            stagnant[mutates] = 0
+            own_best = np.minimum(own_best, f_seen)
+            s = np.vstack([moved, selected])
+            if trace is not None:
+                trace.append({
+                    "before": before, "n_explore": n_explore, "mutated_ids": ids[mutates],
+                    "after": {"ids": ids, "s": s, "f_seen": f_seen},
+                })
+
+            # Shuffle whole individuals: position, own best and counter together
+            order = rng.permutation(N_POP)
+            s, ids, own_best, stagnant = s[order], ids[order], own_best[order], stagnant[order]
+            completed = t
+    except BudgetUsed:
+        pass
+    return n_iter, started, completed, mutations
+
+
 # --- One run ----------------------------------------------------------------------
 
 
@@ -235,6 +316,8 @@ def run(case):
     if method == "random":
         problem.evaluate(rng.uniform(-problem.half_width, problem.half_width, (budget, m)))
         counts = ("", "", "", "")
+    elif method == "BER-C":
+        counts = ber_c(problem, rng)
     else:
         counts = ber(problem, method, rng)
     return (
@@ -252,14 +335,14 @@ HEADER = (
 )
 
 
-def all_cases(seeds, budgets=BUDGETS):
+def all_cases(seeds, budgets=BUDGETS, methods=METHODS):
     return [
         (name, m, shifted, budget, method, seed)
         for shifted in (False, True)
         for name in FUNCTIONS
         for m in DIMENSIONS
         for budget in budgets
-        for method in METHODS
+        for method in methods
         for seed in seeds
     ]
 
@@ -377,6 +460,7 @@ def check():
     assert move_to_best(2, 4, 0.5, 0.5) == 0.75  # D = 1, 0.25 * 3
     assert search_around_best(4, 1, 0.5) == 2.5
     assert np.isclose(mutate(2, 0.5, 0.3), 0.2)
+    assert np.isclose(mutate_c(2, 0.5, 0.3), 1.85)
     assert [planned_iterations(b) for b in BUDGETS] == [4, 11, 666]
     print("formulas and iteration counts: ok")
 
@@ -417,7 +501,9 @@ def check():
         return value(self, x)
 
     Problem.value = watched
-    cases = all_cases((1000, 1001), (200, 500)) + all_cases((1000,), (30_000,))
+    methods = (*METHODS, "BER-C")
+    cases = (all_cases((1000, 1001), (200, 500), methods)
+             + all_cases((1000,), (30_000,), methods))
     for case in cases:
         _, _, _, budget, method, _ = case
         seen.clear()
@@ -429,6 +515,49 @@ def check():
             assert run(case) == tuple(record.values()), "not reproducible"
     Problem.value = value
     print(f"{len(cases)} runs: exact budget, inside the bounds, same seed same result: ok")
+    check_individuals()
+
+
+def check_individuals():
+    """BER-C: do the own best and the counter follow the individual?
+
+    Keeps a separate record per individual, by its id, and compares it with the
+    arrays in every iteration.
+    """
+    changed_group = waited = improved_while_waiting = mutated = 0
+    for name, m, shifted, budget, _, seed in all_cases((1000, 1001, 1002), (2000,), ("BER-C",)):
+        trace = []
+        ber_c(Problem(name, m, shifted, budget), np.random.default_rng(seed), trace)
+        own_best, count, position, group = {}, {}, {}, {}
+        for step in trace:
+            before, after = step["before"], step["after"]
+            assert sorted(before["ids"]) == list(range(N_POP))
+            due = []
+            for row, i in enumerate(before["ids"]):
+                if i not in count:  # first iteration
+                    own_best[i], count[i] = before["own_best"][row], 0
+                else:
+                    assert np.array_equal(before["s"][row], position[i])
+                assert before["own_best"][row] == own_best[i]
+                assert before["stagnant"][row] == count[i]
+                explores = row < step["n_explore"]
+                if explores and count[i] >= 3:
+                    due.append(i)
+                changed_group += i in group and group[i] != explores
+                waited += not explores and count[i] >= 3
+                group[i] = explores
+            assert due == list(step["mutated_ids"])
+            mutated += len(due)
+            for row, i in enumerate(after["ids"]):
+                improved = after["f_seen"][row] < own_best[i]
+                improved_while_waiting += improved and count[i] >= 3 and i not in due
+                count[i] = 0 if improved or i in due else count[i] + 1
+                own_best[i] = min(own_best[i], after["f_seen"][row])
+                position[i] = after["s"][row]
+    assert min(changed_group, waited, improved_while_waiting, mutated) > 0
+    print(f"BER-C individuals: {changed_group} group changes, {mutated} mutations, "
+          f"{waited} times waiting in the exploitation group, "
+          f"{improved_while_waiting} improved while waiting: own best and counter follow: ok")
 
 
 def main():
@@ -436,33 +565,32 @@ def main():
           f"seeds {SEEDS.start}-{SEEDS.stop - 1}")
     with Pool(8) as pool:
         rows = pool.map(run, all_cases(SEEDS), chunksize=8)
-    with open(RAW, "w", newline="", encoding="utf-8") as file:
-        writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(HEADER)
-        writer.writerows(rows)
+    write_raw(RAW, rows)
     report(rows)
 
 
 # --- Post hoc, added after the results of the main run were known -----------------
 
 
-def post_hoc():
+def post_hoc(path=RAW, method="BER-A"):
     """Do BER's wins need a search, or only points near the centre of the range?
 
-    Shifted optimum only. Compares BER-A (from the raw data) with two baselines
+    Shifted optimum only. Compares one version (from its raw data) with two baselines
     that know nothing about the objective: the centre of the range, which is one
     evaluation, and random search in the inner half of the range, with the same
     seeds and budgets.
     """
-    with open(RAW, newline="", encoding="utf-8") as file:
+    with open(path, newline="", encoding="utf-8") as file:
         raw = [record for record in csv.DictReader(file) if record["optimum"] == "shifted"]
+    letter = method[-1]
     print("| Function | Dim | Budget | Centre, 1 evaluation | Median inner half "
-          "| Median A | Centre / A [interval] | A | Inner half / A [interval] | A |")
+          f"| Median {letter} | Centre / {letter} [interval] | {letter} "
+          f"| Inner half / {letter} [interval] | {letter} |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for name in FUNCTIONS:
         for m in DIMENSIONS:
             for budget in BUDGETS:
-                key = name, str(m), str(budget), "BER-A"
+                key = name, str(m), str(budget), method
                 a = np.array([
                     float(record["error"]) for record in raw
                     if (record["function"], record["dimensions"],
@@ -484,9 +612,81 @@ def post_hoc():
                 print("|", " | ".join([name, str(m), str(budget), *values, *cells]), "|")
 
 
+def write_raw(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file, lineterminator="\n")
+        writer.writerow(HEADER)
+        writer.writerows(rows)
+
+
+def main_c():
+    """Runs BER-C on the cases of the main run and compares it with the stored raw data."""
+    with Pool(8) as pool:
+        write_raw(RAW_C, pool.map(run, all_cases(SEEDS, methods=("BER-C",)), chunksize=8))
+
+    versions = ("BER-A", "BER-B", "BER-C")
+    records = {}
+    for path in (RAW, RAW_C):
+        with open(path, newline="", encoding="utf-8") as file:
+            for record in csv.DictReader(file):
+                key = (record["function"], int(record["dimensions"]), record["optimum"],
+                       int(record["budget"]), record["method"])
+                records.setdefault(key, []).append(record)
+
+    def column(case, method, name):
+        return np.array([float(record[name]) for record in records[*case, method]])
+
+    for optimum in ("shifted", "original"):
+        print(f"\n**{optimum.capitalize()} optimum**\n")
+        print("| Function | Dim | Budget | Median random | Median A | Median B | Median C "
+              "| C: ratio [interval] | A | B | C |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|")
+        words = {method: [] for method in versions}
+        for name in FUNCTIONS:
+            for m in DIMENSIONS:
+                for budget in BUDGETS:
+                    case = name, m, optimum, budget
+                    error = {method: column(case, method, "error")
+                             for method in ("random", *versions)}
+                    for method in versions:
+                        mid, low, high, word = verdict(error["random"], error[method])
+                        words[method].append(word)
+                    print("|", " | ".join([
+                        name, str(m), str(budget),
+                        *(f"{np.median(values):.3g}" for values in error.values()),
+                        f"{mid:.3g} [{low:.3g}, {high:.3g}]",  # of the last version, C
+                        *(words[method][-1] for method in versions),
+                    ]), "|")
+        print("\nWin / tie / unclear / loss:")
+        for method in versions:
+            tally = [words[method].count(word) for word in ("win", "tie", "unclear", "loss")]
+            print(f"  {method}  {' / '.join(map(str, tally))}")
+
+    print("\n| Optimum | Dim | Budget | Clipped % | Mutation % | Runs with mutation "
+          "| Iterations completed |")
+    print("|---|---|---|---|---|---|---|")
+    for optimum in ("shifted", "original"):
+        for m in DIMENSIONS:
+            for budget in BUDGETS:
+                clipped, mutated, completed = (
+                    np.concatenate([
+                        column((name, m, optimum, budget), "BER-C", field) for name in FUNCTIONS
+                    ])
+                    for field in ("clipped_percent", "mutation_evaluations",
+                                  "iterations_completed")
+                )
+                print(f"| {optimum} | {m} | {budget} | {np.median(clipped):.3g} "
+                      f"| {np.median(100 * mutated / budget):.3g} "
+                      f"| {np.sum(mutated > 0)} of {len(mutated)} | {np.median(completed):.4g} |")
+    print()
+    post_hoc(RAW_C, "BER-C")
+
+
 if __name__ == "__main__":
     if "--check" in sys.argv:
         check()
+    elif "--ber-c" in sys.argv:
+        main_c()
     elif "--post-hoc" in sys.argv:
         post_hoc()
     else:
