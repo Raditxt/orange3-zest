@@ -1,4 +1,4 @@
-# Binary Al-Biruni Earth Radius (bABER) for feature selection: the paper leaves out the threshold and the weights, and several of its results are impossible
+# Binary Al-Biruni Earth Radius (bABER) for feature selection: the paper leaves out the threshold and the weights, and several of its results are inconsistent
 
 Sections 1-6 describe the paper. Section 7 proposes a test of our own, which has not been run. The main findings:
 
@@ -6,8 +6,8 @@ Sections 1-6 describe the paper. Section 7 proposes a test of our own, which has
 - **Fitness (section 2).** `eta CE + lambda N_sf / N_tf`, Eq. (6), p. 7. The values of `eta` and `lambda` are not given. The classifier is k-NN, probably with `k = 5`.
 - **Test data (section 2).** Fig. 2 (p. 5) keeps a test fold out of the selection. The text (pp. 7-8) describes 10-fold cross-validation and no separate test set. **Unresolved** which one was used.
 - **Movement (section 3).** The formulas are those of BER-A: `r` squared, `k` starting at 1, and mutation after two iterations without improvement. BER-C differs in all three.
-- **Setup (section 4).** Five small datasets with 9 to 22 columns, eight other metaheuristics, no random search and no "all features" baseline.
-- **Results (section 4).** All 45 standard deviations are too large for the best and worst values printed next to them. Three average fitness values are lower than the best one of the same runs. The average error on the two-class datasets is 0.63 to 0.79, worse than always guessing the larger class.
+- **Setup (section 4).** Five small datasets with 9 to 22 columns (the abstract says seven, but only five are listed and reported), eight other metaheuristics, no random search and no "all features" baseline.
+- **Results (section 4).** All 45 standard deviations are inconsistent with the best and worst values printed for the same runs. Three average fitness values are lower than the best one of the same runs. The average error on the two-class datasets is 0.63 to 0.79, worse than always guessing the larger class.
 - **Code (section 5).** No code by the authors was found. Someone else has published an implementation under the MIT licence; its code was not opened.
 - **Licence (section 5).** The article says CC BY-NC-ND 4.0, the eScholarship cover says CC BY 4.0.
 - **Our own choice of range decides whether BER can search at all (section 7.2).** In a narrow range, nearly every step around the best solution keeps all columns or none. The mutation of BER-A does so in any range.
@@ -139,7 +139,7 @@ On the enlarged image, the 2 in Eq. (3) is clearly a power, printed higher than 
 
 ### Datasets
 
-Table 1 (p. 7). The paper cites no source per dataset; it only says that UCI medical datasets are used (p. 4). The last three columns were checked on the UCI pages on 29 Dec 2026.
+Table 1 (p. 7). **The paper contradicts itself on the number:** the abstract (p. 1) and the first sentence of the dataset section (p. 7) say seven, p. 4 says five, and Table 1 and all result tables have five. Checked again on the page images; the other two are not named anywhere. The paper cites no source per dataset; it only says that UCI medical datasets are used (p. 4). The last three columns were checked on the UCI pages on 29 Dec 2026.
 
 | Dataset | Classes | Rows | Columns | On UCI | UCI: rows, columns | Match? |
 |---|---|---|---|---|---|---|
@@ -191,15 +191,20 @@ Averages over the five datasets, *computed here* from the tables. Lower is bette
 - **The gain in error is small.** Where bABER is alone in front, the nearest competitor is 0.01 behind (Table 3).
 - **Accuracy is announced as a metric (p. 8), but no table reports it.**
 
-### Values that cannot be right
+### Inconsistent values
 
-All *computed here* from the printed tables.
+All *computed here* from the printed tables. They show that printed numbers do not fit each other, not why.
 
-- **Standard deviations, Table 8 (p. 13).** All 45 are between 0.45 and 0.53. The best and worst fitness (Tables 6 and 7) limit how large a standard deviation can be. With 30 runs, and allowing for rounding, the limit is at most 0.26 in any cell, and 0.10 to 0.18 for bABER. With 10 runs it is hardly higher. **All 45 values exceed their limit.** The printed formula, whose root covers only the fraction, does not explain it either. The text on p. 13 gives 0.05.
+- **Standard deviations, Table 8 (p. 13).** All 45 are between 0.45 and 0.53. **All 45 are inconsistent with Tables 6 and 7**, which give the best value `a` and the worst value `b` of the same fitness.
+  - *Limit used* (Popoviciu's inequality): values between `a` and `b` have a variance of at most `(b - a)^2 / 4`. With the sample formula, which divides by `n - 1`, the standard deviation of `n` runs is therefore at most `(b - a) / 2 * sqrt(n / (n - 1))`. It is reached when half of the runs give `a` and the other half `b`.
+  - *Number of runs:* `n = 30`, as stated on p. 7. For rounding to two decimals, `b - a` was increased by 0.01 and each standard deviation lowered by 0.005.
+  - *Result:* the limit is at most 0.254 in any cell, and 0.10 to 0.18 for bABER. The smallest gap between a printed value and its limit is 0.27.
+  - *Other numbers of runs:* with `n = 10`, as in the ANOVA, the limit is at most 0.264. Even with `n = 2`, where it is loosest, it is at most 0.354, and all 45 values still exceed theirs.
+  - *Assumption:* the three tables describe the same runs. The printed formula, whose root covers only the fraction, does not explain the gap. The text on p. 13 gives 0.05, which would fit the limits.
 - **Averages below the best value, Tables 5 and 6.** On Lymphography, the average fitness is lower than the lowest one for three algorithms: bSC (0.65 against 0.80), bGWO (0.66 against 0.74) and bSBO (0.77 against 0.80). Two of these are the competitors that beat bABER in Table 5.
 - **Error above 0.5 with two classes, Table 3 (p. 9).** On the three two-class datasets, all algorithms have average errors of 0.63 to 0.79. Always guessing the larger class cannot be wrong in more than half of the rows. *Inference:* either the numbers are not error rates, or something went wrong. Table 2 defines the average error as a mean squared error, but for two classes with neighbouring codes, such as 0 and 1, this equals the error rate.
 - **Accuracy of 80%** (p. 12) does not fit an average error of 0.63 to 0.75 for bABER either.
-- **Selected size, Table 4 (p. 10).** The values run from 0.55 to 1.11. As a number of columns, an average below 1 would mean that some runs selected nothing. As a share of all columns, the four values above 1 are impossible. **Unresolved** what was measured.
+- **Selected size, Table 4 (p. 10).** The values run from 0.55 to 1.11. As a number of columns, an average below 1 would mean that some runs selected nothing. As a share of all columns, the four values above 1 do not fit. **Unresolved** what was measured.
 - **Fitness above 1, Table 7 (p. 12).** Five values are between 1.02 and 1.09. With weights that add up to 1, the maximum is 1.
 - **Run time, Table 9 (p. 13).** bMVO on Lung cancer is printed as `3.0.2`. Fig. 10 (p. 14) shows an average of about 7.7 for bMVO, which would need about 7.7 in this cell. With 3.02, bMVO would be the fastest algorithm on average, at 6.78 against 7.07 for bABER.
 
@@ -258,12 +263,13 @@ Searched on 29 Dec 2026. "bABER" is also a surname, so that term alone finds muc
 
 | Place | Result |
 |---|---|
-| Publisher's page (nature.com, link.springer.com) | **Not checked.** The site answered with error 503 on every attempt |
+| Publisher's page (nature.com, link.springer.com) | **Could not be checked.** The site answered with error 503 on every attempt |
 | Crossref | No correction or retraction is linked to the DOI |
 | [PubMed](https://pubmed.ncbi.nlm.nih.gov/40108181/) and the PubMed Central copy | No notice |
 | OpenAlex | Not marked as retracted |
+| General web search | Nothing found |
 
-These records can lag behind the publisher, so the page itself should be opened by hand once.
+**Status on 29 Dec 2026:** no correction or retraction was found through Crossref, PubMed and web search, but the publisher's page could not be checked. These records can lag behind the publisher, so the page itself should be opened by hand once.
 
 ## 6. Misprints, contradictions and gaps
 
