@@ -8,6 +8,7 @@ The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three m
 - **One iteration costs more than one evaluation per individual (section 4).** With the paper's 30 individuals and 500 iterations, BER needs 22 530 to 30 030 evaluations, not 15 000.
 - **With 200 evaluations only 2 to 4 iterations run (section 4)**, and mutation hardly gets a chance.
 - **The comparison is not a fresh experiment for three of the four competitors (section 5).** The PSO, WOA and GWO columns repeat numbers published in 2014 and 2016. For PSO and WOA they contradict the paper's own box plots.
+- **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted (section 9).** It wins 5 of 24 cases and loses 10. With the original optimum it wins all 24.
 - **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. One place could not be searched: MathWorks File Exchange refused access.
 
 **Source.** E.-S. M. El-kenawy, A. A. Abdelhamid, A. Ibrahim, S. Mirjalili, N. Khodadad, M. A. Al duailij, A. A. Alhussan, D. S. Khafaga, "Al-Biruni Earth Radius (BER) Metaheuristic Search Optimization Algorithm", *Computer Systems Science & Engineering* 45(2) (2023) 1917-1934, [doi:10.32604/csse.2023.032497](https://doi.org/10.32604/csse.2023.032497). Open access under CC BY 4.0 (p. 1917). All 18 pages were read. Equations, Algorithm 1 and Tables 1-8 were read from page images; extracted text served only as a cross-check. Page numbers are the journal's.
@@ -226,7 +227,7 @@ The function names are the usual ones; the paper prints only formulas. The formu
 
 **F6 depends on what the brackets mean.** Table 2 prints `([x_i + 0.5])^2`. With rounding down, every point with all coordinates in [-0.5, 0.5) is optimal, including the origin, and only whole numbers can occur. PSO's mean of 0.000102 is not possible then: the mean of 30 whole numbers is 0 or at least 1/30. Fig. 5(f) (p. 1928) also shows a gradual descent. *Inference:* the function used was `sum (x_i + 0.5)^2`, whose only optimum is at -0.5.
 
-*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir. This was not run; it is a prediction for the prototype to test.
+*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir. The prototype in section 9 supports this for BER as we read it. It did not include F2-F4, F6 and F7.
 
 ### The zero on F7 does not fit the function as printed
 
@@ -439,3 +440,152 @@ A difference of less than 10% in the error is treated as no difference that matt
 | No general advantage | everything else, with the cases where it wins or loses listed |
 
 Any outcome is reported as it is. Analyses added after the results are marked *post hoc*.
+
+## 9. Prototype results
+
+29 Dec 2026. Script: `experiments/ber_prototype.py`, Python 3.12.12, NumPy 2.1.3. Raw data: `experiments/results/ber_raw.csv` (4320 runs). The rules of section 8 were not changed. A second run gave an identical file.
+
+**Answer: no general advantage.** With a shifted optimum, BER as we read it does not beat random search in general:
+
+- **2 dimensions:** it never wins. 10 losses and 2 unclear out of 12. More budget does not help: at 30 000 evaluations it loses on all four functions, with errors about 3 to 10 times larger.
+- **30 dimensions:** it never loses. 5 wins, 4 ties and 3 unclear out of 12. The wins are on Sphere (200 and 500) and Rosenbrock (all budgets).
+- **With the original optimum it wins all 24 cases**, usually by many orders of magnitude. The paper's setting shows only this side.
+
+This says nothing about the authors' own implementation, which is not available.
+
+| | Measured | Result |
+|---|---|---|
+| H0, sanity | 24 of 24 wins with the original optimum | PASS |
+| **H1, better with a shifted optimum** | **5 of 24 wins, 10 losses** | **FAIL** |
+| H2, worse when shifted | median error at least 10 times larger in 24 of 24 cases | PASS |
+| H3, same conclusion for A and B | same verdict in 18 of 24 cases, just enough | PASS |
+
+| Verdicts (24 cases each) | Win | Tie | Unclear | Loss |
+|---|---|---|---|---|
+| Original, BER-A | 24 | 0 | 0 | 0 |
+| Original, BER-B | 24 | 0 | 0 | 0 |
+| **Shifted, BER-A** | **5** | **4** | **5** | **10** |
+| Shifted, BER-B | 5 | 4 | 9 | 6 |
+
+BER-B wins the same 5 cases, so the answer would not change. The six differences are all in 2 dimensions: five losses of BER-A are unclear for BER-B, and one unclear case is a loss.
+
+**Checks before the run**, on seeds outside the evidence: formulas against values worked out by hand, value 0 at every optimum, all evaluated positions inside the bounds, exactly the budget used (counted separately from the script's own counter), and the same seed giving the same result. The verdicts were recalculated from the raw data with separate code and agree.
+
+### Shifted optimum
+
+Ratio = error of random search divided by error of BER, so above 1 is good for BER. Medians are errors.
+
+| Function | Dim | Budget | Median random | Median A | Median B | A: ratio [interval] | A | B: ratio [interval] | B |
+|---|---|---|---|---|---|---|---|---|---|
+| Sphere | 2 | 200 | 42.4 | 124 | 120 | 0.507 [0.295, 0.83] | loss | 0.612 [0.34, 1] | unclear |
+| Sphere | 2 | 500 | 14.2 | 62.1 | 97.4 | 0.281 [0.0914, 0.692] | loss | 0.213 [0.11, 0.383] | loss |
+| Sphere | 2 | 30000 | 0.301 | 2.54 | 0.868 | 0.196 [0.0702, 0.276] | loss | 0.349 [0.135, 1.18] | unclear |
+| Sphere | 30 | 200 | 9.74e+04 | 8.06e+04 | 8.02e+04 | 1.21 [1.12, 1.35] | win | 1.21 [1.13, 1.36] | win |
+| Sphere | 30 | 500 | 9.15e+04 | 7.65e+04 | 7.52e+04 | 1.2 [1.16, 1.29] | win | 1.23 [1.18, 1.31] | win |
+| Sphere | 30 | 30000 | 5.88e+04 | 6.43e+04 | 6.15e+04 | 0.928 [0.861, 1.03] | unclear | 0.917 [0.873, 1] | unclear |
+| Rosenbrock | 2 | 200 | 36.2 | 242 | 183 | 0.235 [0.0944, 0.558] | loss | 0.278 [0.116, 1] | unclear |
+| Rosenbrock | 2 | 500 | 18 | 55.2 | 55.3 | 0.387 [0.259, 0.551] | loss | 0.438 [0.152, 1] | unclear |
+| Rosenbrock | 2 | 30000 | 0.333 | 2.89 | 2.42 | 0.0958 [0.0529, 0.17] | loss | 0.126 [0.0507, 0.202] | loss |
+| Rosenbrock | 30 | 200 | 6.86e+08 | 2.14e+08 | 2.12e+08 | 3.11 [2.66, 3.64] | win | 3.13 [2.68, 3.67] | win |
+| Rosenbrock | 30 | 500 | 5.48e+08 | 2.05e+08 | 1.99e+08 | 2.63 [2.35, 2.99] | win | 2.72 [2.53, 3.06] | win |
+| Rosenbrock | 30 | 30000 | 2.38e+08 | 1.5e+08 | 1.43e+08 | 1.66 [1.4, 1.86] | win | 1.68 [1.41, 1.91] | win |
+| Rastrigin | 2 | 200 | 3.68 | 6.9 | 6.05 | 0.599 [0.478, 1] | unclear | 0.674 [0.478, 1] | unclear |
+| Rastrigin | 2 | 500 | 2.11 | 5.83 | 4.2 | 0.419 [0.331, 0.629] | loss | 0.565 [0.428, 0.778] | loss |
+| Rastrigin | 2 | 30000 | 0.156 | 1.12 | 1.13 | 0.106 [0.0679, 0.326] | loss | 0.128 [0.0722, 0.356] | loss |
+| Rastrigin | 30 | 200 | 529 | 472 | 473 | 1.12 [1.05, 1.14] | unclear | 1.12 [1.06, 1.14] | unclear |
+| Rastrigin | 30 | 500 | 512 | 475 | 463 | 1.07 [1.04, 1.11] | unclear | 1.09 [1.04, 1.12] | unclear |
+| Rastrigin | 30 | 30000 | 418 | 410 | 411 | 1.02 [0.987, 1.05] | tie | 1.02 [0.982, 1.05] | tie |
+| Ackley | 2 | 200 | 6.39 | 9.86 | 9.7 | 0.744 [0.641, 0.905] | loss | 0.731 [0.645, 0.95] | unclear |
+| Ackley | 2 | 500 | 4.52 | 7.08 | 7.49 | 0.62 [0.477, 0.954] | unclear | 0.629 [0.546, 0.886] | loss |
+| Ackley | 2 | 30000 | 1.15 | 3.76 | 2.83 | 0.302 [0.198, 0.431] | loss | 0.367 [0.245, 0.475] | loss |
+| Ackley | 30 | 200 | 21.1 | 20.8 | 20.8 | 1.01 [1.01, 1.01] | tie | 1.01 [1.01, 1.01] | tie |
+| Ackley | 30 | 500 | 21 | 20.8 | 20.8 | 1.01 [1.01, 1.01] | tie | 1.01 [1.01, 1.01] | tie |
+| Ackley | 30 | 30000 | 20.4 | 20.5 | 20.5 | 1 [0.994, 1] | tie | 1 [0.996, 1] | tie |
+
+### Original optimum
+
+| Function | Dim | Budget | Median random | Median A | Median B | A: ratio [interval] | A | B: ratio [interval] | B |
+|---|---|---|---|---|---|---|---|---|---|
+| Sphere | 2 | 200 | 47 | 2.1e-10 | 6.99e-11 | 3.94e+09 [1.99e+09, 5.71e+09] | win | 3.59e+09 [1.99e+09, 6.12e+09] | win |
+| Sphere | 2 | 500 | 27.5 | 4.58e-13 | 1.71e-14 | 2.47e+09 [1.11e+09, 4e+09] | win | 2.47e+09 [1.11e+09, 4e+09] | win |
+| Sphere | 2 | 30000 | 0.234 | 2.65e-18 | 1.21e-18 | 2.34e+07 [1.36e+07, 3.78e+07] | win | 2.34e+07 [1.36e+07, 3.78e+07] | win |
+| Sphere | 30 | 200 | 5.72e+04 | 3.86e-07 | 4.69e-07 | 1.31e+11 [2.27e+09, 4.01e+12] | win | 1.32e+11 [2.48e+09, 4.3e+12] | win |
+| Sphere | 30 | 500 | 5.4e+04 | 3.97e-08 | 1.35e-08 | 1.49e+12 [1.44e+11, 4.51e+12] | win | 3.6e+12 [4.07e+11, 4.94e+12] | win |
+| Sphere | 30 | 30000 | 4.18e+04 | 2.29e-14 | 9.5e-15 | 4.18e+12 [3.98e+12, 4.34e+12] | win | 4.18e+12 [3.98e+12, 4.34e+12] | win |
+| Rosenbrock | 2 | 200 | 83.3 | 0.567 | 0.472 | 158 [56.8, 530] | win | 136 [65.1, 530] | win |
+| Rosenbrock | 2 | 500 | 14 | 0.0476 | 0.0497 | 253 [85.1, 3.9e+03] | win | 311 [171, 1.29e+03] | win |
+| Rosenbrock | 2 | 30000 | 0.295 | 2.4e-07 | 6.19e-07 | 1.5e+06 [2.37e+05, 5.76e+06] | win | 2.89e+05 [1.13e+05, 1.19e+06] | win |
+| Rosenbrock | 30 | 200 | 1.76e+08 | 26.5 | 28.9 | 8.65e+06 [6.78e+06, 1.84e+07] | win | 6.72e+06 [5.58e+06, 7.57e+06] | win |
+| Rosenbrock | 30 | 500 | 1.56e+08 | 1.81 | 1.78 | 8.44e+07 [6.29e+07, 2.24e+08] | win | 8.22e+07 [3.07e+07, 1.64e+08] | win |
+| Rosenbrock | 30 | 30000 | 1.01e+08 | 6.77e-05 | 1.7e-05 | 1.52e+12 [6.28e+11, 4.5e+12] | win | 6.26e+12 [6.71e+11, 1.25e+13] | win |
+| Rastrigin | 2 | 200 | 4.66 | 1.11e-08 | 8.47e-09 | 1.88e+08 [2.51e+07, 4.51e+08] | win | 1.54e+08 [2.51e+07, 4.08e+08] | win |
+| Rastrigin | 2 | 500 | 2.43 | 6.64e-10 | 1.68e-12 | 1.72e+08 [9.29e+07, 2.48e+08] | win | 2.4e+08 [1.55e+08, 2.84e+08] | win |
+| Rastrigin | 2 | 30000 | 0.122 | 1.78e-15 | 8.88e-16 | 1.22e+07 [7.08e+06, 1.96e+07] | win | 1.22e+07 [7.08e+06, 1.96e+07] | win |
+| Rastrigin | 30 | 200 | 405 | 7.24e-06 | 7.84e-06 | 5.77e+07 [1.25e+06, 4.81e+08] | win | 5.2e+07 [1.25e+06, 5.69e+08] | win |
+| Rastrigin | 30 | 500 | 395 | 5.04e-06 | 5.58e-07 | 7.9e+07 [2.38e+07, 2.43e+09] | win | 8.18e+08 [1.8e+07, 7.94e+09] | win |
+| Rastrigin | 30 | 30000 | 339 | 1.42e-12 | 2.67e-13 | 3.39e+10 [3.32e+10, 3.43e+10] | win | 3.39e+10 [3.32e+10, 3.43e+10] | win |
+| Ackley | 2 | 200 | 6.9 | 2.82e-05 | 1.8e-05 | 2.23e+05 [5.67e+04, 8.85e+05] | win | 3.92e+05 [7.95e+04, 1.11e+06] | win |
+| Ackley | 2 | 500 | 5.96 | 1.95e-06 | 3.86e-07 | 2.61e+06 [2.13e+05, 8.13e+06] | win | 1.8e+07 [5.08e+06, 4.55e+07] | win |
+| Ackley | 2 | 30000 | 0.968 | 3.5e-09 | 3.98e-09 | 7.25e+07 [4.89e+07, 1.17e+08] | win | 5.88e+07 [3.57e+07, 9.16e+07] | win |
+| Ackley | 30 | 200 | 20.4 | 0.000377 | 0.000332 | 5.33e+04 [6.22e+03, 1.8e+05] | win | 6.09e+04 [7.15e+03, 2.21e+05] | win |
+| Ackley | 30 | 500 | 20.3 | 9.21e-05 | 8.79e-05 | 2.22e+05 [5.77e+04, 8.66e+05] | win | 2.32e+05 [7.01e+04, 9.64e+05] | win |
+| Ackley | 30 | 30000 | 19.7 | 1.17e-07 | 6.73e-08 | 1.69e+08 [1e+08, 6.97e+08] | win | 3.24e+08 [9.16e+07, 8.18e+08] | win |
+
+Ratios use errors cut off at 1e-8, the medians do not. For Rosenbrock the original optimum is at (1, ..., 1).
+
+### Clipping, mutation and iterations
+
+Each number is the median over the four functions and 30 seeds, BER-A / BER-B. "Clipped" is the share of evaluations where at least one coordinate had to be moved to a bound.
+
+| Optimum | Dim | Budget | Clipped % (A / B) | Mutation % (A / B) | Iterations completed (A / B) |
+|---|---|---|---|---|---|
+| shifted | 2 | 200 | 39.2 / 40 | 8.5 / 0 | 3 / 3 |
+| shifted | 2 | 500 | 38.1 / 39.4 | 14.8 / 10.4 | 9 / 9 |
+| shifted | 2 | 30000 | 32.7 / 33 | 23.6 / 23.4 | 523 / 524 |
+| shifted | 30 | 200 | 61.2 / 60.8 | 0 / 0 | 3 / 3 |
+| shifted | 30 | 500 | 59.9 / 61.4 | 10.4 / 5.8 | 9 / 9 |
+| shifted | 30 | 30000 | 55.9 / 56 | 23.4 / 23.2 | 524 / 525 |
+| original | 2 | 200 | 33 / 32.2 | 0 / 0 | 3 / 3 |
+| original | 2 | 500 | 30.7 / 31 | 6.2 / 3.1 | 9 / 10 |
+| original | 2 | 30000 | 26.6 / 26.4 | 23.4 / 23.3 | 524 / 525 |
+| original | 30 | 200 | 57.5 / 56.5 | 0 / 0 | 3 / 3 |
+| original | 30 | 500 | 55.7 / 55.6 | 7.2 / 5.2 | 9 / 9 |
+| original | 30 | 30000 | 49.7 / 49.4 | 23.4 / 23.2 | 524 / 525 |
+
+- **Clipping is common:** 20% to 71% of the evaluations in a run. The large values of `r` throw positions out of the range. Another way of handling bounds could therefore give other results. This was not tested.
+- **At 30 000 evaluations the search stagnates almost all the time.** Mutation is active in nearly every iteration and takes 22% to 24% of the budget. Runs stop after 523 to 532 of the 666 planned iterations, so the group sizes and `k` never reach their final values.
+- **At 200 evaluations mutation hardly runs**, as predicted in section 4.
+
+### Post hoc: do the wins in 30 dimensions come from searching?
+
+**Added after the results were known.** No hypothesis; the verdict words use the same rule but are only descriptive. Run with `--post-hoc`.
+
+In 30 dimensions, a point near the centre of the range can have a smaller error than a typical random point, even if the optimum is far from both. On Sphere this holds for any optimum inside the range. An algorithm can gain from that without finding anything. Two baselines that ignore the objective test this: the centre itself (one evaluation), and random search in the inner half of the range with the same budget. Most coordinates of the shifted optimum lie outside that inner half.
+
+| Function | Dim | Budget | Centre, 1 evaluation | Median inner half | Median A | Centre / A [interval] | A | Inner half / A [interval] | A |
+|---|---|---|---|---|---|---|---|---|---|
+| Sphere | 30 | 200 | 9.14e+04 | 7.1e+04 | 8.06e+04 | 1.13 [1.08, 1.23] | unclear | 0.907 [0.849, 0.983] | unclear |
+| Sphere | 30 | 500 | 9.14e+04 | 6.76e+04 | 7.65e+04 | 1.19 [1.16, 1.27] | win | 0.906 [0.837, 0.977] | unclear |
+| Sphere | 30 | 30000 | 9.14e+04 | 5.11e+04 | 6.43e+04 | 1.42 [1.39, 1.5] | win | 0.807 [0.764, 0.859] | loss |
+| Rosenbrock | 30 | 200 | 2.44e+08 | 2.68e+08 | 2.14e+08 | 1.14 [1.09, 1.19] | unclear | 1.23 [1.15, 1.34] | win |
+| Rosenbrock | 30 | 500 | 2.44e+08 | 2.35e+08 | 2.05e+08 | 1.19 [1.17, 1.22] | win | 1.16 [1.12, 1.25] | win |
+| Rosenbrock | 30 | 30000 | 2.44e+08 | 1.39e+08 | 1.5e+08 | 1.63 [1.57, 1.72] | win | 0.936 [0.912, 1.02] | tie |
+| Rastrigin | 30 | 200 | 555 | 450 | 472 | 1.18 [1.15, 1.2] | win | 0.949 [0.909, 0.971] | tie |
+| Rastrigin | 30 | 500 | 555 | 429 | 475 | 1.17 [1.15, 1.19] | win | 0.903 [0.879, 0.927] | unclear |
+| Rastrigin | 30 | 30000 | 555 | 370 | 410 | 1.35 [1.33, 1.37] | win | 0.907 [0.876, 0.915] | unclear |
+| Ackley | 30 | 200 | 21.1 | 20.7 | 20.8 | 1.01 [1.01, 1.02] | tie | 0.995 [0.994, 0.998] | tie |
+| Ackley | 30 | 500 | 21.1 | 20.7 | 20.8 | 1.02 [1.01, 1.02] | tie | 0.995 [0.992, 0.997] | tie |
+| Ackley | 30 | 30000 | 21.1 | 20.2 | 20.5 | 1.03 [1.03, 1.03] | tie | 0.984 [0.983, 0.99] | tie |
+
+- **On Sphere, the wins are no better than points near the centre.** Random search in the inner half has the lower median error at every budget, and at 30 000 evaluations BER-A clearly loses to it.
+- **On Rosenbrock, part of the win remains.** BER-A beats the inner half at 200 and 500 evaluations by a factor of about 1.2, and ties at 30 000.
+- *Inference:* most of BER-A's advantage in 30 dimensions comes from where its points lie, not from learning where the optimum is. The errors support this: on shifted Sphere, 30 000 evaluations lower its median only from 8.06e+04 to 6.43e+04.
+
+In 2 dimensions the inner half is not a useful baseline, because it cannot reach the optimum. Those rows are printed by the script but left out here.
+
+### Limits
+
+- **It tests our reading.** Five ambiguities were settled by choice (section 8). In particular, keeping a new position only if it is better was rejected because the paper does not state it, and might do better.
+- **One shift.** All seeds use the same shifted optimum. Other shifts were not tried.
+- **Four functions**, two of them not in the paper, and 24 verdicts per version without a correction for multiple comparisons. With this many cases, one or two could be off by chance; 5 wins against the required 18 is not such a case.
+- **Random search is a low bar.** Beating it would not have shown that BER is competitive with other optimizers.

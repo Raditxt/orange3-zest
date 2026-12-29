@@ -2,6 +2,7 @@
 
 Check:     D:\\Orange\\python.exe experiments/ber_prototype.py --check
 Main run:  D:\\Orange\\python.exe experiments/ber_prototype.py
+Post hoc:  D:\\Orange\\python.exe experiments/ber_prototype.py --post-hoc
 
 BER = Al-Biruni Earth Radius (El-kenawy et al. 2023). The paper leaves gaps, so
 this is BER as we read it. All choices, the hypotheses and the verdict rules are
@@ -431,5 +432,50 @@ def main():
     report(rows)
 
 
+# --- Post hoc, added after the results of the main run were known -----------------
+
+
+def post_hoc():
+    """Do BER's wins need a search, or only points near the centre of the range?
+
+    Shifted optimum only. Compares BER-A (from the raw data) with two baselines
+    that know nothing about the objective: the centre of the range, which is one
+    evaluation, and random search in the inner half of the range, with the same
+    seeds and budgets.
+    """
+    with open(RAW, newline="", encoding="utf-8") as file:
+        raw = [r for r in csv.DictReader(file) if r["optimum"] == "shifted"]
+    print("| Function | Dim | Budget | Centre, 1 evaluation | Median inner half "
+          "| Median A | Centre / A [interval] | A | Inner half / A [interval] | A |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for name in FUNCTIONS:
+        for m in DIMENSIONS:
+            for budget in BUDGETS:
+                key = name, str(m), str(budget), "BER-A"
+                a = np.array([
+                    float(r["error"]) for r in raw
+                    if (r["function"], r["dimensions"], r["budget"], r["method"]) == key
+                ])
+                centre = Problem(name, m, True, 1)
+                centre.evaluate(np.zeros((1, m)))
+                inner = []
+                for seed in SEEDS:
+                    p = Problem(name, m, True, budget)
+                    w = p.half_width / 2
+                    p.evaluate(np.random.default_rng(seed).uniform(-w, w, (budget, m)))
+                    inner.append(p.best)
+                cells = []
+                for baseline in (np.full(len(SEEDS), centre.best), np.array(inner)):
+                    mid, low, high, word = verdict(baseline, a)
+                    cells += [f"{mid:.3g} [{low:.3g}, {high:.3g}]", word]
+                values = [f"{v:.3g}" for v in (centre.best, np.median(inner), np.median(a))]
+                print("|", " | ".join([name, str(m), str(budget), *values, *cells]), "|")
+
+
 if __name__ == "__main__":
-    check() if "--check" in sys.argv else main()
+    if "--check" in sys.argv:
+        check()
+    elif "--post-hoc" in sys.argv:
+        post_hoc()
+    else:
+        main()
