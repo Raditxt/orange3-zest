@@ -6,7 +6,7 @@
 - `ber_prototype.py`: throwaway prototype, our reading of Al-Biruni Earth Radius against
   random search. Rules and results in
   [`docs/research/al-biruni.md`](../docs/research/al-biruni.md), raw data in
-  `results/ber_raw.csv`.
+  `results/ber_raw.csv`, and in `results/ber_c_raw.csv` for the post hoc version BER-C.
 - `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
 
 ## CLAHE

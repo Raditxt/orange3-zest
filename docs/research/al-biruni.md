@@ -9,7 +9,7 @@ The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three m
 - **With 200 evaluations only 2 to 4 iterations run (section 4).** Whether mutation runs depends on the version and the case (section 9): with a shifted optimum, BER-A mutates in 75 of 120 runs in 2 dimensions, but in only 1 of 120 in 30 dimensions. BER-B never mutates at this budget.
 - **The numbers of three of the four competitors equal those in two earlier papers (section 5).** The PSO, WOA and GWO columns of Table 3 (pp. 1924-1925) match Table 5 of the 2014 GWO paper (PSO and GWO; page 14 of the accepted manuscript) and Table 6 of the 2016 WOA paper (PSO and WOA; p. 57). For PSO and WOA they contradict the paper's own box plots (Fig. 4, p. 1927).
 - **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted (section 9).** It wins 5 of 24 cases and loses 10. With the original optimum it wins all 24.
-- **A 2026 encyclopedia chapter by some of the same authors contradicts five of our choices (section 10)**, among them the squared `r` in Eq. (6) and the mutation trigger. It leaves out other parts, such as the bounds and the formula for `k`.
+- **A 2026 encyclopedia chapter by some of the same authors contradicts five of our choices (section 10)**, among them the squared `r` in Eq. (6) and the mutation trigger. It leaves out other parts, such as the bounds and the formula for `k`. BER-C, a version that follows the chapter, gives the same answer (*post hoc*): 5 wins, the same cases as BER-A, and 8 losses. Against random points in the inner half of the range, 1 of the 5 wins remains.
 - **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. One place could not be searched: MathWorks File Exchange refused access.
 
 **Source.** E.-S. M. El-kenawy, A. A. Abdelhamid, A. Ibrahim, S. Mirjalili, N. Khodadad, M. A. Al duailij, A. A. Alhussan, D. S. Khafaga, "Al-Biruni Earth Radius (BER) Metaheuristic Search Optimization Algorithm", *Computer Systems Science & Engineering* 45(2) (2023) 1917-1934, [doi:10.32604/csse.2023.032497](https://doi.org/10.32604/csse.2023.032497). Open access under CC BY 4.0 (p. 1917). All 18 pages were read. Equations, Algorithm 1 and Tables 1-8 were read from page images; extracted text served only as a cross-check. Page numbers are the journal's.
@@ -704,3 +704,100 @@ The exploration move is the same: its formula agrees (p. 4), and the missing for
 **Setup and rules:** the functions, shift, seeds, budgets, clipping, error and verdict rules of section 8, unchanged. No new hypotheses. Raw data go to `experiments/results/ber_c_raw.csv`; `ber_raw.csv` is not changed.
 
 **What it cannot show.** BER-C differs from BER-A in several things at once. If the results differ, the cause cannot be assigned to one of them. A loss is as valid a result as a win.
+
+### BER-C: results
+
+29 Dec 2026, **post hoc**. Run with `--ber-c`, same Python and NumPy as section 9. Raw data: `experiments/results/ber_c_raw.csv` (1440 runs); a second run gave an identical file. BER-A, BER-B and random search were also run again with the extended script: all 4320 rows equal `ber_raw.csv`.
+
+**Answer: no general advantage**, by the rule of section 8. With a shifted optimum, BER-C wins 5 of 24 cases and loses 8.
+
+| Shifted optimum, 24 cases | Win | Tie | Unclear | Loss |
+|---|---|---|---|---|
+| BER-A | 5 | 4 | 5 | 10 |
+| BER-B | 5 | 4 | 9 | 6 |
+| **BER-C** | **5** | **4** | **7** | **8** |
+
+- **30 dimensions:** the same verdict as BER-A and BER-B in all 12 cases, with the wins on Sphere (200 and 500) and Rosenbrock (all budgets).
+- **2 dimensions:** BER-C never wins either, with 8 losses and 4 unclear cases. Its verdict differs from BER-A in 4 cases: three losses become unclear, and one unclear case becomes a loss.
+- **Original optimum:** BER-C wins all 24 cases, like the other two, but its median error is larger than that of BER-A in every one of them. On Rosenbrock in 30 dimensions it stays at 28.7 with 30 000 evaluations, where BER-A reaches 6.77e-05.
+
+| Function | Dim | Budget | Median random | Median A | Median B | Median C | C: ratio [interval] | A | B | C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Sphere | 2 | 200 | 42.4 | 124 | 120 | 136 | 0.479 [0.26, 1] | loss | unclear | unclear |
+| Sphere | 2 | 500 | 14.2 | 62.1 | 97.4 | 72.5 | 0.263 [0.1, 0.343] | loss | loss | loss |
+| Sphere | 2 | 30000 | 0.301 | 2.54 | 0.868 | 0.601 | 0.6 [0.299, 1.3] | loss | unclear | unclear |
+| Sphere | 30 | 200 | 9.74e+04 | 8.06e+04 | 8.02e+04 | 7.86e+04 | 1.22 [1.16, 1.28] | win | win | win |
+| Sphere | 30 | 500 | 9.15e+04 | 7.65e+04 | 7.52e+04 | 7.58e+04 | 1.22 [1.13, 1.32] | win | win | win |
+| Sphere | 30 | 30000 | 5.88e+04 | 6.43e+04 | 6.15e+04 | 6.25e+04 | 0.94 [0.871, 1] | unclear | unclear | unclear |
+| Rosenbrock | 2 | 200 | 36.2 | 242 | 183 | 108 | 0.237 [0.125, 0.57] | loss | unclear | loss |
+| Rosenbrock | 2 | 500 | 18 | 55.2 | 55.3 | 58.3 | 0.389 [0.106, 0.674] | loss | unclear | loss |
+| Rosenbrock | 2 | 30000 | 0.333 | 2.89 | 2.42 | 1.71 | 0.254 [0.103, 0.441] | loss | loss | loss |
+| Rosenbrock | 30 | 200 | 6.86e+08 | 2.14e+08 | 2.12e+08 | 2.21e+08 | 3.07 [2.65, 3.47] | win | win | win |
+| Rosenbrock | 30 | 500 | 5.48e+08 | 2.05e+08 | 1.99e+08 | 2.1e+08 | 2.6 [2.42, 2.9] | win | win | win |
+| Rosenbrock | 30 | 30000 | 2.38e+08 | 1.5e+08 | 1.43e+08 | 1.44e+08 | 1.63 [1.41, 1.89] | win | win | win |
+| Rastrigin | 2 | 200 | 3.68 | 6.9 | 6.05 | 6.92 | 0.582 [0.516, 1] | unclear | unclear | unclear |
+| Rastrigin | 2 | 500 | 2.11 | 5.83 | 4.2 | 4.35 | 0.61 [0.361, 0.773] | loss | loss | loss |
+| Rastrigin | 2 | 30000 | 0.156 | 1.12 | 1.13 | 1.14 | 0.128 [0.0814, 0.268] | loss | loss | loss |
+| Rastrigin | 30 | 200 | 529 | 472 | 473 | 485 | 1.08 [1.06, 1.13] | unclear | unclear | unclear |
+| Rastrigin | 30 | 500 | 512 | 475 | 463 | 459 | 1.11 [1.08, 1.15] | unclear | unclear | unclear |
+| Rastrigin | 30 | 30000 | 418 | 410 | 411 | 413 | 1.01 [0.987, 1.04] | tie | tie | tie |
+| Ackley | 2 | 200 | 6.39 | 9.86 | 9.7 | 9.44 | 0.725 [0.641, 0.955] | loss | unclear | unclear |
+| Ackley | 2 | 500 | 4.52 | 7.08 | 7.49 | 7.98 | 0.612 [0.503, 0.738] | unclear | loss | loss |
+| Ackley | 2 | 30000 | 1.15 | 3.76 | 2.83 | 2.6 | 0.405 [0.305, 0.652] | loss | loss | loss |
+| Ackley | 30 | 200 | 21.1 | 20.8 | 20.8 | 20.8 | 1.01 [1.01, 1.01] | tie | tie | tie |
+| Ackley | 30 | 500 | 21 | 20.8 | 20.8 | 20.8 | 1.01 [1.01, 1.01] | tie | tie | tie |
+| Ackley | 30 | 30000 | 20.4 | 20.5 | 20.5 | 20.5 | 1 [0.998, 1] | tie | tie | tie |
+
+The ratio is random search divided by BER-C, as in section 9.
+
+**Do the wins hold against the inner half?** In 1 of 5 cases. BER-C still wins on Rosenbrock in 30 dimensions with 200 evaluations, by a factor of about 1.2. The other four wins become unclear: Sphere (200 and 500) and Rosenbrock (500 and 30 000). For BER-A, 2 of the same 5 remained.
+
+| Function | Dim | Budget | Centre, 1 evaluation | Median inner half | Median C | Centre / C [interval] | C | Inner half / C [interval] | C |
+|---|---|---|---|---|---|---|---|---|---|
+| Sphere | 2 | 200 | 6.25e+03 | 325 | 136 | 45.9 [24.6, 82.6] | win | 1.96 [1.59, 5.72] | win |
+| Sphere | 2 | 500 | 6.25e+03 | 271 | 72.5 | 86.2 [50.4, 158] | win | 4.48 [2.02, 6.03] | win |
+| Sphere | 2 | 30000 | 6.25e+03 | 227 | 0.601 | 1.2e+04 [4.45e+03, 2.15e+04] | win | 441 [162, 779] | win |
+| Sphere | 30 | 200 | 9.14e+04 | 7.1e+04 | 7.86e+04 | 1.16 [1.09, 1.2] | unclear | 0.874 [0.864, 0.956] | unclear |
+| Sphere | 30 | 500 | 9.14e+04 | 6.76e+04 | 7.58e+04 | 1.21 [1.15, 1.26] | win | 0.922 [0.853, 0.972] | unclear |
+| Sphere | 30 | 30000 | 9.14e+04 | 5.11e+04 | 6.25e+04 | 1.46 [1.43, 1.57] | win | 0.823 [0.778, 0.864] | loss |
+| Rosenbrock | 2 | 200 | 1.84e+06 | 33.9 | 108 | 1.97e+04 [6.36e+03, 3.13e+04] | win | 0.479 [0.174, 1.18] | unclear |
+| Rosenbrock | 2 | 500 | 1.84e+06 | 20.6 | 58.3 | 3.16e+04 [2.06e+04, 4.37e+04] | win | 0.379 [0.191, 0.631] | loss |
+| Rosenbrock | 2 | 30000 | 1.84e+06 | 3.08 | 1.71 | 1.08e+06 [6.74e+05, 2.43e+06] | win | 1.67 [1.36, 5.5] | win |
+| Rosenbrock | 30 | 200 | 2.44e+08 | 2.68e+08 | 2.21e+08 | 1.11 [1.04, 1.15] | unclear | 1.2 [1.12, 1.24] | win |
+| Rosenbrock | 30 | 500 | 2.44e+08 | 2.35e+08 | 2.1e+08 | 1.16 [1.1, 1.21] | win | 1.16 [1.07, 1.23] | unclear |
+| Rosenbrock | 30 | 30000 | 2.44e+08 | 1.39e+08 | 1.44e+08 | 1.69 [1.58, 1.82] | win | 0.976 [0.865, 1.09] | unclear |
+| Rastrigin | 2 | 200 | 44.4 | 4.15 | 6.92 | 6.42 [4.92, 11.4] | win | 0.632 [0.448, 1.02] | unclear |
+| Rastrigin | 2 | 500 | 44.4 | 2.56 | 4.35 | 10.2 [7.29, 16.5] | win | 0.633 [0.463, 0.803] | loss |
+| Rastrigin | 2 | 30000 | 44.4 | 1.02 | 1.14 | 39 [35.5, 44] | win | 0.909 [0.797, 1.03] | unclear |
+| Rastrigin | 30 | 200 | 555 | 450 | 485 | 1.14 [1.12, 1.21] | win | 0.945 [0.901, 0.97] | unclear |
+| Rastrigin | 30 | 500 | 555 | 429 | 459 | 1.21 [1.18, 1.24] | win | 0.941 [0.918, 0.967] | tie |
+| Rastrigin | 30 | 30000 | 555 | 370 | 413 | 1.34 [1.32, 1.36] | win | 0.891 [0.866, 0.91] | unclear |
+| Ackley | 2 | 200 | 21.4 | 12.6 | 9.44 | 2.27 [1.91, 2.73] | win | 1.33 [1.11, 1.67] | win |
+| Ackley | 2 | 500 | 21.4 | 11.8 | 7.98 | 2.68 [2.28, 2.94] | win | 1.45 [1.27, 1.62] | win |
+| Ackley | 2 | 30000 | 21.4 | 10.3 | 2.6 | 8.22 [6.81, 10] | win | 3.93 [3.29, 4.88] | win |
+| Ackley | 30 | 200 | 21.1 | 20.7 | 20.8 | 1.01 [1.01, 1.02] | tie | 0.997 [0.991, 0.999] | tie |
+| Ackley | 30 | 500 | 21.1 | 20.7 | 20.8 | 1.02 [1.01, 1.02] | tie | 0.994 [0.992, 0.998] | tie |
+| Ackley | 30 | 30000 | 21.1 | 20.2 | 20.5 | 1.03 [1.03, 1.04] | tie | 0.987 [0.983, 0.991] | tie |
+
+As in section 9, random points in the inner half cannot reach the shifted optimum. The wins against it in 2 dimensions therefore do not make BER-C better than random search over the full range.
+
+**Clipping and mutation**, medians over the four functions and 30 seeds:
+
+| Optimum | Dim | Budget | Clipped % | Mutation % | Runs with mutation | Iterations completed |
+|---|---|---|---|---|---|---|
+| shifted | 2 | 200 | 47 | 0 | 0 of 120 | 3 |
+| shifted | 2 | 500 | 46 | 5.2 | 120 of 120 | 9 |
+| shifted | 2 | 30000 | 41.6 | 11.7 | 120 of 120 | 596 |
+| shifted | 30 | 200 | 65.5 | 0 | 0 of 120 | 3 |
+| shifted | 30 | 500 | 66.8 | 4.8 | 120 of 120 | 10 |
+| shifted | 30 | 30000 | 67.4 | 11.7 | 120 of 120 | 596 |
+| original | 2 | 200 | 37 | 0 | 0 of 120 | 3 |
+| original | 2 | 500 | 31.5 | 4.4 | 120 of 120 | 10 |
+| original | 2 | 30000 | 25.1 | 11.6 | 120 of 120 | 596 |
+| original | 30 | 200 | 63.5 | 0 | 0 of 120 | 3 |
+| original | 30 | 500 | 63 | 4.6 | 120 of 120 | 10 |
+| original | 30 | 30000 | 61.3 | 11.7 | 120 of 120 | 596 |
+
+At 200 evaluations BER-C never mutates. The counter reaches 3 at the earliest after iteration 3, and the budget ends in iteration 4 before the mutated positions are evaluated.
+
+**Checks before the run**, on other seeds: those of section 9, and one for the individuals. A separate record per individual agreed with its own best, its counter and its position in every iteration, over 26 800 group changes and 8837 mutations. The check fails when the counter, or the counter and the own best, are left in place during the shuffle.
