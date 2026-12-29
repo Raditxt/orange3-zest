@@ -7,7 +7,7 @@ The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three m
 - **Text and pseudocode disagree (section 2)** on `k`, on the random factor in the move to the best solution, and on when to mutate. Missing altogether: bounds, how `x` is drawn, scalar or vector random numbers, and the use of the mutation probability.
 - **One iteration costs more than one evaluation per individual (section 4).** With the paper's 30 individuals and 500 iterations, BER needs 22 530 to 30 030 evaluations, not 15 000.
 - **With 200 evaluations only 2 to 4 iterations run (section 4)**, and mutation hardly gets a chance.
-- **The comparison is not a fresh experiment for three of the four competitors (section 5).** The PSO, WOA and GWO columns repeat numbers published in 2014 and 2016. For PSO and WOA they contradict the paper's own box plots.
+- **The numbers of three of the four competitors equal those in two earlier papers (section 5).** The PSO, WOA and GWO columns of Table 3 (pp. 1924-1925) match Table 5 of the 2014 GWO paper (PSO and GWO; page 14 of the accepted manuscript) and Table 6 of the 2016 WOA paper (PSO and WOA; p. 57). For PSO and WOA they contradict the paper's own box plots (Fig. 4, p. 1927).
 - **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted (section 9).** It wins 5 of 24 cases and loses 10. With the original optimum it wins all 24.
 - **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. One place could not be searched: MathWorks File Exchange refused access.
 
@@ -227,7 +227,7 @@ The function names are the usual ones; the paper prints only formulas. The formu
 
 **F6 depends on what the brackets mean.** Table 2 prints `([x_i + 0.5])^2`. With rounding down, every point with all coordinates in [-0.5, 0.5) is optimal, including the origin, and only whole numbers can occur. PSO's mean of 0.000102 is not possible then: the mean of 30 whole numbers is 0 or at least 1/30. Fig. 5(f) (p. 1928) also shows a gradual descent. *Inference:* the function used was `sum (x_i + 0.5)^2`, whose only optimum is at -0.5.
 
-*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir. The prototype in section 9 supports this for BER as we read it. It did not include F2-F4, F6 and F7.
+*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir ([note on the branch `spike/komodo-mlipir`](https://github.com/Raditxt/orange3-zest/blob/spike/komodo-mlipir/docs/research/komodo-mlipir.md#reading-these-numbers-with-care)). The prototype in section 9 supports this for BER as we read it. It did not include F2-F4, F6 and F7.
 
 ### The zero on F7 does not fit the function as printed
 
@@ -240,9 +240,9 @@ In Figs. 5(e)-(g), BER is nearly flat until about iteration 390-400 and then dro
 **Three of the four columns repeat earlier papers.** The means *and* standard deviations of all seven functions match, digit for digit:
 
 - PSO and WOA: Table 6 (p. 57) of [Mirjalili and Lewis 2016](https://doi.org/10.1016/j.advengsoft.2016.01.008), checked in [this copy](https://math.ucdavis.edu/~saito/data/PSO-ACO/mirjalili-lewis_whale-opt-alg.pdf).
-- GWO: Table 5 of [Mirjalili et al. 2014](https://doi.org/10.1016/j.advengsoft.2013.12.007), checked in the [Griffith University copy](http://hdl.handle.net/10072/66188).
+- GWO, and the same PSO numbers: Table 5 of [Mirjalili et al. 2014](https://doi.org/10.1016/j.advengsoft.2013.12.007), checked in the [Griffith University copy](http://hdl.handle.net/10072/66188). That copy is the accepted manuscript; the table is on page 14 of the PDF. The page number in the journal was not checked.
 
-Both papers are in the reference list ([27] and [25]), but the text presents the numbers as results of its own 30 runs. The source of the GA column was not found.
+Both papers are in the reference list ([27] and [25], p. 1933). Sec. 4.1 (p. 1923) says that the optimization algorithms were run 30 times for both scenarios. Sec. 4.2.1 (also p. 1923) introduces Table 3 as results achieved by BER and the other algorithms, and names no earlier source. *Inference:* read together, the two passages present the columns as results of the paper's own runs. The source of the GA column was not found.
 
 **Table 3 contradicts the paper's own Fig. 4 and Table 5.** *Inference:* the figure and the ANOVA table come from different runs than Table 3.
 
@@ -469,7 +469,7 @@ This says nothing about the authors' own implementation, which is not available.
 
 BER-B wins the same 5 cases, so the answer would not change. The six differences are all in 2 dimensions: five losses of BER-A are unclear for BER-B, and one unclear case is a loss.
 
-**Checks before the run**, on seeds outside the evidence: formulas against values worked out by hand, value 0 at every optimum, all evaluated positions inside the bounds, exactly the budget used (counted separately from the script's own counter), and the same seed giving the same result. The verdicts were recalculated from the raw data with separate code and agree.
+**Checks before the run**, on seeds outside the evidence: formulas against values worked out by hand, a value below 1e-12 at every optimum, all evaluated positions inside the bounds, exactly the budget used (counted separately from the script's own counter), and the same seed giving the same result.
 
 ### Shifted optimum
 
@@ -553,14 +553,15 @@ Each number is the median over the four functions and 30 seeds, BER-A / BER-B. "
 | original | 30 | 30000 | 49.7 / 49.4 | 23.4 / 23.2 | 524 / 525 |
 
 - **Clipping is common:** 20% to 71% of the evaluations in a run. The large values of `r` throw positions out of the range. Another way of handling bounds could therefore give other results. This was not tested.
-- **At 30 000 evaluations the search stagnates almost all the time.** Mutation is active in nearly every iteration and takes 22% to 24% of the budget. Runs stop after 523 to 532 of the 666 planned iterations, so the group sizes and `k` never reach their final values.
-- **At 200 evaluations mutation hardly runs**, as predicted in section 4.
+- **At 30 000 evaluations the search stagnates almost all the time.** Mutation is active in nearly every iteration and takes 22% to 24% of the budget. Runs complete 522 to 531 of the 666 planned iterations and stop during the next one, so the group sizes and `k` never reach their final values.
+- **At 200 evaluations mutation depends on the version and the case.** All runs complete 3 iterations and stop during the 4th. BER-A mutates in 75 of 120 runs with the shifted optimum in 2 dimensions, in 1 of 120 in 30 dimensions, and in none with the original optimum. Where it happens, it is in iteration 3 only and takes 17 evaluations (8.5%). BER-B never mutates.
+- **Stagnation is counted over completed iterations.** The mutation rule of section 8 is checked during iteration `t`. It compares the best fitness after iteration `t - 1` with the one after iteration `t - 3` (BER-A) or `t - 4` (BER-B), where iteration 0 is the first population. An improvement found earlier in iteration `t` itself does not count yet.
 
 ### Post hoc: do the wins in 30 dimensions come from searching?
 
 **Added after the results were known.** No hypothesis; the verdict words use the same rule but are only descriptive. Run with `--post-hoc`.
 
-In 30 dimensions, a point near the centre of the range can have a smaller error than a typical random point, even if the optimum is far from both. On Sphere this holds for any optimum inside the range. An algorithm can gain from that without finding anything. Two baselines that ignore the objective test this: the centre itself (one evaluation), and random search in the inner half of the range with the same budget. Most coordinates of the shifted optimum lie outside that inner half.
+In 30 dimensions, a point near the centre of the range can have a smaller error than a typical random point, even if the optimum is far from both. On Sphere this holds for any optimum inside the range. An algorithm can gain from that without finding anything. Two baselines that ignore the objective test this: the centre itself (one evaluation), and random search in the inner half of the range with the same budget. In both 2 and 30 dimensions, random points in that inner half cannot reach the shifted optimum: 1 of its 2 and 19 of its 30 coordinates lie outside.
 
 | Function | Dim | Budget | Centre, 1 evaluation | Median inner half | Median A | Centre / A [interval] | A | Inner half / A [interval] | A |
 |---|---|---|---|---|---|---|---|---|---|
@@ -577,11 +578,30 @@ In 30 dimensions, a point near the centre of the range can have a smaller error 
 | Ackley | 30 | 500 | 21.1 | 20.7 | 20.8 | 1.02 [1.01, 1.02] | tie | 0.995 [0.992, 0.997] | tie |
 | Ackley | 30 | 30000 | 21.1 | 20.2 | 20.5 | 1.03 [1.03, 1.03] | tie | 0.984 [0.983, 0.99] | tie |
 
-- **On Sphere, the wins are no better than points near the centre.** Random search in the inner half has the lower median error at every budget, and at 30 000 evaluations BER-A clearly loses to it.
+- **On Sphere, the wins are no better than random points in the inner half.** Those have the lower median error at every budget, and at 30 000 evaluations BER-A clearly loses to them. BER-A does beat the centre itself at 500 and 30 000 evaluations, by a factor of 1.19 and 1.42; at 200 the verdict is unclear.
 - **On Rosenbrock, part of the win remains.** BER-A beats the inner half at 200 and 500 evaluations by a factor of about 1.2, and ties at 30 000.
 - *Inference:* most of BER-A's advantage in 30 dimensions comes from where its points lie, not from learning where the optimum is. The errors support this: on shifted Sphere, 30 000 evaluations lower its median only from 8.06e+04 to 6.43e+04.
 
-In 2 dimensions the inner half is not a useful baseline, because it cannot reach the optimum. Those rows are printed by the script but left out here.
+**The same comparison in 2 dimensions:**
+
+| Function | Dim | Budget | Centre, 1 evaluation | Median inner half | Median A | Centre / A [interval] | A | Inner half / A [interval] | A |
+|---|---|---|---|---|---|---|---|---|---|
+| Sphere | 2 | 200 | 6.25e+03 | 325 | 124 | 51 [39.7, 89.4] | win | 2.46 [1.81, 5.14] | win |
+| Sphere | 2 | 500 | 6.25e+03 | 271 | 62.1 | 101 [43.5, 203] | win | 4.96 [2.14, 8.95] | win |
+| Sphere | 2 | 30000 | 6.25e+03 | 227 | 2.54 | 2.48e+03 [1.5e+03, 7.32e+03] | win | 89.5 [54.1, 268] | win |
+| Rosenbrock | 2 | 200 | 1.84e+06 | 33.9 | 242 | 7.66e+03 [2.14e+03, 3.58e+04] | win | 0.331 [0.0414, 0.78] | loss |
+| Rosenbrock | 2 | 500 | 1.84e+06 | 20.6 | 55.2 | 3.37e+04 [2.52e+04, 5.82e+04] | win | 0.531 [0.257, 0.802] | loss |
+| Rosenbrock | 2 | 30000 | 1.84e+06 | 3.08 | 2.89 | 6.39e+05 [3.32e+05, 8.91e+05] | win | 1.54 [0.799, 1.87] | unclear |
+| Rastrigin | 2 | 200 | 44.4 | 4.15 | 6.9 | 6.44 [5.07, 16.5] | win | 0.597 [0.432, 1.02] | unclear |
+| Rastrigin | 2 | 500 | 44.4 | 2.56 | 5.83 | 7.64 [6.12, 11.4] | win | 0.544 [0.364, 0.756] | loss |
+| Rastrigin | 2 | 30000 | 44.4 | 1.02 | 1.12 | 39.5 [33.1, 42.4] | win | 0.94 [0.797, 0.982] | unclear |
+| Ackley | 2 | 200 | 21.4 | 12.6 | 9.86 | 2.17 [2.02, 2.73] | win | 1.31 [1.11, 1.54] | win |
+| Ackley | 2 | 500 | 21.4 | 11.8 | 7.08 | 3.03 [2.17, 3.84] | win | 1.58 [1.21, 2.18] | win |
+| Ackley | 2 | 30000 | 21.4 | 10.3 | 3.76 | 5.69 [5.06, 6.23] | win | 2.76 [2.44, 2.97] | win |
+
+- **Against the inner half, BER-A wins 6, loses 3 and is unclear in 3 cases.** The wins are on Sphere and Ackley at all budgets, the losses on Rosenbrock (200 and 500) and Rastrigin (500). It beats the centre in all 12.
+- **These wins do not make BER-A better than random search.** Over the full range, which does contain the optimum, random search is never beaten in 2 dimensions (10 losses, 2 unclear).
+- **The inner half has a lowest possible error.** On Sphere in 2 dimensions it is 225 (*computed here*), and at 30 000 evaluations its median is already 227. More budget cannot help it there, while BER-A can go lower.
 
 ### Limits
 
