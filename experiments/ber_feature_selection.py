@@ -13,8 +13,12 @@ The datasets are not in the repo; DATA is the folder they were downloaded to.
 
 import os
 
-for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
-    os.environ[name] = "1"  # one thread per process; the processes run in parallel
+# One thread per process; the processes run in parallel. Must stay above the imports:
+# NumPy reads these when it is loaded. Written out, because ruff allows assignments to
+# os.environ before imports, but not a loop (E402).
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+os.environ["MKL_NUM_THREADS"] = "1"
+os.environ["OMP_NUM_THREADS"] = "1"
 
 import csv
 import sys
@@ -493,84 +497,139 @@ def verdict(d):
     return middle, low, high, word
 
 
-def report():
+METHODS = (*SEARCHES, "Rank-CV", "Rank, same number", "all columns")
+OPPONENTS = ("random", "random size", "Rank-CV", "all columns", "BER-C", "Rank, same number")
+MEDIAN_TABLES = (  # title, field of the raw data, digits
+    ("Accuracy on the test part, %", "accuracy", 1),
+    ("Selected columns", "columns", 1),
+    ("Seconds per selection", "seconds", 2),
+    ("Error in the cross-validation, %", "cv_error_percent", 1),
+    ("Different subsets tried", "distinct_subsets", 0),
+    ("Evaluations without any column", "empty_subsets", 0),
+)
+
+
+def read_records():
+    """(dataset, budget, method) -> the 30 rows of the raw data, sorted by split."""
     records = {}
     with open(RAW, newline="", encoding="utf-8") as file:
         for r in csv.DictReader(file):
             records.setdefault((r["dataset"], r["budget"], r["method"]), []).append(r)
+    for rows in records.values():
+        rows.sort(key=lambda r: int(r["split"]))
+        assert [int(r["split"]) for r in rows] == list(SEEDS)
+    return records
 
-    def column(name, budget, method, field):
-        key = (name, "" if method in ("Rank-CV", "all columns") else str(budget), method)
-        found = sorted(records[key], key=lambda r: int(r["split"]))
-        assert [int(r["split"]) for r in found] == list(SEEDS)
-        return np.array([float(r[field]) for r in found])
 
-    def accuracy(name, budget, method):
-        return 100 - 100 * (column(name, budget, method, "test_wrong")
-                            / column(name, budget, method, "test_rows"))
+def rows_of(records, name, budget, method):
+    """Rank-CV and all columns have no budget: the same rows for both budgets."""
+    return records[name, "" if method in ("Rank-CV", "all columns") else str(budget), method]
 
-    methods = (*SEARCHES, "Rank-CV", "Rank, same number", "all columns")
-    opponents = methods[2:5] + ("all columns", "BER-C", "Rank, same number")
+
+def column(records, name, budget, method, field):
+    """One value per split. "accuracy" is exact, not the rounded one in the file."""
+    if field == "accuracy":
+        return 100 - 100 * (column(records, name, budget, method, "test_wrong")
+                            / column(records, name, budget, method, "test_rows"))
+    return np.array([float(r[field]) for r in rows_of(records, name, budget, method)])
+
+
+def difference(records, name, budget, opponent):
+    """Accuracy of BER-A minus that of the opponent, one value per split."""
+    return (column(records, name, budget, "BER-A", "accuracy")
+            - column(records, name, budget, opponent, "accuracy"))
+
+
+def print_table(header, cell):
+    """One row per dataset; cell(dataset, method) gives the text."""
+    print("| Dataset |", " | ".join(header), "|\n" + "|---" * (len(header) + 1) + "|")
+    for name in DATASETS:
+        print(f"| {name} |", " | ".join(cell(name, m) for m in header), "|")
+
+
+def print_medians(records, budget, title, field, digits):
+    print(f"\n{title} (median of 30 splits)\n")
+    print_table(METHODS, lambda name, m:
+                f"{np.median(column(records, name, budget, m, field)):.{digits}f}")
+
+
+def print_verdicts(records, budget):
+    """Returns the verdicts: opponent -> one word per dataset."""
+    words = {m: [] for m in OPPONENTS}
+
+    def cell(name, m):
+        middle, low, high, word = verdict(np.round(difference(records, name, budget, m), 9))
+        words[m].append(word)
+        return f"{middle:+.1f} [{low:+.1f}, {high:+.1f}] {word}"
+
+    print("\nAccuracy of BER-A minus opponent, points: median [interval] verdict\n")
+    print_table(OPPONENTS, cell)
+    return words
+
+
+def corrected_interval(d, n_search, n_test):
+    """Nadeau and Bengio 2003: mean, 95% interval for overlapping splits."""
+    half = t.ppf(0.975, len(d) - 1) * np.sqrt(
+        (1 / len(d) + n_test / n_search) * d.var(ddof=1))
+    return d.mean(), d.mean() - half, d.mean() + half
+
+
+def print_corrected(records, budget):
+    def cell(name, m):
+        n_test = column(records, name, budget, "BER-A", "test_rows")[0]
+        middle, low, high = corrected_interval(difference(records, name, budget, m),
+                                               SHAPES[name][0] - n_test, n_test)
+        return f"{middle:+.1f} [{low:+.1f}, {high:+.1f}]"
+
+    print("\nMean and corrected 95% interval (decides nothing)\n")
+    print_table(OPPONENTS, cell)
+
+
+def print_counts(words):
+    print("\n| Opponent | win | tie | unclear | loss |\n|---|---|---|---|---|")
+    for m in OPPONENTS:
+        print(f"| {m} |", " | ".join(str(words[m].count(w))
+                                      for w in ("win", "tie", "unclear", "loss")), "|")
+
+
+def print_answer(words):
+    """The four conditions of section 8.5."""
+    passed = [words[m].count("win") >= 4 and "loss" not in words[m]
+              for m in ("random", "random size")]
+    passed += [words[m].count("loss") <= 2 for m in ("Rank-CV", "all columns")]
+    print("\nConditions (random, random size, Rank-CV, all columns):", passed)
+    print("BER-A:", "PASS" if all(passed) else "DOES NOT PASS")
+
+
+def print_mutation(records, budget):
+    share = [np.median(100 * column(records, name, budget, m, "mutation_evaluations") / budget)
+             for name in DATASETS for m in ("BER-A", "BER-C")]
+    print("\nMutation, % of evaluations (A, C per dataset):", np.round(share, 1).tolist())
+
+
+def print_noise_columns(records, budget):
+    """The last 19 of the 40 columns of Waveform are noise."""
+    counts = {}
+    for m in METHODS:
+        bits = np.array([[c == "1" for c in r["selected"]]
+                         for r in rows_of(records, "Waveform", budget, m)])
+        counts[m] = f"{bits[:, 21:].sum(1).mean():.1f} of {bits.sum(1).mean():.1f}"
+    print("Waveform, mean number of noise columns among the selected:", counts)
+
+
+def report():
+    records = read_records()
     for budget in sorted(BUDGETS, reverse=True):
         print(f"\n#### {budget} evaluations")
-        for title, field, digits in (
-            ("Accuracy on the test part, %", None, 1),
-            ("Selected columns", "columns", 1),
-            ("Seconds per selection", "seconds", 2),
-            ("Error in the cross-validation, %", "cv_error_percent", 1),
-            ("Different subsets tried", "distinct_subsets", 0),
-            ("Evaluations without any column", "empty_subsets", 0),
-        ):
-            print(f"\n{title} (median of 30 splits)\n")
-            print("| Dataset |", " | ".join(methods), "|\n" + "|---" * (len(methods) + 1) + "|")
-            for name in DATASETS:
-                values = [accuracy(name, budget, m) if field is None
-                          else column(name, budget, m, field) for m in methods]
-                print(f"| {name} |", " | ".join(f"{np.median(v):.{digits}f}" for v in values), "|")
-
-        print("\nAccuracy of BER-A minus opponent, points: median [interval] verdict\n")
-        print("| Dataset |", " | ".join(opponents), "|\n" + "|---" * (len(opponents) + 1) + "|")
-        words = {m: [] for m in opponents}
-        corrected = {}
-        for name in DATASETS:
-            cells = []
-            for m in opponents:
-                d = accuracy(name, budget, "BER-A") - accuracy(name, budget, m)
-                middle, low, high, word = verdict(np.round(d, 9))
-                words[m].append(word)
-                cells.append(f"{middle:+.1f} [{low:+.1f}, {high:+.1f}] {word}")
-                # Nadeau and Bengio 2003: mean, 95% interval for overlapping splits
-                n_test = column(name, budget, "BER-A", "test_rows")[0]
-                share = n_test / (SHAPES[name][0] - n_test)
-                half = t.ppf(0.975, len(d) - 1) * np.sqrt((1 / len(d) + share) * d.var(ddof=1))
-                corrected[name, m] = f"{d.mean():+.1f} [{d.mean() - half:+.1f}, {d.mean() + half:+.1f}]"
-            print(f"| {name} |", " | ".join(cells), "|")
-        print("\nMean and corrected 95% interval (decides nothing)\n")
-        print("| Dataset |", " | ".join(opponents), "|\n" + "|---" * (len(opponents) + 1) + "|")
-        for name in DATASETS:
-            print(f"| {name} |", " | ".join(corrected[name, m] for m in opponents), "|")
-
-        print("\n| Opponent | win | tie | unclear | loss |\n|---|---|---|---|---|")
-        for m in opponents:
-            print(f"| {m} |", " | ".join(str(words[m].count(w))
-                                          for w in ("win", "tie", "unclear", "loss")), "|")
+        for title, field, digits in MEDIAN_TABLES:
+            print_medians(records, budget, title, field, digits)
+        words = print_verdicts(records, budget)
+        print_corrected(records, budget)
+        print_counts(words)
         if budget == MAIN_BUDGET:
-            passed = [words[m].count("win") >= 4 and "loss" not in words[m]
-                      for m in ("random", "random size")]
-            passed += [words[m].count("loss") <= 2 for m in ("Rank-CV", "all columns")]
-            print("\nConditions (random, random size, Rank-CV, all columns):", passed)
-            print("BER-A:", "PASS" if all(passed) else "DOES NOT PASS")
-
-        mutation = [np.median(100 * column(name, budget, m, "mutation_evaluations") / budget)
-                    for name in DATASETS for m in ("BER-A", "BER-C")]
-        print("\nMutation, % of evaluations (A, C per dataset):", np.round(mutation, 1).tolist())
-        noise_share = {}
-        for m in methods:
-            key = "" if m in ("Rank-CV", "all columns") else str(budget)
-            bits = np.array([[c == "1" for c in r["selected"]]
-                             for r in records["Waveform", key, m]])
-            noise_share[m] = f"{bits[:, 21:].sum(1).mean():.1f} of {bits.sum(1).mean():.1f}"
-        print("Waveform, mean number of noise columns among the selected:", noise_share)
+            print_answer(words)
+        print_mutation(records, budget)
+        print_noise_columns(records, budget)
 
 
 if __name__ == "__main__":

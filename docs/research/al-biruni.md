@@ -11,7 +11,7 @@ The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three m
 - **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted.** Three versions were tested on 24 cases. BER-A and BER-B follow the 2023 paper (section 9), BER-C follows a 2026 encyclopedia chapter (section 10, *post hoc*). Each wins the same 5 cases, and they lose 10, 6 and 8. Against random points in the inner half of the range, 2 of the 5 wins of BER-A and 1 of the 5 of BER-C remain (*post hoc*). With the original optimum, all three win all 24.
 - **That 2026 chapter, by some of the same authors, contradicts five of our choices (section 10)**, among them the squared `r` in Eq. (6) and the mutation trigger. It leaves out other parts, such as the bounds and the formula for `k`.
 - **None of the three versions reproduces the paper's exact zeros (section 11, *post hoc*).** Only Sphere and Rosenbrock can be compared. BER-A and BER-B come closest, with means of about 3.6e-12 and 3.0e-04. BER-C is further away, with 4.0e-08 and 28.7. Being close would not show that BER is good, because both optima lie where its formulas favour them.
-- **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. MathWorks File Exchange was checked as well, and BER is not there.
+- **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. BER was not found on MathWorks File Exchange either (its own search, term "biruni", 29 Dec 2026).
 
 **Source.** E.-S. M. El-kenawy, A. A. Abdelhamid, A. Ibrahim, S. Mirjalili, N. Khodadad, M. A. Al duailij, A. A. Alhussan, D. S. Khafaga, "Al-Biruni Earth Radius (BER) Metaheuristic Search Optimization Algorithm", *Computer Systems Science & Engineering* 45(2) (2023) 1917-1934, [doi:10.32604/csse.2023.032497](https://doi.org/10.32604/csse.2023.032497). Open access under CC BY 4.0 (p. 1917). All 18 pages were read. Equations, Algorithm 1 and Tables 1-8 were read from page images; extracted text served only as a cross-check. Page numbers are the journal's.
 
@@ -310,7 +310,7 @@ Searched on 29 Dec 2026:
 | GitHub, repository and code search | Only citations of the paper, no implementation |
 | Zenodo | No code by these authors. A [record](https://zenodo.org/records/10427622) with BER in its title is by someone else, about scene image classification; its files were not opened |
 | MathWorks File Exchange, through a web search | BER not found, although other algorithms co-authored by El-kenawy are there |
-| MathWorks File Exchange, [its own search](https://www.mathworks.com/matlabcentral/fileexchange/?q=biruni) | **Checked, BER is not there.** The one result for "biruni" is an unrelated calendar converter |
+| MathWorks File Exchange, [its own search](https://www.mathworks.com/matlabcentral/fileexchange/?q=biruni) | **BER not found**, search term "biruni", 29 Dec 2026. The one result is an unrelated calendar converter |
 
 So "not found" is not proof that no code exists. The remaining option is asking the corresponding author (address on p. 1917).
 

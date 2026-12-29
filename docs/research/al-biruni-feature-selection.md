@@ -7,12 +7,12 @@ Sections 1-6 describe the paper. Section 7 is the proposal for a test of our own
 - **Test data (section 2).** Fig. 2 (p. 5) keeps a test fold out of the selection. The text (pp. 7-8) describes 10-fold cross-validation and no separate test set. **Unresolved** which one was used.
 - **Movement (section 3).** The formulas are those of BER-A: `r` squared, `k` starting at 1, and mutation after two iterations without improvement. BER-C differs in all three.
 - **Setup (section 4).** Five small datasets with 9 to 22 columns (the abstract says seven, but only five are listed and reported), eight other metaheuristics, no random search and no "all features" baseline.
-- **Results (section 4).** All 45 standard deviations are inconsistent with the best and worst values printed for the same runs. Three average fitness values are lower than the best one of the same runs. The average error on the two-class datasets is 0.63 to 0.79, worse than always guessing the larger class.
+- **Results (section 4).** All 45 standard deviations are inconsistent with the printed best and worst values, and three average fitness values are lower than the printed best one. Both assume that the tables describe the same runs, which the paper does not say. The average error on the two-class datasets is 0.63 to 0.79, worse than always guessing the larger class.
 - **Code (section 5).** No code by the authors was found. Someone else has published an implementation under the MIT licence; its code was not opened.
 - **Licence (section 5).** The article says CC BY-NC-ND 4.0, the eScholarship cover says CC BY 4.0.
 - **Our own choice of range decides whether BER can search at all (section 7.2).** In a narrow range, nearly every step around the best solution keeps all columns or none. The mutation of BER-A does so in any range.
-- **Our own test (sections 8 and 9): BER-A does not pass.** On six UCI datasets, with 5000 evaluations and k-NN, it never beats random search: 0 wins, 5 ties and 1 unclear against plain random search, 0 wins, 3 ties and 3 unclear against random search with random sizes. A pass needed 4 wins against each. The rules were committed before the run.
-- **Orange's Rank with cross-validation is the simpler choice (section 9).** BER-A does not beat it on any dataset and loses by 5 points on Waveform. Rank-CV needs less than 0.4 seconds, BER-A 8 to 22.
+- **Our own test (sections 8 and 9): BER-A does not pass.** On six UCI datasets, with 5000 evaluations and k-NN, it never beats random search: 0 wins, 5 ties and 1 unclear against plain random search, 0 wins, 3 ties and 3 unclear against random search with random sizes. A pass needed 4 wins against each. The rules were committed before the run. The verdicts on SPECT depend on how equal distances are resolved; the answer does not (9.6).
+- **Orange's Rank with cross-validation is the simpler choice (section 9).** Under the committed rules BER-A does not beat it on any dataset, and it loses by 5 points on Waveform. With scikit-learn's handling of equal distances it wins on SPECT (*post hoc*, 9.6). Rank-CV needs less than 0.4 seconds, BER-A 8 to 22.
 
 **Source.** E.-S. M. El-Kenawy, N. Khodadadi, M. M. Eid, E. Khodadadi, E. Khodadadi, D. S. Khafaga, A. A. Alhussan, A. Ibrahim, M. Saber, "Improved cancer detection through feature selection using the binary Al Biruni Earth radius algorithm", *Scientific Reports* 15 (2025) 9483, [doi:10.1038/s41598-025-92187-2](https://doi.org/10.1038/s41598-025-92187-2). Read in the [eScholarship copy](https://escholarship.org/uc/item/86k2r6mk), which adds a cover page. All 19 article pages and the cover were read as page images. Equations, Algorithm 1 and Tables 1-11 were read from enlarged images; extracted text served only as a cross-check. Page numbers are the article's own (p. 1-19).
 
@@ -214,7 +214,7 @@ All *computed here* from the printed tables. They show that printed numbers do n
 - **The ANOVA (Table 10, p. 14) uses 10 values per algorithm, not 30.** Its 89 degrees of freedom mean 90 values for nine algorithms. The histogram (Fig. 12, p. 15) also shows 10 per algorithm, and so does the heatmap (Fig. 13, p. 16). Reading the values from Figs. 11 and 12 reproduces the table: residual sum of squares 0.00279 (printed 0.002794) and F = 28.9 (printed 28.74).
 - **It therefore covers one dataset, SpacetEW.** The caption of Table 10 does not say so.
 - **The Wilcoxon p-values (Table 11, p. 14) do not fit 10 values.** The smallest exact two-sided p-value with 10 pairs is 0.00195, and 38 of the 40 printed values are below that. With 30 pairs they would be possible. **Unresolved** how many runs were used.
-- **The p-values repeat.** The 40 cells hold only six different numbers, and six of the eight columns have one value for all five datasets. Table 3 has very different gaps between the algorithms, including ties. Real test results would hardly agree like this.
+- **The p-values repeat.** The 40 cells hold only six different numbers, and six of the eight columns have one value for all five datasets. Repeated p-values are possible in a Wilcoxon test: it uses only the ranks and signs of the differences, so different data can give the same value.
 - **The text (p. 14) says that every p-value is below 0.005.** Two are not: bMVO on Coimbra (0.0376) and on Lymphography (0.0478).
 
 ### Text against tables
@@ -624,7 +624,7 @@ Downloaded on 29 Dec 2026 to a folder outside the repo. All six UCI pages give t
 
 ## 9. Results
 
-Run once on 29 Dec 2026, after the rules (commit `536e942`) and the code (commit `9d8f485`). 1800 cases, 3.96 million evaluations, 34.4 minutes with 6 processes. Python 3.12.12, Orange 3.40.0, NumPy 2.1.3, scikit-learn 1.5.2. Raw data: `experiments/results/ber_fs_raw.csv`, 2160 rows; `--report` prints all tables from it. The verdicts at the main budget were calculated a second time from the raw data with separate code, with the same result.
+Run once on 29 Dec 2026, after the rules (commit `536e942`) and the code (commit `9d8f485`). 1800 cases, 3.96 million evaluations, 34.4 minutes with 6 processes. Python 3.12.12, Orange 3.40.0, NumPy 2.1.3, scikit-learn 1.5.2. Raw data: `experiments/results/ber_fs_raw.csv`, 2160 rows. From it, `ber_feature_selection.py --report` prints the tables of 9.2 to 9.4 except the fitness and clipping tables in 9.3, and also the different subsets, empty selections, mutation share and noise columns quoted in 9.3 and the corrected intervals of 9.7. `ber_fs_posthoc.py` prints the fitness and clipping tables and 9.6. Neither script prints the tables of 9.1 and 9.5. The verdicts at the main budget were calculated a second time from the raw data with separate code, with the same result.
 
 **Answer: BER-A does not pass.** On these data there is no reason to prefer it to random search for selecting columns.
 
@@ -637,7 +637,7 @@ Run once on 29 Dec 2026, after the rules (commit `536e942`) and the code (commit
 | Same seed | same result, apart from the time |
 | Test part not used for selecting | replacing the test rows and shuffling their classes changes no selection, only the final value |
 | Wine, all 8191 subsets | no method reports a fitness below the true minimum |
-| Sonar with shuffled classes, 40 splits, random search | 50.2% error on the test part, the level of guessing, against 40.8% in the cross-validation that guided the search |
+| Sonar with shuffled classes, 40 splits, random search | 50.2% error on the test part, the level of guessing, against 40.8% in the cross-validation that guided the search. **Only plain random search with 500 evaluations, and only on Sonar.** BER was not run with shuffled classes |
 
 A first version of these checks was invalid: replaced data stayed in the worker processes and reached later checks. It was corrected before the commit. The main run never replaces data.
 
@@ -656,6 +656,8 @@ Accuracy of BER-A minus accuracy of the opponent on the test part, in percentage
 
 The interval of Spambase against Rank-CV starts slightly below -2, so it is not a tie.
 
+**The SPECT row depends on how equal distances are resolved.** With scikit-learn's k-NN on the test part, 4 of its 6 verdicts change, and Rank-CV goes from unclear to a win for BER-A. No verdict changes on the other datasets, and BER-A still does not pass (*post hoc*, both versions in 9.6).
+
 | Condition (8.5) | Win / tie / unclear / loss | Met? |
 |---|---|---|
 | random: at least 4 wins, no loss | 0 / 5 / 1 / 0 | **no** |
@@ -663,7 +665,7 @@ The interval of Spambase against Rank-CV starts slightly below -2, so it is not 
 | Rank-CV: not a loss on at least 4 | 0 / 2 / 3 / 1 | yes |
 | all columns: not a loss on at least 4 | 1 / 2 / 3 / 0 | yes |
 
-- **Not a matter of the noisy datasets.** Vehicle, Waveform and Spambase have large test parts or narrow intervals, and there BER-A ties with both random searches. Even wins on SPECT and Sonar would not have been enough.
+- **Not a matter of the noisy datasets.** A win needs a median of at least 2 points. Against both random searches, the median is between -1.0 and +0.3 on Vehicle, Waveform and Spambase, and at most 1.6 on any dataset. This does not depend on the width of the intervals, while the word "tie" does (9.7). Even wins on SPECT and Sonar would not have been enough.
 - **BER-C** gives the same picture: no win for either version, 4 ties and 2 unclear.
 
 ### 9.3 Accuracy, number of columns and time
@@ -714,8 +716,41 @@ Medians of 30 splits, 5000 evaluations. "Rank, same number" uses the number that
 | Spambase | 9.9 | 9.9 | 9.5 | 9.9 | 9.6 | 11.6 | 13.6 |
 | Sonar | 12.8 | 12.4 | 12.4 | 12.8 | 15.9 | 17.9 | 21.4 |
 
-- **BER does not search better either.** The cross-validation error it reaches is within about 1.2 points of plain random search on every dataset, sometimes above and sometimes below.
-- **Part of the budget is wasted.** About 9% of the evaluations of BER-A select no column at all (about 2% for BER-C), and only about 2600 to 2700 of its 5000 subsets are different. Mutation, which can only select all or nothing in BER-A (7.2), takes 22% of the budget. BER-A is slightly faster than random search only because an empty selection needs no k-NN.
+**Fitness of the chosen subset** (7.3; lower is better)
+
+| Dataset | BER-A | BER-C | random | random size | Rank-CV | all columns |
+|---|---|---|---|---|---|---|
+| Vehicle | 0.2536 | 0.2547 | 0.2561 | 0.2564 | 0.2790 | 0.3093 |
+| SPECT | 0.1365 | 0.1372 | 0.1365 | 0.1378 | 0.1685 | 0.2069 |
+| Ionosphere | 0.0902 | 0.1044 | 0.1041 | 0.0816 | 0.1018 | 0.1676 |
+| Waveform | 0.1943 | 0.1968 | 0.1977 | 0.1984 | 0.1689 | 0.2615 |
+| Spambase | 0.1028 | 0.1035 | 0.0990 | 0.1037 | 0.0975 | 0.1446 |
+| Sonar | 0.1308 | 0.1266 | 0.1276 | 0.1296 | 0.1605 | 0.2217 |
+
+**Splits in which the fitness of BER-A is better / equal / worse**
+
+| Dataset | random | random size | BER-C |
+|---|---|---|---|
+| Vehicle | 12 / 0 / 18 | 18 / 1 / 11 | 9 / 2 / 19 |
+| SPECT | 12 / 2 / 16 | 18 / 5 / 7 | 15 / 3 / 12 |
+| Ionosphere | 29 / 1 / 0 | 3 / 1 / 26 | 28 / 0 / 2 |
+| Waveform | 17 / 0 / 13 | 20 / 0 / 10 | 10 / 0 / 20 |
+| Spambase | 16 / 0 / 14 | 19 / 0 / 11 | 15 / 0 / 15 |
+| Sonar | 7 / 0 / 23 | 10 / 1 / 19 | 11 / 0 / 19 |
+
+**Clipped positions, % of evaluations.** A position counts if at least one of its coordinates lay outside [-6, 6]. How many coordinates were clipped was not stored.
+
+| Dataset | BER-A | BER-C | random | random size |
+|---|---|---|---|---|
+| Vehicle | 59.8 | 71.2 | 0.0 | 0.0 |
+| SPECT | 60.6 | 71.5 | 0.0 | 0.0 |
+| Ionosphere | 61.8 | 71.3 | 0.0 | 0.0 |
+| Waveform | 62.3 | 71.6 | 0.0 | 0.0 |
+| Spambase | 63.0 | 71.3 | 0.0 | 0.0 |
+| Sonar | 62.8 | 71.5 | 0.0 | 0.0 |
+
+- **BER shows no consistent advantage as a search.** Against plain random search, BER-A reaches a better fitness on Ionosphere in 29 of 30 splits (one is equal), but a worse one on Sonar in 23 of 30. The other four datasets are mixed. On Ionosphere, random search with random sizes is in turn better than BER-A in 26 of 30. The median cross-validation error of BER-A is within about 1.2 points of plain random search on every dataset.
+- **Part of the budget is wasted.** About 9% of the evaluations of BER-A select no column at all (about 2% for BER-C), and only about 2600 to 2700 of its 5000 subsets are different. Mutation, which can only select all or nothing in BER-A (7.2), takes 22% of the budget. BER-A is slightly faster than random search. *Inference:* mainly because an empty selection needs no k-NN; this was not tested.
 - **All searches fit to chance.** For BER-A, the error on the test part is 3 to 5 points higher than in the cross-validation. For all columns, where nothing is chosen, the difference is between -2.3 and 1.1.
 - **Waveform shows what was chosen.** BER-A keeps 7.3 of the 19 pure noise columns on average (21.8 columns in total), random search 7.0 of 22.1, and Rank-CV 0.2 of 14.5.
 
@@ -748,14 +783,53 @@ No win against either random search here (3 ties and 3 unclear, 4 ties and 2 unc
 | Sonar | +0.0 [-3.2, +1.6] unclear | -1.6 [-3.2, +0.0] unclear | +0.0 [-1.6, +3.2] unclear |
 
 - Selecting columns can help k-NN here: Rank-CV wins on three datasets against all columns and loses on none.
-- Rank-CV is not better everywhere. On SPECT it loses to random search. Rank scores each column on its own, so it cannot see columns that are useful only together; whether that is the reason here was not tested.
+- Rank-CV is not better everywhere. On SPECT it loses to random search, also with scikit-learn's handling of equal distances (-3.1 [-6.2, -2.5]). Rank scores each column on its own, so it cannot see columns that are useful only together; whether that is the reason here was not tested.
 
-### 9.6 Limits
+### 9.6 Post hoc: equal distances on SPECT
 
-- **The splits overlap.** The 30 splits of a dataset reuse the same rows, so the differences are not independent and the intervals are too narrow. They describe other splits of the same data, not new data. With the correction of Nadeau and Bengio (7.7), every 95% interval of BER-A against every opponent contains 0, including its win and its losses. That correction is very cautious on Waveform and Spambase, where the test part is eight to nine times the training part. `--report` prints these intervals. The conclusion does not rest on them: it is the *absence* of wins, and too narrow intervals make wins easier, not harder.
+*Post hoc*: calculated after the results were known. It does not replace the verdicts in 9.2.
+
+SPECT has only 0/1 columns, so many training rows are equally far from a test row. Our rule takes the row that comes first (8.3); scikit-learn may take another one. Here the subsets already chosen were scored again on the test part with scikit-learn's k-NN. **The searches were not repeated**: they still used our rule inside the cross-validation, so this shows the effect on the final value only.
+
+SPECT, BER-A minus opponent, 5000 evaluations:
+
+| Opponent | Our rule (counts) | scikit-learn (*post hoc*) | Changed? |
+|---|---|---|---|
+| random | +0.0 [-1.2, +1.2] tie | -0.6 [-2.5, +0.0] unclear | yes |
+| random size | +1.2 [-1.2, +3.7] unclear | +0.6 [-1.2, +1.2] tie | yes |
+| Rank-CV | +3.1 [+0.0, +6.2] unclear | +2.5 [+1.2, +6.2] **win** | yes |
+| all columns | +1.2 [+0.0, +3.7] unclear | +1.2 [+0.0, +3.7] unclear | no |
+| BER-C | +1.2 [-1.2, +2.5] unclear | +0.0 [-1.2, +1.2] tie | yes |
+| Rank, same number | +4.9 [+1.2, +6.2] win | +4.3 [+1.2, +6.2] win | no |
+
+- **The other five datasets keep all their verdicts**, at both budgets.
+- **BER-A still does not pass.** Win / tie / unclear / loss with scikit-learn: random 0 / 4 / 2 / 0, random size 0 / 4 / 2 / 0, Rank-CV 1 / 2 / 2 / 1, all columns 1 / 2 / 3 / 0. The same two conditions fail.
+- With 500 evaluations, 4 of the 6 SPECT verdicts change as well: random from unclear to tie, random size from tie to unclear, Rank-CV from unclear to win, and Rank with the same number from win to unclear.
+
+Script: `experiments/ber_fs_posthoc.py`. It first checks that our own k-NN gives every `test_wrong` in the raw data again.
+
+### 9.7 Limits
+
+- **The splits overlap.** The 30 splits of a dataset reuse the same rows, so the differences are not independent and the intervals are too narrow. They describe other splits of the same data, not new data. With the correction of Nadeau and Bengio (7.7), every 95% interval of BER-A against every opponent contains 0, including its win and its losses. That correction is very cautious on Waveform and Spambase, where the test part is eight to nine times the training part. `--report` prints these intervals. Too narrow intervals make wins easier, so they do not explain the *absence* of wins, on which the conclusion rests. They also make the verdict "tie" easier, because the whole interval has to fit between -2 and 2. The ties are therefore weaker evidence of equality than they look: no corrected interval against either random search lies between -2 and 2.
 - **SPECT and Sonar are too small for a precise verdict** (8.6). "Unclear" means that the test could not decide; it does not mean "equal".
+- **The verdicts on SPECT depend on the rule for equal distances.** With scikit-learn's choice, 4 of 6 change, including Rank-CV from unclear to win (*post hoc*, 9.6). A single verdict on SPECT should not be quoted without this. The answer is the same in both versions.
+- **Shuffled classes were tried only with random search on Sonar** (9.1). That BER does not receive the test part was checked in another way, by replacing the test rows on all six datasets.
 - **Small training data on Waveform and Spambase.** The results there hold for 500 training rows, and not necessarily for thousands.
 - **Repeated rows** in Spambase and SPECT can lie in both parts, which can make the accuracies there a little too high, for all methods.
 - **One model, six datasets, at most 60 columns.** Another model, or data with hundreds of columns, may give another result.
 - **Our own choices.** The range [-6, 6], the fixed cut at 0, the weights and the empty selection are ours (section 7.2), because the paper gives none of them. Another mapping could suit BER better. This is a statement about BER as we read it, not about the authors' bABER.
 - **Times** were measured with six processes at once and without a cache for repeated subsets.
+
+### 9.8 Folder layout of the datasets
+
+The scripts read the unpacked files from the folder in the environment variable `BER_DATA`. Without it, they use `ber-datasets` next to the folder of this repo. Sources and checksums are in 8.6.
+
+```text
+ber-datasets/
+  vehicle/files/xaa.dat ... xai.dat      (9 files)
+  spect/files/SPECT.train, SPECT.test
+  ionosphere/files/ionosphere.data
+  waveform/waveform-+noise.data          (unpacked from the .Z file; no files/ folder)
+  spambase/files/spambase.data
+  sonar/files/sonar.all-data
+```

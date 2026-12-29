@@ -12,7 +12,9 @@
   and results in
   [`docs/research/al-biruni-feature-selection.md`](../docs/research/al-biruni-feature-selection.md),
   raw data in `results/ber_fs_raw.csv`. The datasets are not in the repo; set `BER_DATA` to
-  the folder that holds them.
+  the folder that holds them (layout in section 9.8 of that note).
+- `ber_fs_posthoc.py`: post hoc numbers from the same raw data: SPECT with scikit-learn's
+  handling of equal distances, fitness reached and clipped positions.
 - `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
 
 ## CLAHE
