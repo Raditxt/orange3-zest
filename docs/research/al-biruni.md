@@ -8,8 +8,9 @@ The paper by El-kenawy et al. gives the idea of BER clearly: two groups, three m
 - **One iteration costs more than one evaluation per individual (section 4).** With the paper's 30 individuals and 500 iterations, BER needs 22 530 to 30 030 evaluations, not 15 000.
 - **With 200 evaluations only 2 to 4 iterations run (section 4).** Whether mutation runs depends on the version and the case (section 9): with a shifted optimum, BER-A mutates in 75 of 120 runs in 2 dimensions, but in only 1 of 120 in 30 dimensions. BER-B never mutates at this budget.
 - **The numbers of three of the four competitors equal those in two earlier papers (section 5).** The PSO, WOA and GWO columns of Table 3 (pp. 1924-1925) match Table 5 of the 2014 GWO paper (PSO and GWO; page 14 of the accepted manuscript) and Table 6 of the 2016 WOA paper (PSO and WOA; p. 57). For PSO and WOA they contradict the paper's own box plots (Fig. 4, p. 1927).
-- **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted (section 9).** It wins 5 of 24 cases and loses 10. With the original optimum it wins all 24.
-- **A 2026 encyclopedia chapter by some of the same authors contradicts five of our choices (section 10)**, among them the squared `r` in Eq. (6) and the mutation trigger. It leaves out other parts, such as the bounds and the formula for `k`. BER-C, a version that follows the chapter, gives the same answer (*post hoc*): 5 wins, the same cases as BER-A, and 8 losses. Against random points in the inner half of the range, 1 of the 5 wins remains.
+- **In our prototype, BER as we read it is not generally better than random search once the optimum is shifted.** Three versions were tested on 24 cases. BER-A and BER-B follow the 2023 paper (section 9), BER-C follows a 2026 encyclopedia chapter (section 10, *post hoc*). Each wins the same 5 cases, and they lose 10, 6 and 8. Against random points in the inner half of the range, 2 of the 5 wins of BER-A and 1 of the 5 of BER-C remain (*post hoc*). With the original optimum, all three win all 24.
+- **That 2026 chapter, by some of the same authors, contradicts five of our choices (section 10)**, among them the squared `r` in Eq. (6) and the mutation trigger. It leaves out other parts, such as the bounds and the formula for `k`.
+- **None of the three versions reproduces the paper's exact zeros (section 11, *post hoc*).** Only Sphere and Rosenbrock can be compared. BER-A and BER-B come closest, with means of about 3.6e-12 and 3.0e-04. BER-C is further away, with 4.0e-08 and 28.7. Being close would not show that BER is good, because both optima lie where its formulas favour them.
 - **No code by the authors was found (section 6)**, so the gaps cannot be filled from an official implementation. One place could not be searched: MathWorks File Exchange refused access.
 
 **Source.** E.-S. M. El-kenawy, A. A. Abdelhamid, A. Ibrahim, S. Mirjalili, N. Khodadad, M. A. Al duailij, A. A. Alhussan, D. S. Khafaga, "Al-Biruni Earth Radius (BER) Metaheuristic Search Optimization Algorithm", *Computer Systems Science & Engineering* 45(2) (2023) 1917-1934, [doi:10.32604/csse.2023.032497](https://doi.org/10.32604/csse.2023.032497). Open access under CC BY 4.0 (p. 1917). All 18 pages were read. Equations, Algorithm 1 and Tables 1-8 were read from page images; extracted text served only as a cross-check. Page numbers are the journal's.
@@ -636,6 +637,8 @@ The chapter describes BER in words and five unnumbered formulas (pp. 3-5). It ha
 
 *Inference:* `r^2` against `r_2` and `z^2` against `z_2` look like the same typesetting confusion between a power and an index, in one source or the other. The paper has the power in both its text and Algorithm 1 (lines 16 and 23, p. 1922).
 
+**What our versions use in Eq. (6).** BER-A and BER-B both use `r` squared, one number per individual, as the 2023 paper prints it (p. 1921). BER-C uses `r_2`, one number per dimension, as in the chapter (p. 4).
+
 ### Our choices against the chapter
 
 | Choice (section 8) | Chapter | Verdict |
@@ -801,3 +804,43 @@ As in section 9, random points in the inner half cannot reach the shifted optimu
 At 200 evaluations BER-C never mutates. The counter reaches 3 at the earliest after iteration 3, and the budget ends in iteration 4 before the mutated positions are evaluated.
 
 **Checks before the run**, on other seeds: those of section 9, and one for the individuals. A separate record per individual agreed with its own best, its counter and its position in every iteration, over 26 800 group changes and 8837 mutations. The check fails when the counter, or the counter and the own best, are left in place during the shuffle.
+
+## 11. Our versions against the paper's numbers
+
+29 Dec 2026, **post hoc**. No new runs, and nothing in the code or in our reading was changed for this comparison. Original optimum, 30 dimensions, 30 000 evaluations, from `ber_raw.csv` and `ber_c_raw.csv`. The paper's numbers were read from the page images of Tables 2 and 3 (pp. 1924-1925).
+
+### Which functions can be compared
+
+| Function | Paper, Table 2 | Prototype | Compared? |
+|---|---|---|---|
+| Sphere | F1, [-100, 100], 30 dimensions | the same formula, range and dimensions | **Yes** |
+| Rosenbrock | F5, [-30, 30], 30 dimensions | the same formula, range and dimensions | **Yes** |
+| Rastrigin | not in the paper | [-5.12, 5.12] | No |
+| Ackley | not in the paper | [-32, 32] | No |
+| F2, F3, F4, F6, F7 | 30 dimensions | not in the prototype | No |
+
+### Numbers
+
+Best value found, 30 runs each. The minimum is 0.
+
+| Function | | Paper, BER | BER-A | BER-B | BER-C |
+|---|---|---|---|---|---|
+| F1, Sphere | Mean | 0 | 3.58e-12 | 3.6e-12 | 4.03e-08 |
+| F1, Sphere | Standard deviation | 0 | 1.52e-11 | 1.13e-11 | 7.58e-08 |
+| F1, Sphere | Median | not given | 2.29e-14 | 9.5e-15 | 1.04e-08 |
+| F5, Rosenbrock | Mean | 0 | 0.000304 | 0.000302 | 28.7 |
+| F5, Rosenbrock | Standard deviation | 0 | 0.000554 | 0.000719 | 0.00435 |
+| F5, Rosenbrock | Median | not given | 6.77e-05 | 1.7e-05 | 28.7 |
+
+Our standard deviations divide by 29. The paper does not say which form it uses; the choice changes ours by less than 2%. The means are driven by a few large values, so the medians are added.
+
+**The budgets are not known to be equal.** Ours is exactly 30 000 evaluations. The paper gives 30 individuals and 500 iterations but no evaluation count. By section 4 that is between 22 530 and 30 030 evaluations. In these cases BER-A and BER-B completed 523 to 529 iterations, and BER-C 595 to 597.
+
+### Which version is closest
+
+- **BER-A and BER-B, about equally.** Their means differ by less than 1%, in favour of BER-A on Sphere and of BER-B on Rosenbrock. That does not separate them.
+- **BER-C is furthest away.** Its mean is about 11 000 times larger than that of BER-A on Sphere and about 94 000 times larger on Rosenbrock. There, all its runs end between 28.70 and 28.72; the value at the origin is 29.
+- **The distance to the paper is the mean itself**, since the paper has 0. A ratio is not possible. For the closest versions it is about 3.6e-12 on Sphere and 3.0e-04 on Rosenbrock.
+- **No run of any version reaches exactly 0.** The smallest values are 5.35e-21 on Sphere and 8.88e-08 on Rosenbrock, both from BER-B. *Inference:* the paper's zeros are not just a matter of printing few digits, because the same table prints values down to 4.6E-172.
+
+**What this does not show.** Being close to the paper would not be evidence that BER is good. The optimum of Sphere is at the origin and that of Rosenbrock at (1, ..., 1), the two points that the formulas favour (section 3). Nor does the gap show what the authors did differently: their code is not available, and our versions rest on choices the paper leaves open.
