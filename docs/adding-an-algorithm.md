@@ -15,12 +15,12 @@ unclear, read their code: `zestcore/pca.py`, `orangecontrib/zest/pca.py`,
 |---|---|---|
 | Projector / transform | Zest PCA | Established |
 | Classifier / learner | Zest Extra Trees | Established ([ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)) |
-| Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO | Open |
+| Metaheuristic / optimization | Komodo Mlipir, Al-Biruni Earth Radius, PSO (not tried) | Evidence rules established by two spikes; no widget yet |
 | Image processing | Zest CLAHE | Established ([ADR 0005](adr/0005-zest-clahe-widget.md)) |
 
 Sections 2, 3 and 5-9 apply to every family. Section 4 covers what differs per family.
-For the open family it only lists the questions that need answering, since there is no
-implementation yet to base rules on.
+A metaheuristic first has to pass the spike in section 4; its ADR and sections 3 and 5-9
+follow only after a pass.
 
 ## 2. Before writing code
 
@@ -29,13 +29,16 @@ implementation yet to base rules on.
 2. **Pick a reference to compare against.** Use Orange's own implementation if there is
    one. Otherwise use scikit-learn or another reference implementation (only in
    `tests/`). If neither exists, reproduce the paper's reported metrics on a public
-   dataset in a notebook.
+   dataset in a notebook. A metaheuristic also needs random search as a baseline: the
+   reference shows that the code is correct, random search whether the algorithm is useful
+   (section 4).
 3. **Read the reference's source.** Check how it actually behaves (preprocessing,
    defaults, edge cases) in the installed version, and write the findings down with a
    script that proves them. See `docs/orange-pca-internals.md` and
    `docs/proofs/pca_internals_check.py`.
 4. **Write an ADR** in `docs/adr/` covering the adapter shape, any custom preprocessing,
-   and the correctness claim with its pass criterion.
+   and the correctness claim with its pass criterion. For a metaheuristic the ADR comes
+   after the spike; until then the note and its committed rules take its place.
 
 ## 3. Three layers
 
@@ -103,14 +106,99 @@ Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
 - Make every learner in the comparison reproducible: a fixed seed in the Zest learner,
   Replicable training in Random Forest. Test and Score's folds are always seeded (42).
 
-### Metaheuristic / optimization (open)
+### Metaheuristic / optimization (evidence rules established, no widget yet)
 
-- What does the widget produce: selected features, a tuned learner, or the optimum of a
-  user-defined objective? Each maps to a different Orange base class and output.
-- Where does the random seed live, and are results reproducible across machines?
-- With no Orange equivalent, what is the reference: the paper's benchmark results, a
-  reference implementation, or a use-case notebook?
-- Long runs may need progress reporting and cancellation in the widget.
+Based on the spikes for Komodo Mlipir ([KMA note]) and Al-Biruni Earth Radius ([BER note],
+[BER feature selection note]). The notes and prototypes are on the branches
+`spike/komodo-mlipir` and `spike/al-biruni`, not on `main`. Neither algorithm passed, so
+neither has a widget:
+
+| Version tested | Use | Better than random search | Wins needed | Outcome |
+|---|---|---|---|---|
+| KMA phase 1: the paper's search with five individuals, without its later phase with a larger population (phase 2) | Tune C and gamma of the SVM, 196 evaluations | 0 of 4 datasets | 3, and more conditions | No widget |
+| BER-A: our reading of the 2023 paper | Select features for k-NN, 5000 evaluations | 0 of 6 datasets, against either of two random searches | 4 against each, and more conditions | No widget recommended |
+
+The full conditions are in section 11 of the KMA note and section 8.5 of the BER feature
+selection note. Under its committed rules, BER-A did not beat Orange's Rank with
+cross-validation on any dataset either, and lost to it on one. These results hold for the
+versions, uses, budgets and datasets tested, not for the algorithms in general.
+
+**The spike, in order.** Work on a branch `spike/<model>`, with a throwaway prototype in
+`experiments/` and a note in `docs/research/`.
+
+1. **Read the paper, and the authors' code if there is any.** Note every contradiction and
+   gap, how many evaluations one iteration costs, and whether a formula favours a fixed
+   point such as the origin. Done when the note lists every choice the paper leaves open and
+   every deviation from the paper.
+2. **Choose the use**, and with it the adapter shape and the baselines (table below).
+3. **Commit the rules before the first scored run:** hypotheses, datasets, seeds, budget,
+   baselines, the smallest difference that matters, the verdict per dataset (win, loss, tie
+   or unclear, from an interval or a test) and the condition for a pass. Seeds are not added
+   later. Any analysis added after the results is marked *post hoc* and does not change the
+   verdict.
+4. **Test the search on functions with a shifted optimum**, against random search. Shift each
+   dimension by a different amount, and keep the optimum away from 0 and 1. Results with the
+   original optimum do not count as evidence, because it often lies where the formulas pull:
+   - *BER-A* won 24 of 24 cases with the original optimum, at the origin or at (1, ..., 1), and
+     5 of 24 shifted.
+   - *The KMA authors' code* solved 20 of 20 runs at the origin and 0 of 20 shifted. It could
+     still search: it clearly beat random search on both shifted functions (*post hoc*).
+
+   If the algorithm wins in many dimensions, also compare it with random points in the inner
+   half of the range, because staying near the centre can look like searching. A poor result
+   in this step is reported; the verdict comes from step 5.
+5. **Test the use on real data**, against the baselines below. Score on rows that the search
+   never saw: the search's own score is optimistic and is never shown as model performance.
+6. **Apply the committed rules.** On a pass, write the ADR, then build the core, adapter and
+   widget from section 3 on; the prototype is not reused. Otherwise the note with its verdict
+   is the deliverable, and no widget is built.
+
+**Checks before the scored runs**
+
+- Each formula gives the values worked out by hand or from its closed form.
+- Every search method uses exactly the same number of evaluations, counted by our own
+  counter. The KMA authors' code performs about 20% more than it reports.
+- The same seed gives the same result.
+- For an algorithm meant to have no preferred point: shifting the coordinates and the bounds
+  together gives the same result, within a tolerance fixed beforehand (KMA: 1e-9).
+- Replacing the test rows does not change what the search selects.
+
+**Use, adapter and baselines**
+
+| Use | Adapter shape | Baselines | Tried? |
+|---|---|---|---|
+| Tune a learner | Orange `Learner` that tunes on every fit, so that in Test and Score the test fold never influences the parameters | random search, the learner's defaults, a grid if there are few parameters | Prototype works, not shown to be useful: tuning beat the default SVM on 1 of 4 datasets, 2 were needed |
+| Select features | Not decided | random search, random search with a random number of columns, Orange's Rank with the number of columns chosen by cross-validation, all columns | Script only, no Orange adapter |
+| Optimize a user's own function | None: users who can write the function already have Python Script | | No, rejected in the KMA spike |
+
+**Seed.** The seed is a parameter of the learner (`random_state`). It drives the search, the
+inner folds and the model inside. Repeated runs were identical on one machine; other machines
+were not tested.
+
+**Pitfalls found**
+
+- Parameters that differ by 4e-15 changed the SVM's AUC by up to 0.011. Round them just before
+  the model, not inside the search.
+- `SVMLearner` has no `random_state` argument. Set `learner.params["random_state"]` after
+  construction.
+- `CrossValidation` pools all folds before computing AUC; the mean over folds can differ (by up
+  to 0.003 at one setting). State which one is used.
+- k-NN on 0/1 columns has many equal distances, so state the rule for them. Scoring the chosen
+  columns with another rule changed 4 of 6 verdicts on one dataset, though not the overall
+  answer (*post hoc*, searches not repeated).
+
+**Still open**
+
+- Progress and cancelling. `OWBaseLearner` trains in the GUI thread, and Test and Score calls
+  a learner without a progress callback.
+- The adapter for feature selection.
+- Uses with many dimensions and cheap evaluations, such as clustering with the cluster centres
+  as the position. Untested; the baselines would be random search and k-means.
+- Full KMA (phase 2) inside Orange. Only the authors' own code was run, on test functions.
+
+[KMA note]: https://github.com/Raditxt/orange3-zest/blob/b85cdf90333f003ff35417823dd41475bc57b6b6/docs/research/komodo-mlipir.md
+[BER note]: https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni.md
+[BER feature selection note]: https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni-feature-selection.md
 
 ### Image processing (established)
 
