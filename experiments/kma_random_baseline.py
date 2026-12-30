@@ -1,6 +1,6 @@
 """PROTOTYPE, throwaway: random search as a baseline for the author's KMA2D.m.
 
-Run:  D:\\Orange\\python.exe experiments/kma_random_baseline.py
+Run:  python experiments/kma_random_baseline.py
 
 POST HOC: written after the results of part A were known. It describes them and
 tests no hypothesis. See section 10 of docs/research/komodo-mlipir.md.

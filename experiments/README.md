@@ -3,6 +3,16 @@
 - `extra_trees_3b.py`: Zest Extra Trees vs scikit-learn, claim 3b of
   [ADR 0004](../docs/adr/0004-keluarga-extdt-pohon-dasar-numpy.md). Results in
   `results/3b_*`.
+- `kma_prototype.py`, `kma_radius.py`, `kma_random_baseline.py`: throwaway prototypes, phase 1
+  of the Komodo Mlipir Algorithm (KMA) and random search on test functions. Raw data in
+  `results/kma_radius_raw.csv` and `results/kma_random_baseline_raw.csv`.
+  `results/kma_octave_raw.csv` comes from the author's own MATLAB code, which is not in the
+  repo.
+- `kma_tuner_prototype.py`: throwaway prototype, KMA phase 1 for tuning C and gamma of the
+  SVM, against random search, a grid and the default SVM. Raw data in
+  `results/kma_tuner_raw.csv`. Sonar and Ionosphere are not in the repo; the script reads
+  them from `kma-tuner-data/` next to the repo folder. Rules, data sources and results of all
+  KMA scripts: [`docs/research/komodo-mlipir.md`](../docs/research/komodo-mlipir.md).
 - `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
 
 ## CLAHE

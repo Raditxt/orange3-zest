@@ -1,6 +1,6 @@
 """PROTOTYPE, throwaway: parthenogenesis radius 0.1 against 0.5 in KMA phase 1.
 
-Run:  D:\\Orange\\python.exe experiments/kma_radius.py
+Run:  python experiments/kma_radius.py
 
 The paper gives the radius as 0.1 on p. 5 and 0.5 on p. 12; the author's code
 uses 0.5. Hypotheses B1-B4 and their pass criteria are in section 10 of

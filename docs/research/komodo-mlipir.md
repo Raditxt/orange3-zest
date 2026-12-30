@@ -395,7 +395,7 @@ Overall comparison. SMA is the closest competitor by Friedman mean rank (lower i
 
 ## 9. Session 1 findings
 
-28 Dec 2026. Script: `experiments/kma_prototype.py` on branch `spike/komodo-mlipir`, a throwaway prototype. The hypotheses and pass criteria were committed (4a93ac3) before the first run and have not been changed.
+28 Dec 2026. Script: `experiments/kma_prototype.py`, a throwaway prototype. The hypotheses and pass criteria were committed (4a93ac3) before the first run and have not been changed.
 
 **Question.** How much does the author's mlipir step, `r k_j - k_i`, change the result compared with the paper's `r (k_j - k_i)`, when the optimum is at the origin and when it is shifted?
 
@@ -691,9 +691,9 @@ Each cell gives the median of the second method divided by the median of the fir
 
 ### Reproducing
 
-- **B:** `D:\Orange\python.exe experiments/kma_radius.py`, about 3 minutes. Python 3.12.12, NumPy 2.1.3, SciPy 1.13.1. All 600 errors were recomputed in a second run: maximum difference 0. Raw data: `experiments/results/kma_radius_raw.csv`.
+- **B:** `python experiments/kma_radius.py` with Orange's bundled Python, about 3 minutes. Python 3.12.12, NumPy 2.1.3, SciPy 1.13.1. All 600 errors were recomputed in a second run: maximum difference 0. Raw data: `experiments/results/kma_radius_raw.csv`.
 - **A:** the code stays outside this repository. `KMA2D.m`, `GetFunction.m` and `levy.m` were unchanged. In `Evaluation.m`, two statements were added before the `switch`: subtract the shift from `x`, and add 1 to a counter. A small runner replaced `Main2D.m`: same settings, no plots, and `rand('twister', seed)` and `randn('twister', seed)` before each run. Seed 1 was repeated for all four cases with identical results. Raw data: `experiments/results/kma_octave_raw.csv`.
-- **Post hoc baseline:** `D:\Orange\python.exe experiments/kma_random_baseline.py`, about 20 seconds. It reads the raw data of A. Raw data: `experiments/results/kma_random_baseline_raw.csv`.
+- **Post hoc baseline:** `python experiments/kma_random_baseline.py`, about 20 seconds. It reads the raw data of A. Raw data: `experiments/results/kma_random_baseline_raw.csv`.
 
 ### What this adds to the spike questions
 
@@ -830,7 +830,7 @@ The widget itself, with its worker thread, progress display and cancelling. Oran
 
 ## 12. Tuner prototype results
 
-28 Dec 2026. Script: `experiments/kma_tuner_prototype.py`, a throwaway prototype. The script and the rules of section 11 were committed (2b7038a) before the comparison and have not been changed since.
+28 Dec 2026. Script: `experiments/kma_tuner_prototype.py`, a throwaway prototype. The script and the rules of section 11 were committed (2b7038a) before the comparison and have not been changed since, except for the run command in the script's docstring (30 Dec 2026).
 
 **Question.** With 196 evaluations, is KMA phase 1 better than random search at choosing C and gamma for Orange's SVM?
 
@@ -901,7 +901,7 @@ These points explain but do not test anything.
 
 ### Reproducing
 
-`D:\Orange\python.exe experiments/kma_tuner_prototype.py` with `check`, `run` and `summary`. Sonar and ionosphere must be in `kma-tuner-data/`, next to the repository folder. The 160 jobs took about 25 minutes with 8 processes. Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2, NumPy 2.1.3.
+`python experiments/kma_tuner_prototype.py` with `check`, `run` and `summary`, on Orange's bundled Python. Sonar and ionosphere must be in `kma-tuner-data/`, next to the repository folder. The 160 jobs took about 25 minutes with 8 processes. Python 3.12.12, Orange 3.40.0, scikit-learn 1.5.2, NumPy 2.1.3.
 
 Eight of the 160 rows, covering all datasets and methods, were run again with identical results. The KMA intervals against random search and grid were recomputed with `scipy.stats.ttest_rel` and agree. Raw data: `experiments/results/kma_tuner_raw.csv`.
 
@@ -938,3 +938,4 @@ Eight of the 160 rows, covering all datasets and methods, were run again with id
 
 - **Full KMA in Orange.** Phase 2 was never implemented here. The author's code beat random search on two shifted test functions (10, post hoc), which says nothing about an Orange version.
 - **Many dimensions with cheap evaluations**, for example clustering with the cluster centres as the position. *Guess:* KMA has more room there, because random search covers such a space poorly. This needs its own rules, with random search and k-means as baselines.
+  - *Update, 30 Dec 2026:* clustering with the k-means objective was rejected after reading the literature, without an experiment ([note on other uses](metaheuristic-use-cases.md#3-clustering-rejected)).

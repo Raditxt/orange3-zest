@@ -1,6 +1,6 @@
 """PROTOTYPE, throwaway: is KMA phase 1 better than random search for tuning an SVM?
 
-Run, in this order, with D:\\Orange\\python.exe experiments/kma_tuner_prototype.py <step>
+Run, in this order, with python experiments/kma_tuner_prototype.py <step>
 
     check     checks before the comparison; prints no scores
     time      runs seed 0 of the comparison, prints only seconds

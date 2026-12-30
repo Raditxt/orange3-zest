@@ -1,6 +1,6 @@
 """PROTOTYPE, throwaway: how much does the author's mlipir step change KMA?
 
-Run:  D:\\Orange\\python.exe experiments/kma_prototype.py
+Run:  python experiments/kma_prototype.py
 
 Question
     The paper moves a small male i towards a big male j with  r * (k_j - k_i).
@@ -10,6 +10,13 @@ Question
     the origin, and when it is shifted away from it?
 
     Background and equation numbers: docs/research/komodo-mlipir.md
+
+SOURCE AND LICENCE OF THE AUTHOR'S CODE
+    Written from the paper. Where the paper is unclear, the behaviour of the
+    author's MATLAB code is usually followed; each choice is marked ASSUMPTION.
+    No code was copied. That code is KMA 1.0.0, three-clause BSD licence,
+    Copyright (c) 2021, Suyanto Suyanto:
+    https://www.mathworks.com/matlabcentral/fileexchange/102514-komodo-mlipir-algorithm
 
 HYPOTHESES AND PASS CRITERIA (written before the first run, not changed after)
     Error = best objective value found; the minimum of every problem is 0.
