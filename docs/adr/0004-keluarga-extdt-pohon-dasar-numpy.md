@@ -135,7 +135,7 @@ rechecked against each paper (see Status).
 | Need | Extra Trees | Multi-label | C4.5 | UDT | Extension DT |
 |---|---|---|---|---|---|
 | Split criterion | 2I/(Hs+Hc) | multi-label entropy | gain ratio | weighted entropy | ? |
-| Threshold selector | random in node [min, max] | exhaustive | midpoint (snap to data value unverified) | exhaustive over pdf points | ? |
+| Threshold selector | random in node [min, max] | exhaustive | best cut by gain, stored as the largest training value ≤ midpoint (whole training set) | exhaustive over pdf points | ? |
 | Attribute selection | K random | all | all | all | ? |
 | Target y shape | 1 class column | **n × L matrix** | 1 column | 1 column | ? |
 | Row weights | no | no | **yes** (fractional missing) | **yes** (fractional tuples) | ? |
@@ -379,13 +379,50 @@ paraphrased and marked as such. A model summary of a PDF was not accepted as evi
 Consequences for the text above (option text unchanged, as this check only corrects
 facts):
 
-- Q2 table, C4.5 threshold: midpoint per Quinlan 1996; snapping to a data value is still
-  unverified.
+- Q2 table, C4.5 threshold: midpoint per Quinlan 1996; snapping to a data value was still
+  unverified on 3 Dec. Confirmed on 30 Dec 2026, see "Claim 3 checked against the source
+  code" below.
 - Q2 table, multi-label: the leaf stores frequency per label (our choice); the paper
   outputs a set of labels with an unspecified selection rule.
 - 3b: the aggregation difference (majority vote vs probability average) and the K
   rounding difference (nearest vs floor) are now confirmed and must be listed as known
   differences.
+
+### Claim 3 checked against the source code (30 Dec 2026)
+
+**Verdict: confirmed, with one precision.** C4.5 picks the cut at a midpoint, then stores
+the largest value of the attribute that is ≤ that midpoint. The search covers the
+**whole training set**, not only the rows in the node. This supersedes the "not
+confirmed" verdict for claim 3 in the table above. Sources and line numbers:
+`docs/research/c45-threshold-snap.md`.
+
+| Source | Midpoint | Snap | Rows searched |
+|---|---|---|---|
+| C4.5 Release 8 (Quinlan) | `contin.c:160` | `contin.c:189`, `GreatestValueBelow` at `:208-228` | all items, `0..MaxItem` |
+| Weka 3.8 J48 | `C45Split.java:310` | `C45Split.java:407-423`, called from `C45ModelSelection.java:193-195` | `m_allData`, the full training data |
+
+What this means for Zest C4.5:
+
+- **It is not Orange's rule.** Orange stores the largest value on the left side *of the
+  node* (Claim 4 in `docs/orange-tree-internals.md`). If a node has 3 and 9 as neighbours
+  and another branch holds a 5, the midpoint is 6: C4.5 stores 5, Orange stores 3. The
+  two agree when no training value lies between the node's left value and the midpoint.
+- **Training rows are a weak test of the rule.** In an unpruned tree, the midpoint, C4.5
+  and Orange rules route the training rows identically. After subtree raising (on by
+  default in R8 and J48), the midpoint and C4.5 still agree, because no training value
+  lies between their thresholds, but Orange's rule can differ, because rows from other
+  branches are rerouted. A test must therefore compare the stored thresholds, or use new
+  rows that fall between them.
+- **Suggested implementation (not decided):** snap after the tree is built and before
+  pruning, using the full column. This is the order in R8 and J48. `propose_splits` only
+  receives the node's rows, so it cannot apply the rule, and the `build_tree` contract
+  would not have to change.
+- **J48 as the oracle:** keep its default. The option `-doNotMakeSplitPointActualValue`
+  turns the snap off and leaves the midpoint.
+
+Not checked: the text of the 1993 book (§2.4, from p. 25), which describes Release 5, and
+a run of R8 or J48. Quinlan's official R8 archive is online but has not been downloaded or
+compared; R8 was read from two public copies. The verdict rests on reading the source.
 
 Other findings from the research file that touch the ADR text. They are only recorded
 here; the option text is not changed.
@@ -413,8 +450,9 @@ here; the option text is not changed.
 1. ~~Raditya picks options for Questions 1-5 and changes the status to `accepted`.~~
    Done 3 Dec 2026.
 2. ~~Check the still-unverified claims against the PDFs.~~ Done 3 Dec 2026 (see above).
-   Still open: the C4.5 rule that snaps the threshold to a data value (C4.5 book or
-   J48 source).
+   The remaining item, the C4.5 rule that snaps the threshold to a data value, was
+   settled from the R8 and J48 source on 30 Dec 2026 (see "Claim 3 checked against the
+   source code").
 3. ~~Write the "equivalent" criterion (3b) before the experiment.~~ Done 8 Dec 2026, see
    "Equivalence criterion for 3b" below.
 4. Break the pilot into implementation tasks: a small score-function example on iris
