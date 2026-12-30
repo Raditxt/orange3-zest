@@ -1,6 +1,6 @@
 # Extra Trees is the easiest to verify from Orange
 
-Of the five candidates, only **A (Extra Trees, Geurts 2006)** has a reference implementation directly in Orange 3.40's bundled Python, namely `sklearn.ensemble.ExtraTreesClassifier`. This class cites the Geurts paper and follows its randomization mechanism, but **its score function differs**. sklearn uses Gini/entropy, while the paper uses the normalized information gain 2·I/(H_s+H_c). **E (multi-label tree)** has a partial equivalent with no extra installation: `DecisionTreeClassifier` with a multi-output y and `criterion="entropy"` is equivalent to ML-C4.5 entropy *as a node impurity*, but the algorithm as a whole is not ML-C4.5. **D (C4.5)** is not in sklearn, which uses CART. Its faithful references are Weka J48 or Quinlan's R8 C code, and both need Java or C outside Orange. **C (UDT, Tsang et al.)** has no Python implementation, but its paper is the easiest to replicate numerically: UCI datasets, a detailed uncertainty protocol, reported accuracies, and Java code that was once released. **B (extenics-based Extension Decision Tree)** has no code, no public dataset, and no accuracy numbers, so it cannot be verified against a reference. The marker **[unverified]** flags findings that have not been checked against a primary source or that still come from a model's summary of a PDF.
+Of the five candidates, only **A (Extra Trees, Geurts 2006)** has a reference implementation directly in Orange 3.40's bundled Python, namely `sklearn.ensemble.ExtraTreesClassifier`. This class cites the Geurts paper and follows its randomization mechanism, but **its score function differs**. sklearn uses Gini/entropy, while the paper uses the normalized information gain 2·I/(H_s+H_c). **E (multi-label tree)** has a partial equivalent with no extra installation: `DecisionTreeClassifier` with a multi-output y and `criterion="entropy"` is equivalent to ML-C4.5 entropy *as a node impurity*, but the algorithm as a whole is not ML-C4.5. **D (C4.5)** is not in sklearn, which uses CART. Its faithful references are Weka J48 or Quinlan's R8 C code, and both need Java or C outside Orange. **C (UDT, Tsang et al.)** has no Python implementation, but its paper is the easiest to replicate numerically: UCI datasets, a detailed uncertainty protocol, reported accuracies, and Java code that was once released. **B (extenics-based Extension Decision Tree)** has no usable reference code and no usable public numbers that test its extenics part, so it stops at step 1 of the adoption procedure (section B, updated 30 Dec 2026). The marker **[unverified]** flags findings that have not been checked against a primary source or that still come from a model's summary of a PDF.
 
 Reference versions: Orange 3.40.0 requires `scikit-learn>=1.5.1` ([requirements-core.txt @3.40.0](https://github.com/biolab/orange3/blob/3.40.0/requirements-core.txt)). Source code was checked at the sklearn 1.5.2 tag. The exact sklearn version in the Orange 3.40.0 Windows installer is **[unverified]**. Check with `import sklearn; print(sklearn.__version__)` in the Python Script widget.
 
@@ -17,17 +17,58 @@ Reference versions: Orange 3.40.0 requires `scikit-learn>=1.5.1` ([requirements-
 | Replicable? | **Yes, statistically** (within ±1 SD). Not to the decimal, because the seeds are not published. Dig44 may not be public |
 | sklearn vs paper equivalence | **"Close when configured", not identical.** Exact equivalence needs a custom criterion (Cython) or a Python reimplementation of the paper's score |
 
-## B. Extension Decision Tree: nothing to match against
+## B. Extension Decision Tree: stop at step 1
+
+**Verdict (30 Dec 2026): stop.** Zest Extenics DT does not pass step 1 of the [adoption procedure](../adding-an-algorithm.md#adoption-procedure). There are papers, but no reference implementation, and no usable published example that tests the extenics part: the 2025 example contradicts its own data, and the 2026 paper works out single people only. Two papers come close, one from 2025 and one from 2026, and are discussed below the tables.
+
+How the sources were read: **[page]** means the publisher's page or the PDF of the paper was read directly. Everything marked **[unverified]** comes from a tool's summary of the page or PDF, following the convention of this file.
 
 | Aspect | Finding |
 |---|---|
-| Reference paper | Extenics theory: Cai Wen, "Extension theory and its application", *Chinese Science Bulletin* 44(17), 1999 ([Springer](https://link.springer.com/content/pdf/10.1007/BF02886090.pdf)). EDT algorithm: Lu & Wang, *JESA* 52(6):559–567, 2019 ([IIETA](https://iieta.org/download/file/fid/23278)). There is also Wang, Xu, Li, ICMSE 2018 ([Atlantis](https://www.atlantis-press.com/article/25895110.pdf)). There is no single canonical paper |
-| Algorithm | A matter-element model, a dependent function for classification/discretization, an **ordinary ID3 tree (information gain)**, then an extension transform applied to the trained rules |
-| Implementation in Orange 3.40's Python | **None.** sklearn has no equivalent. A possible emulation: discretize with the dependent function K(x), then `DecisionTreeClassifier(criterion="entropy")` or Orange's `TreeLearner`. This is an inference, not a published method |
-| Other reference implementations | **None found** (the GitHub search was not exhaustive) |
-| Datasets & numbers | Lu & Wang: 200 cases from an internal database, not released, no accuracy metric. ICMSE 2018: a toy example of 10 elderly people, information gain values only. The 2019 GDUT paper in Chinese has not been read **[unverified]** |
-| Replicable? | **No.** At most a behavioral check, for example matching gain values on the example table |
-| Equivalence | No reference to compare against |
+| Reference paper | No canonical one. The verdict rests on the three papers since 2021 that were found (next table). They come from overlapping authors and describe different methods |
+| Difference from ID3/C4.5 | Of the three recent methods, the 2026 paper leaves an ordinary Gini tree unchanged and works on its leaves. The two 2025 papers keep the gain ratio but change the order of the attributes: those that cannot be changed go near the root |
+| Implementation in Orange 3.40's Python | **None.** sklearn has no equivalent |
+| Other implementations | Only one by authors of a method: [gitee.com/sun-junwen/transformationtree](https://gitee.com/sun-junwen/transformationtree), for the 2025 paper. Its README describes a script that draws a figure from gain ratios typed into the code; no data file, training or prediction is mentioned, and no licence is given **[unverified; the source file could not be opened]**. It cannot serve as a reference. A GitHub search on 30 Dec 2026 (repositories and code, English and Chinese terms) found no extenics decision tree, only dependent-function calculators without a licence ([ketuo](https://github.com/phenix502/ketuo), [RelatedFunction](https://github.com/jinzhuwuyan/RelatedFunction)) |
+| Replicable? | **No**, not for the extenics part |
+
+| Paper | What extenics adds | Data | Numbers |
+|---|---|---|---|
+| Li, Sun, Li, Yan, "A Transformation Tree Based on Extension Set Theory", *Annals of Data Science* 12(6), 2025, in English ([Springer](https://link.springer.com/article/10.1007/s40745-025-00605-z)) | In the tree: attributes that cannot be changed go near the root; the others are ordered by gain ratio × [(1/n − n)·T_r + n], with T_r set by experts | 24 people from a hospital survey, printed in the paper | Gains and gain ratios for 6 attributes ([Table 2](https://link.springer.com/article/10.1007/s40745-025-00605-z/tables/2)) **[page]**; no accuracy **[page]** |
+| Xi, Yue, Li, Sun, *Procedia Computer Science* 266, 1124–1130, 2025, in English ([ScienceDirect](https://www.sciencedirect.com/science/article/pii/S1877050925024524)) | In the tree: attributes that cannot be changed first, by gain ratio; the others by a "transformation degree" | Coal mine dust removal methods; no row count and no release | Dust reductions only; no result for the tree **[unverified]** |
+| Yan, Li, Huang, Li, *J. Guangdong Univ. Technology* 43(4), 2026, in Chinese with an English abstract ([SciOpen](https://www.sciopen.com/article/10.12052/gdutxb.250229)) | After a trained tree: the cheapest change that moves a sample to a wanted leaf (method, p. 125) **[page]** | 24 people as above, and a [Kaggle hypertension set](https://www.kaggle.com/datasets/khan1803115/hypertension-risk-model-main) with 4240 rows | ROC AUC 90.7% and per-class F1 0.91, from sklearn's `DecisionTreeClassifier` (p. 128) **[page]** |
+
+**Why the 2026 paper does not count.** Rejecting this paper is our interpretation of step 1, namely that the numbers must test the proposed algorithm; it is not the literal wording of the rule. Read literally, it has a public dataset and published numbers. Three things stop it:
+
+1. The AUC and F1 measure sklearn's unchanged tree, not the extenics step. Matching them would prove nothing about our code.
+2. The extenics step has worked values for single people only (for example, transformability 0.81 for person 23, where exp(−1/5) = 0.819, p. 127; Table 3 covers one person, ID 2836, p. 129) **[page]**.
+3. Depth, split, seed and the order of oversampling and splitting are not reported (pp. 122–129) **[page]**, so even the AUC cannot be reproduced exactly.
+
+**Why the Transformation Tree (2025) does not count.** The method is described (Algorithm 1), and the paper prints its 24 rows and the resulting tree (Fig. 4). That example cannot serve as a reference, for three reasons **[page]**, checked in [`transformation_tree_check.py`](../proofs/transformation_tree_check.py):
+
+1. Table 2 does not follow from Table 1 for two of the six attributes. The gain of drinking is 0.6442, not 0.7590, and that of exercise is 0.0267, not 0.1771. Both printed values appear when the entropy of one mixed branch is left out.
+2. The T_r values are not given: the text gives only their order and T_r = 0 for age, and Table 3, titled "Transformation coefficients", repeats Table 2. With 20,000 random T_r in that order, the splits of Fig. 4 appear 9,560 times with the printed gain ratios and not once with the recomputed ones. That makes it very unlikely, not impossible: the script includes one set of T_r that works. This assumes one fixed attribute order for the whole tree.
+3. The BMI labels in Fig. 4 (normal: no, high: yes) contradict Table 1, where the two people in that node are high: no and elevated: yes.
+
+The paper reports no accuracy **[page]**, and its conclusion leaves validation on larger datasets to future work.
+
+**What would reopen this.** Any one of: code from the authors that trains and predicts, under a licence compatible with GPL-3.0; a paper that reports reproducible results of the extenics step on a public dataset; or a supervisor's paper that defines the method. The idea of the 2026 paper, suggesting the cheapest change that alters a tree's prediction, is a different kind of widget and not a classifier. It would need its own proposal and its own step 1.
+
+**Not read.** Li et al., *J. Internet Technology* 14(2), 2013 (subscription; [abstract](https://jit.ndhu.edu.tw/article/view/878)); "A Novel Method for Extension Transformation Knowledge Discovering" ([Springer chapter](https://link.springer.com/chapter/10.1007/978-3-642-29426-6_7), did not open); the book *Extension Sets and Extension Data Mining* (Science Press, 2008). CNKI was not searched. The verdict covers what was found, not every paper in Chinese.
+
+**Coverage.** The searches on 30 Dec 2026, in English and Chinese, looked for papers since 2021. Extenics was founded in China and its main group is at Guangdong University of Technology, so little is published elsewhere: all three papers in the table come from the same circle of authors, and only the 2026 one is in Chinese.
+
+**Background before 2021 (not used for the verdict).** Kept because earlier versions of this file and ADR 0004 refer to some of them.
+
+| Paper | What extenics adds | Data | Numbers |
+|---|---|---|---|
+| Guo & Zou, *CAAI Trans. Intelligent Systems* 12(1), 2017 ([html](https://html.rhhz.net/tis/html/201610015.htm)) | After the tree: candidate changes to a design, ranked by difficulty | 300 buildings scraped from ArchDaily; no release mentioned | 84.60% accuracy, 10-fold, RapidMiner's tree **[unverified]** |
+| Wang, Xu, Li, ICMSE 2018 ([Atlantis](https://www.atlantis-press.com/article/25895110.pdf)) | Before the tree: classes come from weighted dependent functions. After it: strategies | 10 elderly people, in the paper | Gains 0.124, 1.246, 0.495 at the root; no accuracy **[unverified]** |
+| Zhu, Ding, Chai, Li, *J. Guangdong Univ. Technology* 36(2), 2019, in Chinese ([html](https://html.rhhz.net/GDGYDXXB/html/20190206.htm)) **[page]** | Nothing in the tree. It explains a gain-ratio tree in extenics terms and adds a score for how typical a sample is of its leaf (extension distance, eq. 12–15) | Iris | Statistics of one branch only; no accuracy, and no score computed for any sample |
+| Lu & Wang, *JESA* 52(6), 2019 ([IIETA](https://iieta.org/download/file/fid/23278)) | After an ID3 tree: material and structure changes, ranked by difficulty | 200 cases from an internal database, not released | No accuracy **[unverified]** |
+
+**Check on the Iris numbers (Zhu et al. 2019).** The rule petal width ≥ 1.8 on sklearn's Iris gives the paper's branch exactly: 46 samples, means (6.6261, 3.0174, 5.5739, 2.0739), maxima (7.9, 3.8, 6.9, 2.5) and minima (5.6, 2.5, 4.8, 1.8). An ordinary split therefore reproduces the only published numbers, which confirms that they say nothing about extenics.
+
+**Correction.** An earlier version of this section said that these methods use a dependent function to discretize the attributes. In Lu & Wang the term does not occur, and they do not say how weight and cost become levels **[unverified]**. Only ICMSE 2018 uses dependent functions, and there they set the class labels.
 
 ## C. UDT, Tsang et al.: the most replicable paper, code in Java only
 
@@ -77,6 +118,6 @@ The Python Script widget provides `in_data`, `in_learner`, `in_classifier`, `in_
 | 2 | **E ML-C4.5** | Paper + a replicable benchmark (Madjarov/Mulan) + impurity equivalence in sklearn (shown from the code) | The full algorithm does not exist in Python. Needs `supports_multiclass` and a new viewer. A full oracle (original C, Mulan, pyclus) needs C or Java |
 | 3 | **D C4.5** | Paper + a strong oracle (J48/R8) | The oracle is only reachable through a JDK + pww3, or C. sklearn and Orange's `TreeLearner` are not C4.5 |
 | 4 | **C UDT** | Paper + UCI datasets + a detailed protocol + numbers | No callable implementation. The authors' Java code may no longer be available. Evidence of correctness rests on matching numbers |
-| 5 | **B Extension DT** | Application papers only | No code, public data, or numbers, so it does not meet the "paper + reference implementation" standard |
+| 5 | **B Extension DT** | Papers for several different methods | Stopped at step 1 (30 Dec 2026): no usable reference code, and the public numbers test an ordinary tree, not the extenics part, or, in the 2025 paper, do not follow from its own data |
 
 If the criterion is "paper + reference implementation" that can run inside Orange today, **A is the only one that qualifies directly**. Its equivalence claim must be honest: the sklearn configuration is faithful to Geurts' randomization mechanism, but uses a standard impurity criterion. There are two ways forward. First, accept this difference and validate the paper's numbers within ±SD. Second, add a Python version of the 2·I/(H_s+H_c) score and use `ExtraTreesClassifier(criterion="entropy")` as the reference. The second way actually gives the widget a contribution that can be verified against two references at once. E is an attractive second choice if "Extended" is read as an extension to multi-label, but the burden of multi-target integration in Orange is considerable. C is best kept as a follow-up candidate after the availability of the HKU Java code is confirmed. Before quoting numbers in an official document, check them directly in the PDFs: Geurts Table 8, Tsang Table 3, Madjarov Table B1, and Madjarov Section 4.3 (whether ML-C4.5 was really run through Mulan).
