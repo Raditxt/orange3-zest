@@ -14,7 +14,7 @@ instructions for the AI are in [`CLAUDE.md`](CLAUDE.md).
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Proof of concept: a pure-NumPy PCA whose results are identical to Orange's built-in PCA | Done |
-| 2 | First model from the reference list (candidates: Firefly, Komodo Mlipir, Al-Biruni Earth Radius, PSO, extended decision tree), as a widget | Reviewing candidates |
+| 2 | First model from the reference list (candidates: Firefly, Komodo Mlipir, Al-Biruni Earth Radius, PSO, extended decision tree), as a widget | Extra Trees and CLAHE have widgets. Komodo Mlipir and Al-Biruni Earth Radius were tested but have no widget: neither tested version beat random search in its use ([details](docs/adding-an-algorithm.md#how-far-each-algorithm-got)) |
 
 Stage 1 reimplements PCA, which Orange already has. The goal is to show that an
 algorithm can be rewritten outside Orange and its results proven to be the same, before

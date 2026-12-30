@@ -13,6 +13,18 @@
   `results/kma_tuner_raw.csv`. Sonar and Ionosphere are not in the repo; the script reads
   them from `kma-tuner-data/` next to the repo folder. Rules, data sources and results of all
   KMA scripts: [`docs/research/komodo-mlipir.md`](../docs/research/komodo-mlipir.md).
+- `ber_prototype.py`: throwaway prototype, our reading of Al-Biruni Earth Radius against
+  random search. Rules and results in
+  [`docs/research/al-biruni.md`](../docs/research/al-biruni.md), raw data in
+  `results/ber_raw.csv`, and in `results/ber_c_raw.csv` for the post hoc version BER-C.
+- `ber_feature_selection.py`: throwaway prototype, the same BER for choosing columns on six
+  UCI datasets, against random search, Orange's Rank and all columns. Rules, data sources
+  and results in
+  [`docs/research/al-biruni-feature-selection.md`](../docs/research/al-biruni-feature-selection.md),
+  raw data in `results/ber_fs_raw.csv`. The datasets are not in the repo; set `BER_DATA` to
+  the folder that holds them (layout in section 9.8 of that note).
+- `ber_fs_posthoc.py`: post hoc numbers from the same raw data: SPECT with scikit-learn's
+  handling of equal distances, fitness reached and clipped positions.
 - `clahe_*`: contrast enhancement with CLAHE before image classification, described below.
 
 ## CLAHE
