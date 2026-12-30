@@ -230,8 +230,9 @@ article is closed, and OSTI holds no full text.
 
 - RSSA is therefore probably a stronger opponent than plain random search, and beating plain random
   search does not count as beating RSSA.
-- **The full text is needed before the spike.** RSSA cannot be implemented faithfully from the
-  abstract. A coordinate-wise search written from the guess above must not be called RSSA.
+- **The spike must not start until the full text of Webb-Robertson et al. 2005 has been read.** RSSA
+  cannot be implemented faithfully from the abstract. A coordinate-wise search written from the
+  guess above must not be called RSSA and does not meet this condition.
 
 **Risk: bias towards the centre.** The centre of the search space is the zero vector, and it is not
 a direction: it has no angle and no index value. All points below are *inference*, from the formulas
@@ -254,16 +255,25 @@ In a 2-D view the same problem appears when the two axes become parallel. JSO as
 makes every new view orthonormal again and aligns its sign with the old one. A KMA version should do
 the same after every move, and draw its start from a normal distribution.
 
-**How to test it before the spike.** These are gate checks, run before any comparison on real data,
-with the pass limits committed first. Plain random search with normalised Gaussian vectors has no
-preferred direction, so it is the control in each.
+**How to test it before the spike.** These are gate checks, run before any comparison on real data.
+Plain random search with normalised Gaussian vectors has no preferred direction, so it is the
+control in each.
+
+The limits are set and committed before the spike starts and before any check is run: the number of
+seeds and rotations, the statistic compared, and the largest difference allowed. They are not set
+in this note.
 
 | Check | How | Fails if |
 |---|---|---|
-| 1. Rotation (the counterpart of the shifted optimum) | Plant one known direction in simulated data. Place it on the diagonal, on one axis, and in at least 30 random rotations of the same data, applied after scaling. The best index value stays the same, so only the search can differ | KMA does clearly better on the diagonal or an axis than on the random rotations. Only the random rotations count as evidence |
+| 1. Rotation (the counterpart of the shifted optimum) | Plant one known direction in simulated data, once on the diagonal and once on an axis. Run many seeds on this original data and many seeds on randomly rotated copies (rotated after scaling), with the same budget. Compare the two **distributions of final scores**: median and spread. The best possible score is the same on both | The distributions differ by more than the committed limit. Only the scores on rotated data count as evidence |
 | 2. No signal | Replace the index with a random number at each evaluation. Record `cos²` between each final direction and the diagonal, and each axis | The mean differs from `1/p`, the value for uniform directions, by more than the control's spread |
 | 3. Length | Record the vector length after each move, before normalising | Lengths shrink over the run, or any reaches zero |
-| 4. Sign | Flip the sign of some starting vectors, same seed | The index values reached differ by more than between two seeds |
+| 4. Sign | Flip the sign of some starting vectors. Compare the distributions of final scores over many seeds, with and without the flip | The distributions differ by more than the committed limit |
+
+**Check 1 does not ask for equal results per run.** KMA moves a random subset of coordinates, so the
+same seed takes a different path once the data is rotated. A per-run tolerance such as 1e-9 would
+fail even for a search without bias. A test that merely finds no significant difference is not a
+pass either: with few seeds it would miss a real one.
 
 If check 1 or 2 fails and per-move normalisation does not repair it, candidate 1 is dropped for that
 algorithm.
@@ -329,7 +339,8 @@ against 3.700). The search also repeats at every node and every cross-validation
 - The † rows are still not verified. They do not affect the ranking.
 - Candidate links and DOIs were checked on 30 Dec 2026. The UCI, CRAN and arXiv pages loaded. The
   paper DOIs match their titles in the Crossref or DOI records; publisher pages were not all opened.
-- Before a spike on candidate 1: get the full text of Webb-Robertson et al. 2005, then run the four
-  gate checks. The spike itself starts with its own rules committed first, as the
+- The spike on candidate 1 must not start until the full text of Webb-Robertson et al. 2005 has been
+  read and the limits of the four gate checks are committed. The checks run first. The spike's own
+  rules are also committed before it starts, as the
   [adoption procedure](../adding-an-algorithm.md) requires: equal counted evaluations; RSSA, plain
   random search and restarted local search as baselines; and a Gaussian control.
