@@ -1,9 +1,9 @@
 """PROTOTYPE, throwaway: is BER better than random search with a shifted optimum?
 
-Check:     D:\\Orange\\python.exe experiments/ber_prototype.py --check
-Main run:  D:\\Orange\\python.exe experiments/ber_prototype.py
-Post hoc:  D:\\Orange\\python.exe experiments/ber_prototype.py --post-hoc
-BER-C:     D:\\Orange\\python.exe experiments/ber_prototype.py --ber-c  (also post hoc)
+Check:     python experiments/ber_prototype.py --check
+Main run:  python experiments/ber_prototype.py
+Post hoc:  python experiments/ber_prototype.py --post-hoc
+BER-C:     python experiments/ber_prototype.py --ber-c  (also post hoc)
 
 BER = Al-Biruni Earth Radius (El-kenawy et al. 2023). The paper leaves gaps, so
 this is BER as we read it. All choices, the hypotheses and the verdict rules are

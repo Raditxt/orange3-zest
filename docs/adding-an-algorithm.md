@@ -176,8 +176,7 @@ Based on [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md),
 ### Metaheuristic / optimization (evidence rules established, no widget yet)
 
 Based on the spikes for Komodo Mlipir ([KMA note]) and Al-Biruni Earth Radius ([BER note],
-[BER feature selection note]). The BER notes and prototypes are on the branch
-`spike/al-biruni`, not on `main`. Neither tested version passed, so neither algorithm has a
+[BER feature selection note]). Neither tested version passed, so neither algorithm has a
 widget:
 
 | Version tested | Use | Better than random search | Wins needed | Outcome |
@@ -265,8 +264,8 @@ were not tested.
 - Full KMA (phase 2) inside Orange. Only the authors' own code was run, on test functions.
 
 [KMA note]: research/komodo-mlipir.md
-[BER note]: https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni.md
-[BER feature selection note]: https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni-feature-selection.md
+[BER note]: research/al-biruni.md
+[BER feature selection note]: research/al-biruni-feature-selection.md
 
 ### Image processing (established)
 

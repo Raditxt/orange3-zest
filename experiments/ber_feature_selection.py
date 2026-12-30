@@ -1,10 +1,10 @@
 """PROTOTYPE, throwaway: is BER useful for feature selection on real data?
 
-Time:      D:\\Orange\\python.exe experiments/ber_feature_selection.py --time
-Noise:     D:\\Orange\\python.exe experiments/ber_feature_selection.py --noise
-Check:     D:\\Orange\\python.exe experiments/ber_feature_selection.py --check
-Main run:  D:\\Orange\\python.exe experiments/ber_feature_selection.py
-Tables:    D:\\Orange\\python.exe experiments/ber_feature_selection.py --report
+Time:      python experiments/ber_feature_selection.py --time
+Noise:     python experiments/ber_feature_selection.py --noise
+Check:     python experiments/ber_feature_selection.py --check
+Main run:  python experiments/ber_feature_selection.py
+Tables:    python experiments/ber_feature_selection.py --report
 
 The rules are in section 8 of docs/research/al-biruni-feature-selection.md, committed
 before the first run. BER itself is imported from ber_prototype.py, unchanged.

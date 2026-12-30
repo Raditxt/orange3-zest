@@ -229,7 +229,7 @@ The function names are the usual ones; the paper prints only formulas. The formu
 
 **F6 depends on what the brackets mean.** Table 2 prints `([x_i + 0.5])^2`. With rounding down, every point with all coordinates in [-0.5, 0.5) is optimal, including the origin, and only whole numbers can occur. PSO's mean of 0.000102 is not possible then: the mean of 30 whole numbers is 0 or at least 1/30. Fig. 5(f) (p. 1928) also shows a gradual descent. *Inference:* the function used was `sum (x_i + 0.5)^2`, whose only optimum is at -0.5.
 
-*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir ([note on the branch `spike/komodo-mlipir`](https://github.com/Raditxt/orange3-zest/blob/spike/komodo-mlipir/docs/research/komodo-mlipir.md#reading-these-numbers-with-care)). The prototype in section 9 supports this for BER as we read it. It did not include F2-F4, F6 and F7.
+*Inference:* the zeros on F1-F4 and F7 may come from the pull to the origin more than from search ability, and the zero on F5 from the pull to 1. The same warning applied to Komodo Mlipir ([KMA note](komodo-mlipir.md#reading-these-numbers-with-care)). The prototype in section 9 supports this for BER as we read it. It did not include F2-F4, F6 and F7.
 
 ### The zero on F7 does not fit the function as printed
 

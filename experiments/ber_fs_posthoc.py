@@ -1,6 +1,6 @@
 """POST HOC, decides nothing: more numbers from the feature selection runs.
 
-D:\\Orange\\python.exe experiments/ber_fs_posthoc.py
+python experiments/ber_fs_posthoc.py
 
 1. Equal distances. The subsets in ber_fs_raw.csv are scored again on the test part
    with scikit-learn's k-NN, which picks other neighbours when distances are equal.

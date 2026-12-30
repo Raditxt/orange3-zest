@@ -38,14 +38,14 @@ Li & Zhao, was checked in the article itself.
 
 What the two spikes already showed
 ([KMA note](komodo-mlipir.md),
-[BER note](https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni.md),
-[BER feature selection note](https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni-feature-selection.md)):
+[BER note](al-biruni.md),
+[BER feature selection note](al-biruni-feature-selection.md)):
 
 - **KMA**: the author's code solved 20 of 20 runs with the optimum at the origin and 0 of 20 once
   it was shifted. It still beat random search on the shifted 10-D functions: median 1.186e-03
   against 3.923e+03 on Sphere, 14.43 against 70.82 on Rastrigin. That comparison was made after
   the fact, with 10 KMA runs against 30 random runs.
-- **BER**: on 24 shifted cases it had 5 wins and 10 losses against random search. With the
+- **BER-A**: on 24 shifted cases it had 5 wins and 10 losses against random search. With the
   original optimum it won 24 of 24.
 
 So KMA in its full form, with many cheap evaluations, is the stronger of the two.
@@ -63,7 +63,7 @@ So KMA in its full form, with many cheap evaluations, is the stronger of the two
 
 - **KMA ⚠**: every function it solves exactly (F1–F4, F6, F9, F11) has its optimum at the origin.
 - **BER ⚠**: 5 of its 7 functions have their optimum at the origin. The others sit close to the
-  centre: (1, …, 1) for Rosenbrock and −0.5 for F6.
+  centre: (1, …, 1) for Rosenbrock and −0.5 for F6 (*inference*: the printed formula is ambiguous).
 - **Independent check on KMA**: Kudela 2023, [arXiv:2301.01984](https://arxiv.org/abs/2301.01984)
   (preprint, read partly), shifts 13 functions by 10% of the range (30 dimensions, at most 50,000
   evaluations, 20 runs). KMA's shifted error is 1.84E+05 times its unshifted error (geometric
