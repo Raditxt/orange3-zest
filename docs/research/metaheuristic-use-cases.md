@@ -37,7 +37,7 @@ Li & Zhao, was checked in the article itself.
 | Fits a widget | Data in; projected data, a model or a learner out |
 
 What the two spikes already showed
-([KMA note](https://github.com/Raditxt/orange3-zest/blob/b85cdf90333f003ff35417823dd41475bc57b6b6/docs/research/komodo-mlipir.md),
+([KMA note](komodo-mlipir.md),
 [BER note](https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni.md),
 [BER feature selection note](https://github.com/Raditxt/orange3-zest/blob/bd5251c9871e11781ef6b0b59c423da9f81790e0/docs/research/al-biruni-feature-selection.md)):
 
