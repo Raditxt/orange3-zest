@@ -49,8 +49,11 @@ Follow these steps for every proposed algorithm. The linked sections hold the de
 | PCA | 7, widget | Identical to Orange's PCA within the `np.allclose` tolerance, for the data shapes in [ADR 0001](adr/0001-jalur-dekomposisi-pca.md). No Python Script trial. |
 | Extra Trees | 7, widget | Equivalent in distribution to scikit-learn, not identical: [claim 3b passed](../experiments/results/3b_summary.md) on three datasets with the `entropy` score. The widget's default is the paper's score. No Python Script trial. |
 | CLAHE | 7, widget | Pixel-identical to OpenCV ([ADR 0005](adr/0005-zest-clahe-widget.md)). The Python Script trial used OpenCV on the L channel of LAB, the widget works on grayscale. |
-| Komodo Mlipir | 3, no widget | Phase 1 beat random search on 0 of 4 datasets (3 needed). |
-| Al-Biruni | 3, no widget | BER-A beat random search on 0 of 6 datasets (4 needed). |
+| Komodo Mlipir | 3, no widget for the use tested | Phase 1, tuning C and gamma of the SVM: beat random search on 0 of 4 datasets (3 needed). Phase 2 was not tested inside Orange. |
+| Al-Biruni | 3, no widget for the use tested | BER-A, selecting features for k-NN: beat random search on 0 of 6 datasets (4 needed). |
+
+Stopping at step 3 rejects a version for one use, not the algorithm. A new use may be
+tried in a new spike, with its own rules committed first (section 4).
 
 ## 1. Scope
 
