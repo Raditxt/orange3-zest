@@ -9,6 +9,49 @@ unclear, read their code: `zestcore/pca.py`, `orangecontrib/zest/pca.py`,
 `orangecontrib/zest/widgets/owzestpca.py` for a projector, and the matching
 `extra_trees` files for a learner.
 
+## Adoption procedure
+
+Follow these steps for every proposed algorithm. The linked sections hold the details.
+
+| Step | Result | Continue or stop |
+|---|---|---|
+| 1. Check the proposal ([1](#1-scope), [2](#2-before-writing-code)) | The paper, the family, the use and the reference | Stop if there is no paper, or if there is neither a reference implementation nor a public dataset with published numbers. Exception: a metaheuristic without a reference may enter the spike, because its formulas are checked by hand and its usefulness against random search (as for Al-Biruni). |
+| 2. Check existing code ([below](#if-code-already-exists)) | Its licence, and whether it is rewritten or only a reference | If the licence does not allow copying, continue from the paper. |
+| 3. Try it out. If the code is in Python and Orange has no widget for it, you should run it in a Python Script widget first. This advice rests on one case, CLAHE, and the trial is not evidence for the widget. | A script, or for a metaheuristic the [spike](#metaheuristic--optimization-evidence-rules-established-no-widget-yet) with its note | Script: stop if it does not run on Orange's bundled Python, or if its result cannot be an Orange output. Spike: stop unless it passes its committed rules. |
+| 4. Write the ADR ([2](#2-before-writing-code), [7](#7-proving-correctness)) | The adapter shape, the claim and the pass criterion | Continue when the ADR is accepted. |
+| 5. Build the core ([3](#3-three-layers), [7](#7-proving-correctness), [8](#8-tests)) | `zestcore/<model>.py` with tests | Continue when the ADR's criterion is met. Otherwise report the difference and its cause. |
+| 6. Build the adapter and widget ([3](#3-three-layers) to [6](#6-registering-the-widget), [8](#8-tests)) | A widget in the Zest category | Continue when the adapter and widget tests pass. |
+| 7. Record GUI evidence ([7](#7-proving-correctness), [9](#9-definition-of-done)) | `evidence/<model>/` | Done when every item in section 9 is checked. |
+
+### If code already exists
+
+- **Rewrite in NumPy** everything that goes into `zestcore/`. This follows from the two-layer
+  rule in [`CLAUDE.md`](../CLAUDE.md). For example, [ADR 0004](adr/0004-keluarga-extdt-pohon-dasar-numpy.md)
+  rejected wrapping scikit-learn for the ExtDT family (option 1b).
+- **Use a library as a reference only**, in `tests/`, as with scikit-learn for Extra Trees and
+  OpenCV for CLAHE.
+- **If pure NumPy is not realistic**, for example for deep learning, stop and decide in an ADR.
+  Do not wrap a library without one.
+- **Check the licence against GPL-3.0** before you copy or translate code. A translation is a
+  derived work too. If there is no licence, or it is not compatible, do neither and write the
+  algorithm from the paper. You may run such code outside the repo as a reference if its terms
+  allow it. Only the results and the source go into the repo.
+  - *C4.5 Release 8* may not be distributed without permission, so its code stays out
+    ([note](research/c45-threshold-snap.md)).
+  - *The KMA authors' code* has a three-clause BSD licence, which is compatible if the notice is
+    kept. That does not settle `levy.m` and `Evaluation.m`: both contain work by others whose
+    terms are not stated ([KMA note], section 5.4).
+
+### How far each algorithm got
+
+| Algorithm | Last step | Why |
+|---|---|---|
+| PCA | 7, widget | Identical to Orange's PCA within the `np.allclose` tolerance, for the data shapes in [ADR 0001](adr/0001-jalur-dekomposisi-pca.md). No Python Script trial. |
+| Extra Trees | 7, widget | Equivalent in distribution to scikit-learn, not identical: [claim 3b passed](../experiments/results/3b_summary.md) on three datasets with the `entropy` score. The widget's default is the paper's score. No Python Script trial. |
+| CLAHE | 7, widget | Pixel-identical to OpenCV ([ADR 0005](adr/0005-zest-clahe-widget.md)). The Python Script trial used OpenCV on the L channel of LAB, the widget works on grayscale. |
+| Komodo Mlipir | 3, no widget | Phase 1 beat random search on 0 of 4 datasets (3 needed). |
+| Al-Biruni | 3, no widget | BER-A beat random search on 0 of 6 datasets (4 needed). |
+
 ## 1. Scope
 
 | Family | Example | Status |
