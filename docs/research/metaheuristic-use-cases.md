@@ -1,16 +1,17 @@
-# Two uses are worth a spike for KMA or BER; clustering is not one of them
+# Projection pursuit is worth testing for KMA, on weak evidence; clustering is not
 
 Question: beyond SVM tuning (KMA) and feature selection (BER), is there a use in Orange
 where the Komodo Mlipir Algorithm (KMA) or Al-Biruni Earth Radius (BER) has a fair chance
 against strong baselines? Checked 30 Dec 2026 by reading; no code was written and no
-experiment was run.
+experiment was run. Revised the same day after a second check of the sources for candidate 1.
 
 - **Clustering is rejected.** k-means++ with 5,000 restarts ends within about 1% of the best
   known solutions, and the metaheuristic that beats it runs k-means inside every individual.
-- **Candidate 1: projection pursuit.** Find a 1-D or 2-D view of the data that shows
-  structure. A swarm method has beaten a random search here, though not at equal budgets.
-- **Candidate 2: oblique splits for a decision tree.** The search is hard and high-dimensional,
-  but a good heuristic already exists. Weaker than candidate 1.
+- **Candidate 1, projection pursuit: worth testing, weak evidence.** Find a 1-D or 2-D view of the
+  data that shows structure. The main support is one study of another algorithm, the Jellyfish
+  Search Optimizer, on simulated data.
+- **Candidate 2, oblique splits for a decision tree: reserve.** The search is hard and
+  high-dimensional, but a good heuristic already exists. Take it up only if candidate 1 is dropped.
 - There is no third candidate.
 - **No paper found tests KMA or BER on either candidate.** The support comes from other swarm
   and evolutionary methods. No random search baseline was found in any KMA or BER paper read.
@@ -19,8 +20,12 @@ experiment was run.
 means the value was looked for and not found in the part that was read.
 
 **Read level.** *Full*: the whole article. *Main text*: without the supplement. *Partly*: the
-sections that hold the numbers cited. *Abstract only*: nothing else was read. Rows marked † were
-read by a research subagent; their numbers were not checked a second time.
+sections that hold the numbers cited. *Abstract only*: nothing else was read.
+
+**† = not verified.** A research subagent read the paper and its numbers were not checked against
+the source. Rows without † were checked. No † row supports candidate 1 directly: none is about
+projection pursuit. The only application paper with a comparable number of continuous dimensions,
+Li & Zhao, was checked in the article itself.
 
 ## 1. What the use must look like
 
@@ -70,12 +75,12 @@ So KMA in its full form, with many cheap evaluations, is the stronger of the two
 | Paper | Problem | Dimensions | Budget | Data | Compared with | Random search or standard method? | Read |
 |---|---|---|---|---|---|---|---|
 | Avista & Kurniawan 2026, [10.12785/ijcds/1571183277](https://doi.org/10.12785/ijcds/1571183277) | Undersampling | Not found | Not found | 100 imbalanced datasets | RUS, Tomek links, NearMiss, ENN, GA, DE, ABC, PSO | Standard: yes. Random search: none in the abstract | Abstract only † |
-| Li & Zhao 2022, [10.3390/atmos13122051](https://doi.org/10.3390/atmos13122051) | Neural network weights, PM2.5 | About 121 (*inference* from a 5-10-5-1 network) | Not found for the network | 912 rows, Chengdu | Backpropagation, PSO, random forest | Standard: yes. Random forest beats plain KMA on 3 of 4 metrics; KMA wins only RMSE (8.02 against 8.17) | Partly † |
+| Li & Zhao 2022, [10.3390/atmos13122051](https://doi.org/10.3390/atmos13122051) | Neural network weights, PM2.5 | About 121 (*inference* from a 5-10-5-1 network) | Not found for the network | 912 rows, Chengdu | Backpropagation, PSO, random forest | Standard: yes. Random forest beats plain KMA on MAE, MAPE and accuracy; KMA wins on MSE and RMSE (8.02 against 8.17). No repeats reported for the network, no random search | Partly |
 | KomoTrip 2025, [10.7717/peerj-cs.3350](https://doi.org/10.7717/peerj-cs.3350) | Tourist itinerary | Order of 30 places, 3 days | 5 komodos; total not found; 50 runs | 87 places in Yogyakarta; Solomon | Ant colony, simulated annealing, GA | No random search. Original KMA not significantly different from the others | Partly † |
 | Jati et al. 2023, [10.1016/j.asoc.2023.110219](https://doi.org/10.1016/j.asoc.2023.110219) | Travelling salesman | Not found | Not found | 45 TSPLIB instances | Not found | Not found | Abstract only † |
-| Hybrid Pelican Komodo 2022, [10.14569/ijacsa.2022.0130607](https://doi.org/10.14569/ijacsa.2022.0130607) | Portfolio | 10 | 20 × 200 | Not recorded | Other metaheuristics | No exact solver. KMA 273.3M against 398.5M for Pelican | Partly † |
+| Hybrid Pelican Komodo 2022, [10.14569/ijacsa.2022.0130607](https://doi.org/10.14569/ijacsa.2022.0130607) | Portfolio | 10 | 20 × 200 | 10 stocks from the Indonesian LQ45 index | GWO, MPA, POA | No exact solver, no random search. KMA 273.3M against 398.5M for Pelican (POA) | Partly |
 | Liu & Zhang 2022, [10.1109/ACCESS.2022.3186308](https://doi.org/10.1109/ACCESS.2022.3186308) | Engineering design | 4 | Not found | Design formulas | Other metaheuristics | Not found | Partly † |
-| Symmetry 2025, [10.3390/sym17091512](https://doi.org/10.3390/sym17091512) | Tuning a predictor | 2 | Not found | Not recorded | PSO, SSA | Not found. RMSE 16.96 (KMA), 17.09 (SSA), 19.12 (PSO) | Partly † |
+| Symmetry 2025, [10.3390/sym17091512](https://doi.org/10.3390/sym17091512) | Tuning a signal decomposition | 2 | Not found | Electricity load | PSO, SSA | No random search. RMSE 16.96 (KMA), 17.09 (SSA), 19.12 (PSO) | Partly |
 
 Left out because they repeat an excluded use: binary KMA for feature selection
 ([10.1109/ICoABCD63526.2024.10704264](https://doi.org/10.1109/ICoABCD63526.2024.10704264)) and
@@ -105,8 +110,9 @@ Both abstract only †.
 | Paper | Problem | Dimensions | Budget | Data | Compared with | Random search or standard method? | Read |
 |---|---|---|---|---|---|---|---|
 | Gribel & Vidal 2019, [10.1016/j.patcog.2018.12.022](https://doi.org/10.1016/j.patcog.2018.12.022), [arXiv:1804.09813](https://arxiv.org/abs/1804.09813) | Clustering (sum of squares) | clusters × features; 2–5,000 features | Up to 5,000 restarts | 29 datasets, 235 setups | k-means, k-means++, others | Standard: yes | Partly (sections 1–4.4, most of 4.5) |
-| Zhang et al. 2026, [10.1080/10618600.2026.2614076](https://doi.org/10.1080/10618600.2026.2614076), [arXiv:2407.13663](https://arxiv.org/abs/2407.13663) | Projection pursuit, jellyfish swarm (JSO) | 2 × (6, 8, 10, 12) in the pipe test | 100 × 100 for JSO; up to 1,000 tries per iteration for random search; 50 repeats | Simulated only (pipe, sine) | Creeping random search | Random search: yes, budgets not equal | Main text |
+| Zhang et al. 2026, [10.1080/10618600.2026.2614076](https://doi.org/10.1080/10618600.2026.2614076), [arXiv:2407.13663](https://arxiv.org/abs/2407.13663) | Projection pursuit with the **Jellyfish Search Optimizer (JSO)**, not KMA or BER | 2 × (6, 8, 10, 12) in the pipe test | 100 × 100 for JSO; up to 1,000 tries per iteration for creeping random search; 50 repeats | Simulated only (pipe, sine) | Creeping random search (CRS) | Plain random search: no. CRS searches near the current view. Budgets not equal | Main text |
 | Espezua et al. 2012, [10.5220/0003784400930102](https://doi.org/10.5220/0003784400930102) | Projection pursuit, GA | 13, 30, 60, 166 | Population 10p, up to 5,000 generations, 300 replicates | Wine, WDBC, Sonar, Musk | Other GA operators | Neither | Partly (all but the ending) |
+| Webb-Robertson et al. 2005, [10.1016/j.chemolab.2004.09.014](https://doi.org/10.1016/j.chemolab.2004.09.014) | Sequential projection pursuit, random scan sampling (RSSA) | Not found | Not found | Raman spectra of 12 organic compounds; a second dataset not named | GA (computing time), PCA | Standard: yes. Plain random search: none in the abstract | **Abstract only** ([OSTI record](https://www.osti.gov/biblio/15020557)) |
 | Berro et al. 2010, [10.1007/s10472-010-9211-0](https://doi.org/10.1007/s10472-010-9211-0) | Projection pursuit, GA and PSO | Not found | Not found | Not found | Not found | Not found | Not read; known through [REPPlab](https://arxiv.org/abs/1612.06518) (sections 1–3 read) |
 | Murthy et al. 1994 (OC1), [10.1613/jair.63](https://doi.org/10.1613/jair.63), [arXiv:cs/9408103](https://arxiv.org/abs/cs/9408103) | Oblique tree splits | features + 1 | 20 restarts, 5 jumps per node | 6 real datasets, plus artificial ones | CART-LC, C4.5, simulated annealing tree | Standard: yes. Near-random search: yes | Partly (1.2, 3.2, 4.1–4.3) |
 | Rivera-Lopez & Canul-Reich 2018, [10.5772/intechopen.75694](https://doi.org/10.5772/intechopen.75694) | Oblique trees, differential evolution | features + 1 per node; 4–90 features | Population 250–500; generations not found | 20 UCI datasets | J48, SimpleCART, random forest, others | Standard: yes. No OC1, no random search | Partly (section 5; rest skimmed) |
@@ -151,6 +157,11 @@ A different clustering objective, one k-means cannot optimise, was not examined.
 
 ## 5. Candidates, ranked
 
+| Rank | Candidate | Status |
+|---:|---|---|
+| 1 | Projection pursuit | **Worth testing, weak evidence.** The checks below did not rule it out |
+| 2 | Oblique splits | **Reserve** |
+
 | Requirement | 1. Projection pursuit | 2. Oblique splits |
 |---|---|---|
 | Dimensions | p for a 1-D view, 2p for 2-D: 13–120 on the datasets below | p + 1 per node: 5–37 on the datasets below |
@@ -159,7 +170,7 @@ A different clustering objective, one k-means cannot optimise, was not examined.
 | Fits a widget | Yes, as a projection like Zest PCA | Yes, as a learner like Zest Extra Trees |
 | In Orange 3.40 already | No projection pursuit found in the source | No oblique tree found in the source |
 
-### Candidate 1: projection pursuit
+### Candidate 1: projection pursuit (worth testing, weak evidence)
 
 **The use.** PCA looks for the direction with the most variance. Projection pursuit looks for the
 direction that scores highest on an index of interesting shape, such as clusters or a hole in the
@@ -167,11 +178,18 @@ middle. Data in; projected data and the direction out.
 
 **Algorithm: KMA, full version including Phase 2.** BER only as an optional second arm.
 
-- Zhang et al. report that a swarm method far outperforms creeping random search on the pipe data.
-- Only the direction of the vector matters, not its length. The pull towards the origin therefore
-  loses its easy win, and no optimum sits at zero (*inference*).
-- KMA must use the paper's small-male step, `r(k_j − k_i)`. The step in the author's code,
-  `r·k_j − k_i`, also distorts the direction (*inference*).
+- **What supports it.** The problem fits section 1, and KMA in its full form did well on shifted
+  functions with many evaluations. That is an argument from fit, not a result on this problem.
+- **What Zhang et al. 2026 does and does not show.** It tests the Jellyfish Search Optimizer. It
+  tests neither KMA nor BER, so its result does not carry over to them. JSO found the pipe
+  structure more consistently than creeping random search, on simulated data and with unequal
+  budgets.
+- **Creeping random search is not plain random search.** In
+  [tourr](https://github.com/ggobi/tourr/blob/e24208aadcac649cd842913f5832c8ad2d2982e8/R/search-better.r)
+  it mixes the current view with a random one, so it searches nearby. Whether JSO beats independent
+  random directions is not reported in the main text.
+- KMA must use the paper's small-male step, `r(k_j − k_i)`, not the author's code (see the risk
+  below).
 - BER is less suited. Its mutation puts the same value in every dimension, which favours the
   diagonal direction; in a 2-D view both axes would then be the same (*inference*).
 
@@ -188,31 +206,81 @@ Simulated data with a known answer is needed as well, so that a found direction 
 The R package [tourr](https://cran.r-project.org/web/packages/tourr/index.html) (MIT) implements
 the random and geodesic searches used as references.
 
-**Strongest baselines**, all on the same index with the same number of counted evaluations:
+**Required baselines**, all on the same index with the same number of counted evaluations:
 
-1. Local search with many restarts. Laa & Cook 2020
+1. **RSSA**, the random scan sampling algorithm of Webb-Robertson et al. 2005.
+2. **Plain random search**: independent random directions, keep the best.
+3. **Local search with many restarts.** Laa & Cook 2020
    ([10.1007/s00180-020-00954-8](https://doi.org/10.1007/s00180-020-00954-8),
    [arXiv:1902.00181](https://arxiv.org/abs/1902.00181), read partly) find geodesic search the most
    effective on smooth indexes.
-2. Random directions. Espezua et al. cite Webb-Robertson et al. 2005
-   ([10.1016/j.chemolab.2004.09.014](https://doi.org/10.1016/j.chemolab.2004.09.014), **not read**)
-   as calling the GA slow and proposing random sampling instead.
-3. FastICA, already in scikit-learn, and PCA. FastICA
+4. **FastICA**, already in scikit-learn, and PCA. FastICA
    ([10.1016/S0893-6080(00)00026-5](https://doi.org/10.1016/S0893-6080(00)00026-5), not read) is
-   the fast standard for non-Gaussian directions.
+   the fast standard for non-Gaussian directions. Neither searches the index, so they are compared
+   on the index value they reach and on time, not on evaluations.
+
+**RSSA against plain random search.** Webb-Robertson et al. was read as an **abstract only**; the
+article is closed, and OSTI holds no full text.
+
+| | Plain random search | RSSA |
+|---|---|---|
+| Purpose | Baseline: no learning | A working optimiser, proposed to replace the slow GA in sequential projection pursuit (abstract) |
+| Next direction | Drawn independently of all earlier ones | Not in the abstract. *Inference* from the name: in sampling methods, a "random scan" updates one coordinate at a time in random order, so each direction would start from the current one |
+| Reported result | None | "Significantly reduces computation time" against the GA (abstract). Index values reached, and any comparison with random search: not found |
+
+- RSSA is therefore probably a stronger opponent than plain random search, and beating plain random
+  search does not count as beating RSSA.
+- **The full text is needed before the spike.** RSSA cannot be implemented faithfully from the
+  abstract. A coordinate-wise search written from the guess above must not be called RSSA.
+
+**Risk: bias towards the centre.** The centre of the search space is the zero vector, and it is not
+a direction: it has no angle and no index value. All points below are *inference*, from the formulas
+in the two spike notes.
+
+- **A pull to zero does not find the answer here**, as it does on functions with their optimum at the
+  origin. It does harm instead. The shorter the vector, the more a step of the same size turns it,
+  so the search becomes close to random. At exactly zero, normalising divides by zero.
+- **KMA, author's code:** `r·k_j` scales each selected coordinate by its own random factor. That
+  shortens the vector and also turns it. Phase 2 can also follow rows filled with zeros.
+- **KMA, paper's step:** there is no pull to zero as such. But `a` and `−a` are the same view, and a
+  step from one towards the other passes near zero.
+- **BER:** one scalar factor `r` cancels out when the vector is normalised, but the added `k`, the
+  move around (1, …, 1) and the mutation still favour the diagonal.
+- **Starting points can be biased too.** Uniform points in a box give more directions towards its
+  corners. The author's KMA start uses four fixed corners, so only a few directions.
+
+In a 2-D view the same problem appears when the two axes become parallel. JSO as coded in
+[tourr](https://github.com/ggobi/tourr/blob/e24208aadcac649cd842913f5832c8ad2d2982e8/R/search-jellyfish.R)
+makes every new view orthonormal again and aligns its sign with the old one. A KMA version should do
+the same after every move, and draw its start from a normal distribution.
+
+**How to test it before the spike.** These are gate checks, run before any comparison on real data,
+with the pass limits committed first. Plain random search with normalised Gaussian vectors has no
+preferred direction, so it is the control in each.
+
+| Check | How | Fails if |
+|---|---|---|
+| 1. Rotation (the counterpart of the shifted optimum) | Plant one known direction in simulated data. Place it on the diagonal, on one axis, and in at least 30 random rotations of the same data, applied after scaling. The best index value stays the same, so only the search can differ | KMA does clearly better on the diagonal or an axis than on the random rotations. Only the random rotations count as evidence |
+| 2. No signal | Replace the index with a random number at each evaluation. Record `cos²` between each final direction and the diagonal, and each axis | The mean differs from `1/p`, the value for uniform directions, by more than the control's spread |
+| 3. Length | Record the vector length after each move, before normalising | Lengths shrink over the run, or any reaches zero |
+| 4. Sign | Flip the sign of some starting vectors, same seed | The index values reached differ by more than between two seeds |
+
+If check 1 or 2 fails and per-move normalisation does not repair it, candidate 1 is dropped for that
+algorithm.
 
 **Strongest reason it can fail.** A better search may only find better-looking noise. Bickel, Kur
 & Nadler 2018 ([10.1073/pnas.1801177115](https://doi.org/10.1073/pnas.1801177115), abstract and
 introduction read) show that when features are many relative to rows, some projection of pure
 Gaussian noise looks non-Gaussian. Sonar, with 208 rows and 60 features, is exposed to this. A
-spike needs a Gaussian control and rows held out from the search. Two further risks:
+spike needs a Gaussian control and rows held out from the search. Further risks, besides the bias
+towards the centre:
 
 - On a smooth index, local search with restarts may simply win. The open cases are the non-smooth
   indexes.
-- In Zhang et al. the swarm's success falls as features are added (odds ratio 0.58 per dimension),
-  and it struggles above 8. All four datasets above have more.
+- In Zhang et al. the success of JSO falls as features are added (odds ratio 0.58 per dimension),
+  and it has difficulty above 8. All four datasets above have more.
 
-### Candidate 2: oblique splits in a decision tree
+### Candidate 2: oblique splits in a decision tree (reserve)
 
 **The use.** An ordinary tree splits on one feature, `x1 ≤ 3`. An oblique tree splits on a
 weighted sum, `2·x1 − x2 ≤ 3`, and the weights must be searched at every node. Data in; a learner
@@ -258,8 +326,10 @@ against 3.700). The search also repeats at every node and every cross-validation
   The lists of papers citing KMA and BER were not complete, so a relevant paper may be missing.
 - Most application papers were read partly or as an abstract (section 2). "Not recorded" in those
   tables means the detail was not noted down, not that the paper leaves it out.
+- The † rows are still not verified. They do not affect the ranking.
 - Candidate links and DOIs were checked on 30 Dec 2026. The UCI, CRAN and arXiv pages loaded. The
   paper DOIs match their titles in the Crossref or DOI records; publisher pages were not all opened.
-- If candidate 1 is taken up, it starts as a new spike with its own rules committed first, as the
-  [adoption procedure](../adding-an-algorithm.md) requires: equal counted evaluations, random
-  search and restarted local search as baselines, and a Gaussian control.
+- Before a spike on candidate 1: get the full text of Webb-Robertson et al. 2005, then run the four
+  gate checks. The spike itself starts with its own rules committed first, as the
+  [adoption procedure](../adding-an-algorithm.md) requires: equal counted evaluations; RSSA, plain
+  random search and restarted local search as baselines; and a Gaussian control.
