@@ -25,8 +25,8 @@ Candidates are scored by AUC, averaged over the inner folds (5 by default).
 
 **Validation.** Grid must match scikit-learn's `GridSearchCV`: same inputs, probability
 difference 0, scores within 1e-12. Random draws are tested against the distribution they
-should have. GUI results must equal a script. All limits are fixed before the first
-comparison.
+should have. GUI results must equal a script, except for Orange's own SVM, which has no seed.
+All limits are fixed before the first comparison.
 
 **Not claimed:**
 
@@ -218,6 +218,10 @@ either end, measured on the parameter's scale. It stays silent when:
 - **Grid:** 7 points per parameter by default (7 × 7 = 49), and 30 for kNN. Points are evenly
   spaced on the scale and include both ends. At most 500 candidates in total. The widget
   shows the total before the run.
+- **Grid points of an integer parameter** are rounded with `np.rint`, which sends a value
+  exactly halfway to the even number. Equal points are then dropped. This matters at the
+  defaults: 7 points for rows in a leaf, 1-20, include 10.5, which becomes 10. The points are
+  1, 4, 7, 10, 14, 17 and 20.
 - **A single candidate is allowed**, for example when every From = To. It counts as 1
   evaluation.
 - **What 50 covers:** with 50 random candidates, the chance of at least one in the best 5% of
@@ -495,6 +499,10 @@ every fold from `cv_results_`, and pass these scores to the core:
 | Winner from the core against `best_index_` | the same |
 | Grid candidates from the core against `ParameterGrid` | the same set; the order is not compared |
 
+The test computes the values for `ParameterGrid` itself, from the definition: `np.linspace` on
+the parameter's scale, then the same rounding and clipping rules. It does not take them from
+the core.
+
 The settings, the tolerance and the largest difference are recorded. This stage checks the
 core's arithmetic only, because the fold scores come from scikit-learn.
 
@@ -594,6 +602,7 @@ seed gives the same list.
 | Core | Input checks: From > To, a budget outside 1-500, a grid above 500 |
 | Core | Number of folds, including classes of 40 and 4 (4 folds) |
 | Core | Grid points, including both ends |
+| Core | Integer grid points: rows in a leaf 1-20 with 7 points gives 10 for 10.5, and equal points are dropped |
 | Core | Rounding, and clipping to From-To |
 | Core | The three reasons for stopping: budget reached, all combinations tried, 10,000 duplicates in a row |
 | Core | Ties: the first candidate wins, and the number of ties is right |
