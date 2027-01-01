@@ -4,6 +4,38 @@ status: proposed
 
 # Zest Parameter Search widget: grid and random search in one widget
 
+## Summary
+
+**Problem.** In Orange, users who do not write code cannot tune several parameters at once and
+judge the result honestly. Parameter Fitter varies one integer parameter and has no output.
+
+**What is built.** One widget with grid search and random search. It sends a learner that
+tunes itself each time it is trained, so Test and Score stays honest. It also outputs a model
+and a table of all candidates. A run starts only with Start and can be cancelled.
+
+**Models and parameters** (classification only):
+
+| Model | Tuned |
+|---|---|
+| SVM | C and gamma |
+| kNN | number of neighbours |
+| Random Forest | minimum rows in a leaf, proportion of columns per split |
+
+Candidates are scored by AUC, averaged over the inner folds (5 by default).
+
+**Validation.** Grid must match scikit-learn's `GridSearchCV`: same inputs, probability
+difference 0, scores within 1e-12. Random draws are tested against the distribution they
+should have. GUI results must equal a script. All limits are fixed before the first
+comparison.
+
+**Not claimed:**
+
+- That tuning raises the score. In the KMA spike it beat the default SVM on 1 of 4 datasets.
+- That random search is better than grid search.
+- That the search score is model performance. It tends to be too high.
+- That preprocessing, model training and the basic AUC formula were checked independently. Both
+  sides use the same libraries for them.
+
 ## Context
 
 Every model has parameters that the user must choose, such as C and gamma of an SVM. Grid
@@ -33,10 +65,10 @@ makes inside the training rows. A *candidate* is one combination of parameter va
 File references are to Orange 3.40.0 and scikit-learn 1.5.2 in `site-packages`. Orange's
 widget files are named without their folder: `owlearnerwidget.py` is in
 `Orange/widgets/utils/`, `owparameterfitter.py` and `owtestandscore.py` in
-`Orange/widgets/evaluate/`, and `owrandomforest.py` and `owscoringsheet.py` in
-`Orange/widgets/model/`. The
-measurements below were made while this ADR was written, with Orange's bundled Python. Their
-scripts are not in the repo.
+`Orange/widgets/evaluate/`, and `owrandomforest.py`, `owscoringsheet.py` and
+`owsvm.py` in `Orange/widgets/model/`. The measurements below were made while this ADR was
+written, with Orange's bundled Python. Their scripts are not in the repo. "Which numbers are
+tested again" lists what the tests will repeat.
 
 ## Options
 
@@ -51,7 +83,7 @@ The chosen option is in the Decision section named in the first column.
 | Models (2) | SVM only | The widget would look like an SVM tool, and no integer parameter would be covered. |
 | Models (2) | The three models plus regression | It needs a second metric, a second validation and the epsilon of SVR. |
 | SVM ranges (2) | The wider ranges of the LIBSVM guide | They go far beyond what Orange's SVM widget accepts. Users can still widen ours. |
-| SVM ranges (2) | A fixed range for C | Users could not react when the best value is at the edge. |
+| SVM ranges (2) | The same ranges for C and gamma, but not editable | Users could not react when the best value is at the edge. |
 | kNN (2) | Tune k, weights and metric | Tuning categories is out of scope, and it does not fit PSO later. |
 | kNN (2) | Tune k, with fixed weights and metric | It removes choices that Orange's kNN widget has. |
 | kNN scaling (2) | "Normalize features" off by default | Distances would depend on the units of the columns unless the user acts. |
@@ -64,7 +96,7 @@ The chosen option is in the Decision section named in the first column.
 | Ties (3) | The simplest model | "Simplest" needs its own rule per model. |
 | Seed (3) | Separate seeds for candidates and folds | One more setting that most users cannot use. |
 | Seed (3) | A new random seed each time | Results could not be repeated. |
-| Metric (4) | Let the user choose AUC or accuracy | Two metrics need two validations, and accuracy gives more ties. |
+| Metric (4) | Let the user choose AUC or accuracy | Two metrics need two validations. Accuracy also has fewer distinct values: 14 against 34-36 for AUC, over 36 combinations in the KMA spike. |
 | Metric (4) | AUC pooled over the folds | It differs from `GridSearchCV`, and it mixes probability scales of different models. |
 | Small classes (4) | Stop with an error | Data that Orange's own learners accept would be rejected. |
 | Small classes (4) | Skip folds without an AUC | Means would come from different numbers of folds. |
@@ -141,7 +173,9 @@ ignore new parameters, because Orange's `Fitter` keeps the learner it made first
 **SVM.** Fixed: C-SVM, RBF kernel, tolerance 0.001, probabilities on, the widget's seed, and
 **no iteration limit**. Other settings are the `SVMLearner` defaults, including its
 normalization. The widget shows "Fixed: RBF kernel, no iteration limit"; the documentation
-lists everything. Orange's limit of 100 iterations stops many models too early:
+lists everything. Orange's SVM **widget** limits training to 100 iterations by default
+(`owsvm.py:67-69`), while the `SVMLearner` class has no limit by default
+(`Orange/classification/svm.py:17`). The widget's limit stops many models too early:
 
 | Data and setting | Folds not converged at 100 | Predictions changed without the limit |
 |---|---|---|
@@ -150,8 +184,10 @@ lists everything. Orange's limit of 100 iterations stops many models too early:
 | heart_disease, C = 0.1, gamma = 10 | 5 of 5 | 136 of 303 |
 | titanic, C = 1, gamma auto | 5 of 5 | 669 of 2201 |
 
-**kNN.** The user chooses the weights (uniform or by distance) and the metric (Euclidean,
-Manhattan or Chebyshev); they are not tuned. "Normalize features" is on by default and uses
+**kNN.** It is included because it represents an integer parameter. It is not an example of
+tuning several parameters together, since only k is tuned. The user chooses the
+weights (uniform or by distance) and the metric (Euclidean, Manhattan or Chebyshev); they are
+not tuned. "Normalize features" is on by default and uses
 `AdaptiveNormalize`, which also works on sparse data. Distances depend on units: in
 heart_disease, cholesterol alone made up 74% of the squared distance. If To is larger than
 the training rows of the smallest inner fold, it is lowered to that number, with a warning.
@@ -182,6 +218,21 @@ either end, measured on the parameter's scale. It stays silent when:
 - **Grid:** 7 points per parameter by default (7 × 7 = 49), and 30 for kNN. Points are evenly
   spaced on the scale and include both ends. At most 500 candidates in total. The widget
   shows the total before the run.
+- **A single candidate is allowed**, for example when every From = To. It counts as 1
+  evaluation.
+- **What 50 covers:** with 50 random candidates, the chance of at least one in the best 5% of
+  the *search area* is 92%. This is about the area searched and the search score. It does not
+  promise a better score on new data.
+- **Rough time,** estimated, for one tuning with 50 candidates that runs alone:
+
+  | Case | One tuning |
+  |---|---|
+  | SVM, heart_disease | 12 s |
+  | Random Forest, heart_disease | 48 s |
+  | SVM, titanic | 85 s |
+  | SVM, titanic, slowest setting measured | about 4 minutes |
+
+  Test and Score with 5 folds takes about five times as long.
 - **Pipeline:** create, round, clip to From-To, drop duplicates.
 - **Rounding:** 9 decimals on the parameter's scale, so log10 for C and gamma. In the KMA
   spike, a difference of 4e-15 in a position changed the SVM's AUC by up to 0.011.
@@ -433,6 +484,22 @@ are not loosened afterwards. A difference is reported with its cause.
 
 ### Grid against `GridSearchCV`
 
+The comparison has two stages.
+
+**Stage 1, in task 2/4, without the adapter.** The tests run `GridSearchCV`, take the score of
+every fold from `cv_results_`, and pass these scores to the core:
+
+| Compared | Must be |
+|---|---|
+| Mean and SD from the core against `mean_test_score` and `std_test_score` | difference ≤ 1e-12 |
+| Winner from the core against `best_index_` | the same |
+| Grid candidates from the core against `ParameterGrid` | the same set; the order is not compared |
+
+The settings, the tolerance and the largest difference are recorded. This stage checks the
+core's arithmetic only, because the fold scores come from scikit-learn.
+
+**Stage 2, once the adapter exists.** The full comparison, described in the rest of this section:
+
 | Compared | Must be |
 |---|---|
 | Input arrays and parameters | exactly equal |
@@ -524,6 +591,14 @@ seed gives the same list.
 
 | Area | Test |
 |---|---|
+| Core | Input checks: From > To, a budget outside 1-500, a grid above 500 |
+| Core | Number of folds, including classes of 40 and 4 (4 folds) |
+| Core | Grid points, including both ends |
+| Core | Rounding, and clipping to From-To |
+| Core | The three reasons for stopping: budget reached, all combinations tried, 10,000 duplicates in a row |
+| Core | Ties: the first candidate wins, and the number of ties is right |
+| Core | Near the edge, including the cases where it stays silent |
+| Core | Every score is `nan`: a clear error |
 | Adapter | The parameters of each candidate are read from the trained model, not inferred from scores |
 | Adapter | The proportion is always passed as a decimal, including 1.0 |
 | Adapter | Limit for k: exactly at the limit, one above it, and From above it |
@@ -594,6 +669,30 @@ screenshots are checked for them. The README records library versions and all se
 - GUI evidence shows that the GUI equals the script, not that tuning raises scores. It is one
   seed, and one dataset per workflow.
 
+### Which numbers are tested again
+
+| When | Numbers |
+|---|---|
+| Task 2/4, core | The limits of the distribution tests and the deliberate errors, with the real code; the duplicate test (limit 58.30); 4 folds for classes of 40 and 4 |
+| Tasks 3/4 and 4/4, adapter, widget and GUI evidence | Two threads with the lock: no differences; all candidates failing; the proportion passed as a decimal; AUC with missing classes; differences between reruns of Orange's SVM (reported, no limit) |
+| Not by this widget; scripts and raw results are in `experiments/` | The KMA spike: 1 of 4 datasets, and the scores 0.9551 and 0.9989 |
+
+**Measured once, without a script in the repo, and not tested again:**
+
+- the table of the iteration limit;
+- the table of 10 against 100 trees;
+- mean of folds against pooled AUC;
+- the table of reversed SVM probabilities;
+- how often two threads **without** a lock differ;
+- the chances of k = 1, 15 and 30, and the simulated runs for independence and duplicates;
+- the 5,913 sets of class sizes, and training with one row of the second class;
+- the 14 against 34-36 distinct scores and the 0.011 change in AUC, both from section 11 of
+  the KMA note;
+- the 74% for cholesterol, gamma auto = 0.04 in the outer folds, and the 33 forests on iris;
+- all times.
+
+These support the decisions. They are not claims about the widget.
+
 ## Before the core is built
 
 A **trial in Orange's Python Script widget** must be finished first. One script runs
@@ -614,8 +713,8 @@ training `SVMLearner` with `best_params_`. The table is opened in Data Table and
 **Scores**
 
 - Tuning may not raise the score, and normalization may lower it for kNN.
-- The search score never equals the AUC in Test and Score, because the two are computed
-  differently.
+- The search score usually differs from the AUC in Test and Score, because the two are
+  computed differently.
 - The candidate with the best AUC need not have the best accuracy.
 - A class with one row lowers the score of every candidate slightly.
 - If a user compares several of these widgets and keeps the best score, that score tends to
@@ -685,11 +784,15 @@ warnings at 100 candidates and 300 trees.
 
 ## Out of scope for v1
 
-- Regression.
-- Other models: Logistic Regression, Tree and Zest Extra Trees.
+- Regression: it needs a second metric, a second validation and the epsilon of SVR.
+- Logistic Regression: its one parameter on a log scale is a type the SVM already covers.
+- Tree: Orange has its own implementation, so it cannot be compared one to one with
+  `GridSearchCV`.
+- Zest Extra Trees: too slow. One candidate took 3.17 s on heart_disease with only 10 trees.
 - Models through a Learner input.
 - Metrics other than AUC.
 - Tuning categories (weights, metric, kernel) or the number of trees.
-- Mahalanobis distance for kNN.
+- Mahalanobis distance for kNN: it failed on heart_disease, brown-selected and titanic, and
+  the learner keeps the matrix of earlier data (`Orange/base.py:646-650`).
 - PSO, and any abstraction for it.
 - A time limit per search, and stopping a search inside Test and Score.
