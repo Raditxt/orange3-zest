@@ -332,10 +332,13 @@ the first row is the winner.
 |---|---|
 | Order | Number of the evaluation |
 | One per parameter | The value, also when the parameter is fixed |
-| log10(C), log10(gamma) | SVM only, because no log axis was found in Orange's Scatter Plot |
 | Search AUC | Mean over the inner folds; empty for a failed candidate |
 | Search AUC SD | Standard deviation over the inner folds |
-| Failure reason | Text, empty if the candidate succeeded |
+| log10(C), log10(gamma) | SVM only, because no log axis was found in Orange's Scatter Plot |
+
+The columns are in this order. If at least one candidate failed, the table also has a text
+column **Failure reason**, empty for candidates that succeeded. Without failures the column does
+not exist. It is a meta column, and Data Table shows those on the left.
 
 No column is a target. To keep the search score from being read as model performance:
 
@@ -624,7 +627,8 @@ seed gives the same list.
 | Widget | Model and Search Results are cleared when data changes or the run fails |
 | Widget | A new learner name waits for Start |
 | Widget | From > To: error, no new Learner, no run |
-| Widget | Failed candidates: the warning and the table (shown here, not in a screenshot) |
+| Widget | No failed candidates: Search Results has no Failure reason column, and the columns are in the order of section 5 |
+| Widget | At least one failed candidate: the warning, and Search Results has the Failure reason column with the reason (shown here, not in a screenshot) |
 
 ### GUI evidence
 
@@ -717,6 +721,12 @@ training `SVMLearner` with `best_params_`. The table is opened in Data Table and
   Orange, for the SVM. It supports the learner form but does not replace the trial. This ADR
   is revised if the trial finds a problem.
 
+**Result.** The trial was run in the Orange GUI on 1 January 2027. The table of 49 candidates and
+the model both worked as Orange outputs, in Data Table, Scatter Plot and Predictions. Two things
+in the table of section 5 were changed: Failure reason exists only if a candidate failed, because
+an empty column showed as "?" in every row, and Search AUC now comes before the log10 columns,
+because it was visible only after scrolling.
+
 ## Consequences
 
 **Scores**
@@ -760,6 +770,8 @@ training `SVMLearner` with `best_params_`. The table is opened in Data Table and
 
 **Use**
 
+- Colour in Scatter Plot is too coarse to separate close scores: in the trial, all scores from
+  0.9 to 1 had one colour. It shows poor regions; the best candidate is read from the table.
 - The widget differs from Orange's other learner widgets: users must press Start after
   changing data or settings.
 - One SVM training cannot be interrupted. After Cancel, or when the widget is closed during a
