@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Zest Parameter Search widget: grid and random search in one widget
